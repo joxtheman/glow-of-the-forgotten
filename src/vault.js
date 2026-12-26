@@ -6,36 +6,6 @@ const VAULT_FORGET = 150; // how far the hero goes before the chest speaks again
 const VAULT_LIGHT = 45; // how much farther a resting orb then shines
 const VAULT_STORY = '“Make it shine farther,” said the small voice at your side, “so it can still find me when I hide.”';
 
-// The golden ring an upgraded orb wears: a tilted halo with one spark running
-// round it. Draw the far half before the orb and the near half after it.
-function orbRing(ctx, x, y, r, time, near, amount) {
-  if (amount <= 0) return;
-  const rx = (r + 7) * (1.6 - 0.6 * amount), ry = rx * 0.4; // it closes in as it forms
-  const from = near ? 0 : Math.PI;
-  ctx.save();
-  ctx.globalAlpha *= amount;
-  ctx.translate(x, y);
-  ctx.rotate(-0.32);
-  ctx.lineCap = 'round';
-  for (const [width, colour] of [[3.6, 'rgba(17, 26, 46, 0.7)'], [1.8, near ? '#ffd97a' : '#b98f45']]) {
-    ctx.lineWidth = width;
-    ctx.strokeStyle = colour;
-    ctx.beginPath();
-    ctx.ellipse(0, 0, rx, ry, 0, from, from + Math.PI);
-    ctx.stroke();
-  }
-  const a = (time * 2.2) % (Math.PI * 2);
-  if ((Math.sin(a) >= 0) === near) {
-    const sx = Math.cos(a) * rx, sy = Math.sin(a) * ry;
-    const glow = ctx.createRadialGradient(sx, sy, 0, sx, sy, 6);
-    glow.addColorStop(0, 'rgba(255, 236, 180, 0.95)');
-    glow.addColorStop(1, 'rgba(255, 217, 122, 0)');
-    ctx.fillStyle = glow;
-    ctx.fillRect(sx - 6, sy - 6, 12, 12);
-  }
-  ctx.restore();
-}
-
 // { key: found, open: opened }, remembered in this browser.
 const VAULT_SAVE = 'orbbound-vault';
 let vaultSaved = {};
@@ -56,8 +26,8 @@ const vault = {
   opened() { return !!vaultSaved.open; },
   found() { return !!vaultSaved.key; },
 
-  // How far the ring has formed round the orb, from 0 to 1.
-  ringed() {
+  // How far the orb's heart has brightened since the chest, from 0 to 1.
+  brightened() {
     return this.opened() ? Math.max(0, Math.min(1, (clock - this.openedAt - 0.5) / 1)) : 0;
   },
 
