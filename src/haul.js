@@ -2,16 +2,6 @@
 // keys and sealed chests hidden along the way. Counts belong to one chapter
 // and never carry into the next.
 const RUNES_PER_CHAPTER = 10;
-// The corner counters stay faint, so the level shows through. One lights up as
-// something sets out for it, and sinks back a little after it has arrived.
-const HUD_DIM = 0.35;
-const HUD_STAY = 2.2; // seconds it stays bright after an arrival
-function hudLight(from = -Infinity, until = -Infinity) {
-  const up = Math.max(0, Math.min(1, (clock - from) / 0.25));
-  const down = Math.max(0, Math.min(1, 1 - (clock - until) / 0.8));
-  return (HUD_DIM + (1 - HUD_DIM) * Math.min(up, down)) * hudShown;
-}
-
 // One stone colour to a chapter: light, body, shade, glow.
 const RUNE_STONES = [
   ['#d8c6ff', '#8d72c9', '#4b3a7c', '190, 150, 255'],
@@ -135,9 +125,9 @@ function drawChestIcon(ctx, x, y, size, open = false) {
   }
   ctx.fill();
   ctx.stroke();
-  ctx.fillStyle = open ? '#ffe3a3' : '#8fe3e8';
+  ctx.fillStyle = '#ffd97a'; // its padlock, or the light inside
   ctx.beginPath();
-  ctx.arc(0, -1, 3, 0, Math.PI * 2);
+  ctx.rect(-3, -2, 6, 6);
   ctx.fill();
   ctx.stroke();
   ctx.restore();
@@ -146,22 +136,15 @@ function drawChestIcon(ctx, x, y, size, open = false) {
 const haul = {
   flights: [], // prizes on their way to a counter
   landedAt: {},
-  lit: {}, // when each counter woke, and until when
 
   load() {
     this.flights = [];
     this.landedAt = {};
-    this.lit = {};
   },
 
-  wake(kind, seconds = 0) {
-    this.lit[kind] = { from: clock, until: clock + seconds + HUD_STAY };
-  },
-
-  // A chest has no prize to fly: its counter lights where it is.
+  // A chest has no prize to fly: its counter swells where it is.
   opened() {
     this.landedAt.chest = clock;
-    this.wake('chest');
   },
 
   // What a chapter holds, as [had, in all] for each kind.
@@ -179,7 +162,6 @@ const haul = {
   fly(kind, x, y) {
     const time = kind === 'rune' ? 2.4 : 1.5;
     this.flights.push({ kind, x, y, n: level.index, at: clock, time });
-    this.wake(kind, time);
     sound.play('reveal');
   },
 
@@ -210,7 +192,7 @@ const haul = {
       const icon = { x: x + 17 * k, y: middle };
       places[kind] = icon;
       ctx.save();
-      ctx.globalAlpha = hudLight(this.lit[kind]?.from, this.lit[kind]?.until);
+      ctx.globalAlpha = hudShown;
       ctx.translate(x + width / 2, middle);
       ctx.scale(1 + 0.3 * bump * bump, 1 + 0.3 * bump * bump);
       ctx.beginPath();

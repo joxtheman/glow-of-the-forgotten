@@ -41,6 +41,8 @@ const i18n = (() => {
     'Resume': 'Nastavi',
     'Main menu': 'Glavni meni',
     'Leave level?': 'Napuštaš nivo?',
+    'Go to level {n}?': 'Ideš na nivo {n}?',
+    'Go': 'Idi',
     'Stay': 'Ostani',
     'Leave': 'Napusti',
     'That\'s it for now.': 'To je sve za sada.',

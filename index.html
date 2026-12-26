@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Orbbound prototype</title>
-  <link rel="stylesheet" href="style.css?v=131">
+  <link rel="stylesheet" href="style.css?v=135">
 </head>
 <body>
   <main>
@@ -96,6 +96,7 @@
       <h2>Paused</h2>
       <p id="pause-level"></p>
       <button id="resume" type="button">Resume</button>
+      <button id="pause-levels" type="button">Levels</button>
       <button id="pause-memories" type="button">Memories</button>
       <button id="quit" type="button">Main menu</button>
     </div>
@@ -103,6 +104,11 @@
       <h2>Leave level?</h2>
       <button id="stay" class="primary" type="button">Stay</button>
       <button id="leave" type="button">Leave</button>
+    </div>
+    <div id="menu-go" class="card panel" hidden>
+      <h2 id="go-title"></h2>
+      <button id="go" class="primary" type="button">Go</button>
+      <button id="go-back" type="button">Back</button>
     </div>
     <div id="menu-done" class="card" hidden>
       <div class="orb-mark" aria-hidden="true"></div>
@@ -121,22 +127,22 @@
 
   <!-- Plain scripts (no modules) so the file also opens by double-click. Order matters.
        Raise ?v= (here and on style.css) when releasing, so phones do not mix old and new files. -->
-  <script src="src/config.js?v=131"></script>
-  <script src="src/input.js?v=131"></script>
-  <script src="src/lang.js?v=131"></script>
-  <script src="src/level.js?v=131"></script>
-  <script src="src/player.js?v=131"></script>
-  <script src="src/debris.js?v=131"></script>
-  <script src="src/orb.js?v=131"></script>
-  <script src="src/objects.js?v=131"></script>
-  <script src="src/gate.js?v=131"></script>
-  <script src="src/vault.js?v=131"></script>
-  <script src="src/haul.js?v=131"></script>
-  <script src="src/enemies.js?v=131"></script>
-  <script src="src/art.js?v=131"></script>
-  <script src="src/sound.js?v=131"></script>
-  <script src="src/menu.js?v=131"></script>
-  <script src="src/hud.js?v=131"></script>
-  <script src="src/main.js?v=131"></script>
+  <script src="src/config.js?v=135"></script>
+  <script src="src/input.js?v=135"></script>
+  <script src="src/lang.js?v=135"></script>
+  <script src="src/level.js?v=135"></script>
+  <script src="src/player.js?v=135"></script>
+  <script src="src/debris.js?v=135"></script>
+  <script src="src/orb.js?v=135"></script>
+  <script src="src/objects.js?v=135"></script>
+  <script src="src/gate.js?v=135"></script>
+  <script src="src/vault.js?v=135"></script>
+  <script src="src/haul.js?v=135"></script>
+  <script src="src/enemies.js?v=135"></script>
+  <script src="src/art.js?v=135"></script>
+  <script src="src/sound.js?v=135"></script>
+  <script src="src/menu.js?v=135"></script>
+  <script src="src/hud.js?v=135"></script>
+  <script src="src/main.js?v=135"></script>
 </body>
 </html>

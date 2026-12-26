@@ -367,13 +367,13 @@ const art = (() => {
   front = layer(WIDE + END * 1.15, H, (g) => {
     g.fillStyle = g.strokeStyle = '#0f1528';
     for (let x = 0, i = 0; x < (g.canvas.width / res); x += 430, i++) {
-      const vx = x + 230, len = 80 + noise(i + 2) * 60; // hanging vine
-      g.lineWidth = 5;
+      const vx = x + 230, len = 40 + noise(i + 2) * 22; // hanging vine, kept short
+      g.lineWidth = 4;
       g.beginPath();
       g.moveTo(vx, 0);
-      g.quadraticCurveTo(vx + 18, len / 2, vx, len);
+      g.quadraticCurveTo(vx + 9, len / 2, vx, len);
       g.stroke();
-      for (let n = 1; n <= 4; n++) leaf(g, vx + 6, (len * n) / 4, n % 2 ? 0.5 : 2.6, 30);
+      for (let n = 1; n <= 3; n++) leaf(g, vx + 3, (len * n) / 3, n % 2 ? 0.5 : 2.6, 17);
     }
     g.beginPath(); // ragged cave ceiling
     g.moveTo(0, 0);

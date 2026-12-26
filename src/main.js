@@ -396,7 +396,7 @@ function drawHud() {
   const right = menu.touch ? end + (2 + 72 * 0.95) * hudFit : view.width - 18;
   if (menu.touch) hudWidth = right - left;
   ctx.save();
-  ctx.globalAlpha = hudLight(); // nothing lands in it yet
+  ctx.globalAlpha = hudShown;
   drawOrbSlots(right, middle, clock);
   ctx.restore();
 }
@@ -426,11 +426,13 @@ function drawFragments(left0, middle) {
   ctx.font = small;
   const restWidth = ctx.measureText(rest).width;
   const height = Math.round(32 * k), gem = Math.round(14 * k);
-  const width = Math.round(gem + numberWidth + restWidth + 32 * k);
+  // A tick tells that the door has been opened: all found is not yet that.
+  const passed = objects.doorOpened(level.index);
+  const tick = passed ? Math.round(20 * k) : 0;
+  const width = Math.round(gem + numberWidth + restWidth + 32 * k) + tick;
   const centre = Math.round(left0 + width / 2);
   const swell = 1 + 0.35 * bump * bump; // it swells as a fragment arrives
-  const last = objects.flights.at(-1)?.at; // the latest one picked up here
-  ctx.globalAlpha = last === undefined ? hudLight() : hudLight(last, last + FLIGHT_TIME + HUD_STAY);
+  ctx.globalAlpha = hudShown;
   ctx.translate(centre, middle);
   ctx.scale(swell, swell);
   const left = -Math.round(width / 2);
@@ -459,6 +461,17 @@ function drawFragments(left0, middle) {
   ctx.font = small;
   ctx.fillStyle = complete ? '#ffe3a3' : '#b9b4d6';
   ctx.fillText(rest, textX + numberWidth, base);
+  if (passed) {
+    const tx = textX + numberWidth + restWidth + 8 * k;
+    ctx.lineCap = ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#8ee6a0';
+    ctx.lineWidth = 3.5 * k;
+    ctx.beginPath();
+    ctx.moveTo(tx, 0);
+    ctx.lineTo(tx + 4.5 * k, 5 * k);
+    ctx.lineTo(tx + 13 * k, -6 * k);
+    ctx.stroke();
+  }
   ctx.restore();
   if (bump) {
     ctx.strokeStyle = `rgba(${accent}, ${bump * hudShown})`;

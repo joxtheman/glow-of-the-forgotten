@@ -161,6 +161,15 @@ const sound = (() => {
       tone(c, d, 'square', 130, 80, 0.03, 0.2, 0.12);
       hiss(c, d, 400, 120, 0, 0.3, 0.5);
     },
+    rattle(c, d) { // a shut padlock shaken: a few small metal knocks, then still
+      [0, 0.07, 0.13, 0.22, 0.28].forEach((at, i) => {
+        const pitch = 1500 + Math.random() * 700;
+        hiss(c, d, pitch * 2, pitch, at, 0.045, 0.3 - i * 0.03);
+        tone(c, d, 'square', pitch, pitch * 0.85, at, 0.035, 0.045);
+        tone(c, d, 'triangle', pitch * 1.6, pitch * 1.55, at, 0.08, 0.03);
+      });
+      tone(c, d, 'sine', 150, 90, 0.02, 0.12, 0.2); // the wood behind it
+    },
     slot1(c, d) { fit(c, d, 523); }, // each a step higher, the three a chord
     slot2(c, d) { fit(c, d, 659); },
     slot3(c, d) { fit(c, d, 784); },

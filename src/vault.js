@@ -2,6 +2,7 @@
 // widens the orb's light for good, and gives back one more piece of the story.
 const VAULT_CHEST = { level: 0, x: 2320, y: 440 }; // at the foot of the first tower
 const VAULT_KEY = { level: 3, x: 4800, y: 88 };    // at the very top of the last wind
+const VAULT_FORGET = 150; // how far the hero goes before the chest speaks again
 const VAULT_LIGHT = 45; // how much farther a resting orb then shines
 const VAULT_STORY = '“Make it shine farther,” said the small voice at your side, “so it can still find me when I hide.”';
 
@@ -19,13 +20,14 @@ const vault = {
   words: [],       // what there is to say just now
   saidAt: -Infinity,
   openedAt: -Infinity,
-  beside: false,   // the hero is at the chest, and has been told
+  beside: false,   // the hero has been told, and has not yet walked away
+  rattledAt: -Infinity,
 
   opened() { return !!vaultSaved.open; },
   found() { return !!vaultSaved.key; },
 
   load() {
-    this.saidAt = this.openedAt = -Infinity;
+    this.saidAt = this.openedAt = this.rattledAt = -Infinity;
     this.beside = false;
   },
 
@@ -40,7 +42,9 @@ const vault = {
     this.load();
   },
 
+  // Words still on screen are left to fade: they never start over.
   say(...words) {
+    if (words.join() === this.words.join() && clock - this.saidAt < MESSAGE_SECONDS) return;
     this.words = words;
     this.saidAt = clock;
   },
@@ -64,11 +68,15 @@ const vault = {
         sound.play('memory');
         this.say(VAULT_STORY, 'Your light now reaches farther.');
       } else if (!this.beside) {
-        sound.play('locked');
+        this.beside = true;
+        this.rattledAt = clock;
+        sound.play('rattle');
         this.say('Sealed. Its key lies somewhere farther on.');
       }
     }
-    this.beside = at;
+    // Only a real step away, not a shuffle beside it, has it answer again.
+    const away = Math.hypot(player.x + player.w / 2 - VAULT_CHEST.x, player.y + player.h - VAULT_CHEST.y);
+    if (away > VAULT_FORGET) this.beside = false;
   },
 
   // ---------- Drawing ----------
@@ -109,54 +117,107 @@ const vault = {
     ctx.restore();
   },
 
+  // An old oak chest bound in iron, shut with a brass padlock.
   chest(ctx, time) {
     const { x, y } = VAULT_CHEST;
     const open = !!vaultSaved.open;
     const swing = open ? Math.min(1, (clock - this.openedAt) / 0.6) : 0;
+    const shake = Math.max(0, 1 - (clock - this.rattledAt) / 0.55); // tried, and held
+    const ink = '#111a2e';
     ctx.save();
     ctx.translate(x, y);
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = '#111a2e';
-    ctx.lineWidth = 2;
-    const box = (top, height, colour) => {
-      ctx.fillStyle = colour;
+    ctx.lineJoin = ctx.lineCap = 'round';
+    const shape = (fill, draw, width = 2) => {
       ctx.beginPath();
-      ctx.rect(-22, top, 44, height);
+      draw();
+      ctx.closePath();
+      ctx.fillStyle = fill;
       ctx.fill();
-      ctx.stroke();
+      if (width) {
+        ctx.lineWidth = width;
+        ctx.strokeStyle = ink;
+        ctx.stroke();
+      }
     };
-    if (open) { // light standing up out of it
-      const light = ctx.createLinearGradient(0, -90, 0, -18);
-      light.addColorStop(0, 'rgba(255, 227, 163, 0)');
-      light.addColorStop(1, `rgba(255, 227, 163, ${(0.5 + 0.1 * Math.sin(time * 2)) * swing})`);
-      ctx.fillStyle = light;
-      ctx.fillRect(-18, -90, 36, 72);
-    }
-    box(-18, 18, '#5a4038');
-    // The lid lifts and tips back as it opens.
-    ctx.save();
-    ctx.translate(-22, -18);
-    ctx.rotate(-swing * 1.9);
-    ctx.fillStyle = '#6a4a3c';
+    const rivet = (rx, ry) => shape('#d8c08a', () => ctx.arc(rx, ry, 1.3, 0, Math.PI * 2), 0);
+
+    ctx.fillStyle = 'rgba(8, 10, 22, 0.4)'; // its shadow on the ground
     ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.quadraticCurveTo(2, -13, 22, -13);
-    ctx.quadraticCurveTo(42, -13, 44, 0);
-    ctx.closePath();
+    ctx.ellipse(0, 0, 31, 4, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    if (open) { // light standing up out of it
+      const light = ctx.createLinearGradient(0, -92, 0, -20);
+      light.addColorStop(0, 'rgba(255, 227, 163, 0)');
+      light.addColorStop(1, `rgba(255, 227, 163, ${(0.55 + 0.1 * Math.sin(time * 2)) * swing})`);
+      ctx.fillStyle = light;
+      ctx.fillRect(-21, -92, 42, 72);
+    }
+
+    // The body: planks between two iron straps.
+    const wood = ctx.createLinearGradient(0, -21, 0, 0);
+    wood.addColorStop(0, '#8b5a36');
+    wood.addColorStop(1, '#4e3020');
+    shape(wood, () => ctx.roundRect(-25, -21, 50, 21, 3));
+    ctx.strokeStyle = 'rgba(30, 16, 10, 0.55)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (const at of [-14, -7]) {
+      ctx.moveTo(-23, at);
+      ctx.lineTo(23, at);
+    }
     ctx.stroke();
+    for (const at of [-19, 13]) {
+      shape('#59607a', () => ctx.rect(at, -21, 6, 21), 1.5);
+      rivet(at + 3, -16);
+      rivet(at + 3, -5);
+    }
+
+    // The arched lid, hinged at the back; it swings up as it opens.
+    ctx.save();
+    ctx.translate(-25, -21);
+    ctx.rotate(-swing * 1.85);
+    const top = ctx.createLinearGradient(0, -16, 0, 0);
+    top.addColorStop(0, '#a87048');
+    top.addColorStop(1, '#6b4128');
+    const dome = () => {
+      ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(0, -20, 50, -20, 50, 0);
+    };
+    shape(top, dome);
+    ctx.save();
+    ctx.beginPath();
+    dome();
+    ctx.clip();
+    for (const at of [6, 38]) {
+      shape('#6a728e', () => ctx.rect(at, -18, 6, 18), 1.5);
+      rivet(at + 3, -9);
+    }
     ctx.restore();
-    ctx.fillStyle = '#c99a6e'; // bands
-    for (const at of [-17, 13]) ctx.fillRect(at, -17, 4, 16);
-    if (!open) { // the seal
-      const beat = 0.6 + 0.4 * Math.sin(time * 2.6);
-      ctx.shadowColor = '#8fe3e8';
-      ctx.shadowBlur = 10 * beat * view.scale;
-      ctx.fillStyle = `rgba(143, 227, 232, ${0.6 + 0.4 * beat})`;
+    shape('#c99a4e', () => ctx.rect(0, -3, 50, 4), 1.5); // the brass lip
+    ctx.restore();
+
+    if (!open) {
+      // The hasp, and the padlock hanging from it.
+      shape('#c99a4e', () => ctx.roundRect(-5, -24, 10, 9, 2), 1.5);
+      ctx.save();
+      ctx.translate(0, -17);
+      ctx.rotate(Math.sin(clock * 42) * 0.38 * shake);
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 5;
       ctx.beginPath();
-      ctx.arc(0, -17, 6, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.arc(0, 4, 4, Math.PI, 0);
       ctx.stroke();
+      ctx.strokeStyle = '#c8ccd8';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      const brass = ctx.createLinearGradient(-6, 3, 6, 14);
+      brass.addColorStop(0, '#ffe3a3');
+      brass.addColorStop(1, '#a8752c');
+      shape(brass, () => ctx.roundRect(-6.5, 4, 13, 11, 3), 1.5);
+      shape(ink, () => ctx.arc(0, 8.5, 1.8, 0, Math.PI * 2), 0); // the keyhole
+      shape(ink, () => ctx.rect(-0.9, 9, 1.8, 3.5), 0);
+      ctx.restore();
     }
     ctx.restore();
   },

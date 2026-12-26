@@ -13,7 +13,7 @@ const menu = (() => {
   if (new URLSearchParams(location.search).has('phone')) useTouch(); // phone.html
   const isTouch = () => document.body.classList.contains('touch');
 
-  const CARDS = ['menu-home', 'menu-levels', 'menu-how', 'menu-memories', 'menu-pause', 'menu-leave', 'menu-done'];
+  const CARDS = ['menu-home', 'menu-levels', 'menu-how', 'menu-memories', 'menu-pause', 'menu-leave', 'menu-go', 'menu-done'];
   let card = 'menu-home';
   let finished = false; // the current level has been completed
 
@@ -52,7 +52,7 @@ const menu = (() => {
       const { found, total } = i < LEVELS.length ? objects.fragmentCount(i) : { total: 0 };
       if (open && total) {
         const count = document.createElement('em');
-        count.textContent = found + ' / ' + total;
+        count.textContent = found + ' / ' + total + (objects.doorOpened(i) ? ' ✓' : '');
         tile.append(count);
         tile.setAttribute('aria-label', tile.getAttribute('aria-label') + ', ' + t('{found} of {total} memory fragments', { found, total }));
       }
@@ -60,7 +60,8 @@ const menu = (() => {
         tile.classList.add('passed'); // a small open doorway in the corner
         tile.setAttribute('aria-label', tile.getAttribute('aria-label') + ', ' + t('door opened'));
       }
-      tile.addEventListener('click', () => begin(i));
+      // From the pause menu this drops the level being played, so ask first.
+      tile.addEventListener('click', () => (levelsFrom === 'menu-home' ? begin(i) : askToGo(i)));
       tiles.push(tile);
     }
     $('levels').replaceChildren(...tiles);
@@ -117,6 +118,8 @@ const menu = (() => {
       button(t('All')));
   }
 
+  let levelsFrom = 'menu-home'; // where the level map was opened from
+
   // The journal: what each level had to say, as far as it has been earned.
   let memoriesFrom = 'menu-home';
   function drawMemories() {
@@ -132,7 +135,7 @@ const menu = (() => {
       const { found, total } = objects.fragmentCount(i);
       const heading = make('h3', i <= unlocked ? number + ' · ' + t(data.name) : number);
       // Every fragment of the level found: a gold badge to show for it.
-      if (total && found === total) heading.append(make('span', found + ' / ' + total, 'badge'));
+      if (total && found === total) heading.append(make('span', found + ' / ' + total + (objects.doorOpened(i) ? ' ✓' : ''), 'badge'));
       entry.append(heading);
       entry.append(objects.hasEnding(i)
         ? make('p', t(data.memory.text))
@@ -202,11 +205,14 @@ const menu = (() => {
   onClick('play', () => begin(finished ? next() : level.index));
   onClick('show-how', () => show('menu-how'));
   onClick('back', () => show('menu-home'));
-  onClick('show-levels', () => {
+  const openLevels = (from) => {
+    levelsFrom = from;
     chapter = Math.floor(level.index / PER_CHAPTER);
     show('menu-levels');
-  });
-  onClick('levels-back', () => show('menu-home'));
+  };
+  onClick('show-levels', () => openLevels('menu-home'));
+  onClick('pause-levels', () => openLevels('menu-pause'));
+  onClick('levels-back', () => show(levelsFrom));
   const turnPage = (step) => {
     chapter = Math.max(0, Math.min(CHAPTERS - 1, chapter + step));
     drawChapter();
@@ -224,6 +230,16 @@ const menu = (() => {
   onClick('resume', play);
   // Leaving loses the progress through the level, so ask first.
   onClick('quit', () => show('menu-leave'));
+
+  // A tile tapped during play: say where it leads, and wait to be told.
+  let goingTo = 0;
+  function askToGo(index) {
+    goingTo = index;
+    $('go-title').textContent = t('Go to level {n}?', { n: index + 1 });
+    show('menu-go');
+  }
+  onClick('go', () => begin(goingTo));
+  onClick('go-back', () => show('menu-levels')); // on the same page of the map
   onClick('stay', () => show('menu-pause'));
   onClick('leave', () => show('menu-home'));
   onClick('done-quit', () => show('menu-home'));
@@ -243,8 +259,10 @@ const menu = (() => {
     if (!open) show('menu-pause');
     else if (card === 'menu-pause') play();
     else if (card === 'menu-leave') show('menu-pause');
+    else if (card === 'menu-go') show('menu-levels');
     else if (card === 'menu-memories') show(memoriesFrom);
-    else if (card === 'menu-how' || card === 'menu-levels') show('menu-home');
+    else if (card === 'menu-how') show('menu-home');
+    else if (card === 'menu-levels') show(levelsFrom);
   });
 
   // The hero walked out of the last level there is, so far.
