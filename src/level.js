@@ -257,10 +257,11 @@ const LEVEL_4 = {
     [3960, 440, 940, 100],
     [4900, 200, 500, 340],   // the top of the stair
     [5400, 0, 40, 540],
+    [4020, 270, 100, 16],     // holds the plate for the way back: a throw reaches it
   ],
   // The last two are for the way back: one beside each pit wind, on its far side.
   switches: [[1850, 432, 60, 8], [3075, 432, 60, 8], [3360, 432, 60, 8],
-             [2810, 432, 60, 8], [3975, 432, 60, 8]],
+             [2810, 432, 60, 8], [4040, 262, 60, 8]],
   doors: [{ rect: [3260, 340, 30, 100], switchIndex: 1 }],
   hazards: [[1450, 428, 60, 12]], // spikes, jumpable both ways
   hidden: [],
@@ -285,7 +286,7 @@ const LEVEL_4 = {
   checkpoints: [
     { x: 2650, y: 440 }, // before the magpie
     { x: 3465, y: 440 }, // before the stolen wind
-    { x: 4050, y: 440 }, // before the last climb
+    { x: 4150, y: 440 }, // before the last climb
   ],
   signs: [
     { x: 40, y: 300, text: 'The stair breathes here.' },
