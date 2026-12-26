@@ -40,6 +40,12 @@ const gate = {
     this.block = [this.x + 72, -600, 30, this.floor + 600]; // the hero stands before the hollows
     level.solids.push(this.block);
     Object.assign(this, { state: 'shut', t: 0, openFor: 0, quiet: false, toldAt: -Infinity, told: '', flights: [], threw: null, spoken: false, thrownFrom: 0, warning: 0 });
+    // A door once opened stays open. Its memory has been read, so not again.
+    if (objects.doorOpened(level.index)) {
+      objects.memoryFound = objects.revisit = true;
+      objects.keepEnding(level.index);
+      this.openNow();
+    }
   },
 
   // Already open, for a level walked back into.
