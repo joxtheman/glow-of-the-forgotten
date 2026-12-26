@@ -241,7 +241,10 @@ const menu = (() => {
   onClick('go', () => begin(goingTo));
   onClick('go-back', () => show('menu-levels')); // on the same page of the map
   onClick('stay', () => show('menu-pause'));
-  onClick('leave', () => show('menu-home'));
+  onClick('leave', () => {
+    objects.dropCarried(); // the counts on the menus show only what was saved
+    show('menu-home');
+  });
   onClick('done-quit', () => show('menu-home'));
   onClick('mute', () => sound.toggleMute());
   for (const button of document.querySelectorAll('[data-lang]')) {

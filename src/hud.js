@@ -99,8 +99,10 @@ function drawOrbSlots(right, middle, time) {
       glow.addColorStop(0, `rgba(143, 227, 232, ${0.55 + 0.25 * pulse})`);
       glow.addColorStop(1, 'rgba(143, 227, 232, 0)');
       circle(x, y, 17, glow);
+      orbRing(ctx, x, y, 5, time, false, vault.ringed());
       circle(x, y, 6, '#bff6f6');
       circle(x - 1.5, y - 1.5, 3, '#ffffff');
+      orbRing(ctx, x, y, 5, time, true, vault.ringed());
     } else { // an empty socket: a dim hollow with a shine on its lower lip
       circle(x, y, 5.5, 'rgba(125, 135, 165, 0.22)', 'rgba(0, 0, 0, 0.6)', 1);
       ctx.strokeStyle = 'rgba(200, 210, 235, 0.45)';

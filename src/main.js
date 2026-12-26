@@ -556,7 +556,12 @@ function drawOrb() {
     ctx.arc(x, y, lightRadius(), 0, Math.PI * 2);
     ctx.stroke();
   }
-  art.orb(ctx, x, y, held ? 6 : orb.r, clock);
+  const r = held ? 6 : orb.r, ringed = vault.ringed();
+  if (ringed) drawGlow(x, y, r * 4 + 3 * Math.sin(clock * 2.4)); // a stronger heart
+  orbRing(ctx, x, y, r, clock, false, ringed);
+  art.orb(ctx, x, y, r, clock);
+  orbRing(ctx, x, y, r, clock, true, ringed);
+  vault.wave(ctx, x, y);
   if (held && slotAim) drawDrop(ctx, x, y - 19, 7, clock, 0); // ready to be given back
 }
 

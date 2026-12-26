@@ -25,6 +25,7 @@ const player = {
     this.grounded = false;
     this.footing = null; // nothing stood on yet
     this.peak = Infinity; // the highest the feet have been since then
+    objects.dropCarried(); // before the magpies, who may have one to take back
     orb.reset();
     enemies.reset();
     objects.resetChimes();
@@ -111,11 +112,12 @@ const player = {
     if (this.dead) return;
 
     // Each shrine stands on an invisible upright line. Crossing it at any height,
-    // walking or jumping, makes that shrine your return point. Each one saves
-    // only once, so walking back past an old shrine changes nothing.
+    // walking or jumping, makes that shrine your return point, once. It also
+    // saves the fragments being carried, and an old shrine will do that again.
     for (const c of level.checkpoints) {
       const line = c.x + 12; // the middle of the shrine
-      if (this.lit.has(c) || this.x > line || this.x + this.w < line) continue;
+      if (this.x > line || this.x + this.w < line) continue;
+      if (!objects.saveCarried() && this.lit.has(c)) continue;
       this.checkpoint = c;
       this.lit.set(c, clock);
       sound.play('checkpoint');

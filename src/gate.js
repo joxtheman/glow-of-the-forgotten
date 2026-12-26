@@ -128,6 +128,7 @@ const gate = {
 
   // It flies as the orb would, along the arc that was shown.
   throwFragment({ point, velocity, slot }) {
+    objects.saveCarried(); // what the door is given stays found
     (slotsFilled[level.index] ??= []).push(slot);
     try { localStorage.setItem(SLOT_KEY, JSON.stringify(slotsFilled)); } catch {}
     const body = { r: ORB_FLY_RADIUS, ...orb.origin(), ...velocity };
