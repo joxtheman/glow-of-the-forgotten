@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Orbbound prototype</title>
-  <link rel="stylesheet" href="style.css?v=113">
+  <link rel="stylesheet" href="style.css?v=131">
 </head>
 <body>
   <main>
@@ -14,6 +14,13 @@
     <p class="help desktop-only">Move: A/D or ←/→ · Jump: Space, W or ↑ (hold to go higher) · Aim: mouse · Throw: left click · Recall: right click or E · M: mute · Esc: pause</p>
   </main>
   <nav id="toolbar">
+    <button id="hud-toggle" type="button" aria-pressed="false" aria-label="Show or hide the display (H)" title="Show or hide the display (H)">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/>
+        <circle cx="12" cy="12" r="3"/>
+        <path class="cross" d="M4 20L20 4"/>
+      </svg>
+    </button>
     <button id="mute" type="button" aria-label="Sound: on" title="Sound: on">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path class="speaker" d="M3 9h4l5-4v14l-5-4H3z"/>
@@ -58,6 +65,7 @@
         </div>
         <button id="chapter-next" type="button" aria-label="Next chapter">›</button>
       </div>
+      <div id="haul"></div>
       <p class="door-note"><span class="doorway" aria-hidden="true"></span><span>Open a level's door to unlock the next one.</span></p>
       <div id="levels"></div>
       <div id="test-reset" hidden></div>
@@ -113,20 +121,22 @@
 
   <!-- Plain scripts (no modules) so the file also opens by double-click. Order matters.
        Raise ?v= (here and on style.css) when releasing, so phones do not mix old and new files. -->
-  <script src="src/config.js?v=113"></script>
-  <script src="src/input.js?v=113"></script>
-  <script src="src/lang.js?v=113"></script>
-  <script src="src/level.js?v=113"></script>
-  <script src="src/player.js?v=113"></script>
-  <script src="src/debris.js?v=113"></script>
-  <script src="src/orb.js?v=113"></script>
-  <script src="src/objects.js?v=113"></script>
-  <script src="src/gate.js?v=113"></script>
-  <script src="src/enemies.js?v=113"></script>
-  <script src="src/art.js?v=113"></script>
-  <script src="src/sound.js?v=113"></script>
-  <script src="src/menu.js?v=113"></script>
-  <script src="src/hud.js?v=113"></script>
-  <script src="src/main.js?v=113"></script>
+  <script src="src/config.js?v=131"></script>
+  <script src="src/input.js?v=131"></script>
+  <script src="src/lang.js?v=131"></script>
+  <script src="src/level.js?v=131"></script>
+  <script src="src/player.js?v=131"></script>
+  <script src="src/debris.js?v=131"></script>
+  <script src="src/orb.js?v=131"></script>
+  <script src="src/objects.js?v=131"></script>
+  <script src="src/gate.js?v=131"></script>
+  <script src="src/vault.js?v=131"></script>
+  <script src="src/haul.js?v=131"></script>
+  <script src="src/enemies.js?v=131"></script>
+  <script src="src/art.js?v=131"></script>
+  <script src="src/sound.js?v=131"></script>
+  <script src="src/menu.js?v=131"></script>
+  <script src="src/hud.js?v=131"></script>
+  <script src="src/main.js?v=131"></script>
 </body>
 </html>

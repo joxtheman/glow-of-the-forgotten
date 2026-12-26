@@ -84,6 +84,13 @@ body.touch #touch { display: block; }
 #pad button:last-child { left: calc(env(safe-area-inset-left) + 112px); } /* no gap between */
 #pad button { font-size: 22px !important; }
 #touch-jump { right: env(safe-area-inset-right); }
+/* Small phones: the same circles set closer in, leaving room between them for
+   the counters. */
+@media (max-width: 700px) {
+  #touch button { width: 92px; }
+  #touch button::before { inset: 24px 16px 8px; }
+  #pad button:last-child { left: calc(env(safe-area-inset-left) + 92px); }
+}
 
 @media (orientation: portrait) {
   body.touch #rotate { display: flex; }
@@ -96,6 +103,16 @@ body.touch #touch { display: block; }
 #mute .speaker { fill: currentColor; }
 #mute .cross, #mute.off .waves { display: none; }
 #mute.off .cross { display: inline; }
+#hud-toggle { display: flex; align-items: center; justify-content: center; width: 38px; min-height: 32px; padding: 0; }
+#hud-toggle svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#hud-toggle .cross, #hud-toggle[aria-pressed="false"] .cross { display: none; }
+#hud-toggle[aria-pressed="true"] .cross { display: inline; }
+#toolbar:has(#open-menu[hidden]) #hud-toggle { display: none; } /* only in play */
+/* With the display hidden the buttons still work, but are barely there. */
+#toolbar button, #touch, .help { transition: opacity 0.45s; }
+body.clean #toolbar:not(:has(#open-menu[hidden])) button { opacity: 0.2; }
+body.clean:has(#menu[hidden]) #touch { opacity: 0.18; }
+body.clean:has(#menu[hidden]) .help { opacity: 0; }
 #open-menu span { width: 4px; height: 14px; border-radius: 1px; background: currentColor; }
 .card.panel { min-width: 280px; padding: 18px 24px 22px; border: 1px solid #5d7890; border-radius: 16px; background: #141c30; box-shadow: 0 0 40px rgba(95, 196, 200, 0.25); }
 .panel h2 { font: 28px/1.2 Georgia, serif; color: #bff6f6; }
@@ -123,7 +140,8 @@ body.touch #toolbar { gap: 8px; }
 body.touch #toolbar button { position: relative; min-height: 24px; padding: 2px 7px; font-size: 11px; line-height: 1.4; opacity: 0.7; }
 body.touch #toolbar button::after { content: ''; position: absolute; inset: -8px -4px; }
 body.touch #toolbar #open-menu { width: 26px; padding: 0; gap: 3px; }
-body.touch #toolbar #mute { width: 26px; padding: 0; }
+body.touch #toolbar #mute, body.touch #toolbar #hud-toggle { width: 26px; padding: 0; }
+body.touch #hud-toggle svg { width: 16px; height: 16px; }
 body.touch #mute svg { width: 16px; height: 16px; }
 body.touch #open-menu span { width: 3px; height: 10px; }
 
@@ -155,6 +173,21 @@ body.touch #open-menu span { width: 3px; height: 10px; }
 .chapter h2 { margin: 0; font-size: 24px; }
 .card .chapter button { width: 40px; height: 40px; margin: 0; padding: 0; font-size: 24px; line-height: 1; }
 .card button:disabled { opacity: 0.4; cursor: default; }
+#haul { display: flex; justify-content: center; gap: 10px; margin-top: 8px; }
+#haul span { display: flex; align-items: center; gap: 6px; padding: 1px 12px 1px 8px; border: 1px solid #5d7890; border-radius: 9px; background: rgba(10, 13, 30, 0.92); color: #fff; font-size: 14px; }
+#haul span.whole { border-color: #ffd682; color: #ffe3a3; }
+/* The game's own canvas rules must not reach these little pictures. */
+#haul canvas, body.touch #haul canvas { position: static; flex: none; width: 26px; height: 26px; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; aspect-ratio: auto; cursor: default; }
+/* Short screens: draw the map closer together, so that Back stays in reach. */
+@media (max-height: 430px) {
+  #menu-levels.panel { padding-top: 8px; padding-bottom: 10px; }
+  #haul { margin-top: 2px; }
+  .card #levels .tile { height: 68px; }
+  #levels { margin-top: 6px; gap: 7px; }
+  .door-note { margin-bottom: 0; }
+  #test-reset { margin-top: 4px; }
+  .card #levels-back { margin-top: 6px; padding: 6px; }
+}
 #levels { display: grid; grid-template-columns: repeat(5, 88px); gap: 10px; justify-content: center; margin: 14px 0 4px; }
 .card #levels .tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   width: 88px; height: 84px; margin: 0; padding: 4px; border-radius: 14px; }

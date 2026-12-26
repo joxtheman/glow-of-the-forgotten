@@ -193,7 +193,7 @@ const enemies = {
       // Light pushes it back to the edge of the glow: the lit lamp, then the orb.
       s.lit = false;
       keepOut(s, player.checkpoint.x + 2, player.checkpoint.y - 33, LAMP_LIGHT);
-      if (orb.state === 'resting') keepOut(s, orb.x, orb.y, config.lightRadius);
+      if (orb.state === 'resting') keepOut(s, orb.x, orb.y, lightRadius());
       if (playerOverlaps([s.x - 10, s.y - 10, 20, 20])) player.hurt();
     }
 

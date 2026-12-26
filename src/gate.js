@@ -56,6 +56,11 @@ const gate = {
     return { x: this.x + [22, 52, 22][i], y: this.floor - this.height * [0.3, 0.52, 0.74][i] };
   },
 
+  // Where the door's rune is set, near the top of the arch.
+  keystone() {
+    return { x: this.x + 62, y: this.floor - this.height * 0.87 };
+  },
+
   // A door once opened keeps its hollows filled.
   filled() {
     return objects.doorOpened(level.index) ? [0, 1, 2] : slotsFilled[level.index] ?? [];
@@ -174,6 +179,8 @@ const gate = {
         this.state = 'open';
         setSolid(this.block, false);
         // The next level is unlocked now, whether or not the hero walks through.
+        // The first time, the door's rune is the hero's.
+        if (!objects.doorOpened(level.index)) haul.fly('rune', this.keystone().x, this.keystone().y);
         objects.keepDoor(level.index);
         unlocked = objects.furthest();
       }
@@ -318,6 +325,7 @@ const gate = {
     ctx.restore();
 
     this.sockets(ctx, time, open);
+    this.rune(ctx, time, open);
 
     // Dust shaken from the stone while it grinds.
     if (moving) {
@@ -327,6 +335,28 @@ const gate = {
         ctx.fillRect(x - 10 + (i * 41) % 150, floor - height + p * p * height, 3, 3);
       }
     }
+  },
+
+  // The rune above the hollows, waking as the door does; an empty niche once taken.
+  rune(ctx, time, open) {
+    const { x, y } = this.keystone();
+    const taken = objects.doorOpened(level.index);
+    ctx.beginPath();
+    ctx.arc(x, y, 19, 0, Math.PI * 2);
+    ctx.fillStyle = '#1b2338';
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#6a7896';
+    ctx.stroke();
+    if (taken) return;
+    const [, , , halo] = runeStone(level.index);
+    const wake = Math.max(open, this.filled().length / 4);
+    const glow = ctx.createRadialGradient(x, y, 6, x, y, 40);
+    glow.addColorStop(0, `rgba(${halo}, ${0.4 + 0.4 * wake + 0.12 * Math.sin(time * 2.2)})`);
+    glow.addColorStop(1, `rgba(${halo}, 0)`);
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - 40, y - 40, 80, 80);
+    drawRune(ctx, x, y - 1, 15, level.index, { lit: 0.6 + 0.4 * wake });
   },
 
   // Three hollows in the near leaf, round like a fragment, and from each

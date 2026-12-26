@@ -22,8 +22,6 @@ const menu = (() => {
   // Levels come in chapters of ten. A chapter keeps its name to itself until
   // the hero has reached it.
   const CHAPTERS = 10, PER_CHAPTER = 10;
-  const NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
-  const CHAPTER_NAMES = ['The Waking Road'];
   let chapter = 0; // the page of the level map being shown
 
   function drawChapter() {
@@ -66,8 +64,35 @@ const menu = (() => {
       tiles.push(tile);
     }
     $('levels').replaceChildren(...tiles);
+    drawHaul();
     drawTestRow();
   }
+
+  // What the chapter on this page has to collect, and how much of it is had.
+  function drawHaul() {
+    const counts = haul.count(chapter);
+    const names = { rune: 'Runes', key: 'Keys', chest: 'Chests opened' };
+    const built = first() < LEVELS.length;
+    const items = Object.keys(names).filter((kind) => built && counts[kind][1]).map((kind) => {
+      const [had, total] = counts[kind];
+      const item = document.createElement('span');
+      item.title = t(names[kind]);
+      item.setAttribute('aria-label', t(names[kind]) + ' ' + had + ' / ' + total);
+      if (had === total) item.className = 'whole';
+      const icon = document.createElement('canvas');
+      icon.width = icon.height = 56;
+      const pen = icon.getContext('2d');
+      pen.scale(2, 2);
+      haul.icon(pen, kind, 14, 14, 11, first(), { lit: had ? 1 : 0.55 });
+      const number = document.createElement('b');
+      number.textContent = had + ' / ' + total;
+      item.append(icon, number);
+      return item;
+    });
+    $('haul').replaceChildren(...items);
+  }
+
+  const first = () => chapter * PER_CHAPTER;
 
   // For testing while the game is being built: shown to everyone, on any device.
   function drawTestRow() {
@@ -117,6 +142,7 @@ const menu = (() => {
           ? make('p', '◆ ' + t(data.fragments.text), 'whole')
           : make('p', '◆ ' + t('Still forgotten') + ' · ' + found + ' / ' + total, 'forgotten'));
       }
+      if (i === VAULT_CHEST.level && vault.opened()) entry.append(make('p', '✦ ' + t(VAULT_STORY), 'whole'));
       return entry;
     }));
   }

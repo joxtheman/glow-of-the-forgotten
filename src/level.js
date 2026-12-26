@@ -356,6 +356,10 @@ LEVEL_4.fragments = {
 
 const LEVELS = [LEVEL_1, LEVEL_2, LEVEL_3, LEVEL_4];
 
+// Levels come in chapters of ten, each with a numeral and, once written, a name.
+const NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+const CHAPTER_NAMES = ['The Waking Road'];
+
 // Checkpoints stand well apart, a screen or so at the least, and are kept in the
 // order they are met: the last one greets a hero who walks back into a level.
 for (const data of LEVELS) data.checkpoints.sort((a, b) => a.x - b.x);

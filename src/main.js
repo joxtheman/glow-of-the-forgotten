@@ -33,6 +33,7 @@ function frame(now) {
     enemies.update(STEP);
     objects.update();
     gate.update(STEP);
+    vault.update();
     debris.update(STEP);
     sound.update();
     followUp(STEP);
@@ -50,6 +51,7 @@ function frame(now) {
       pending = 0;
     }
   }
+  fadeHud(now);
   draw();
   requestAnimationFrame(frame);
 }
@@ -118,6 +120,7 @@ function draw() {
   ctx.translate(-camera, up);
 
   art.objects(ctx, time);
+  vault.draw(ctx, time);
   gate.draw(ctx, time);
 
   for (const c of level.checkpoints) {
@@ -163,14 +166,26 @@ function draw() {
       : t('The door opens only to a whole memory. Shards still lost: {n}. Go back and find them.', { n: gate.missing() }), view.top + 92, '#bff6f6');
     ctx.globalAlpha = 1;
   }
+  // What a chest or a key has to say.
+  const chestWords = messageFade(clock - vault.saidAt);
+  if (chestWords > 0 && !menu.paused) {
+    ctx.globalAlpha = chestWords;
+    drawMemory(vault.words.map((w) => t(w)).join(' '), view.top + 92, '#ffedc2');
+    ctx.globalAlpha = 1;
+  }
   // Arrows at the ways out: onward at the far end, back at the start.
-  // Once the way out is open its arrow stays, wherever the hero goes.
-  if (objects.exitOpen) {
-    ctx.globalAlpha = Math.max(0, Math.min(1, (gate.openFor - GATE_ARROW) / 0.5));
+  // The way onward is pointed out only while its door is on screen: not to a
+  // hero who has walked away, or woken at a checkpoint after a fall.
+  if (objects.exitOpen && !player.dead && gate.x < camera + view.width) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, (gate.openFor - GATE_ARROW) / 0.5)) * hudShown;
     drawArrow(time, 1);
     ctx.globalAlpha = 1;
   }
-  if (level.index > 0 && camera === 0) drawArrow(time, -1);
+  if (level.index > 0 && camera === 0) {
+    ctx.globalAlpha = hudShown;
+    drawArrow(time, -1);
+    ctx.globalAlpha = 1;
+  }
   drawLevelName();
 }
 
@@ -221,20 +236,48 @@ function drawArrow(time, side) {
   ctx.fill();
 }
 
-// A small reminder in the corner, and the big title when a level begins.
-function drawLevelName() {
-  const number = t('Level {n}', { n: level.index + 1 });
-  ctx.textAlign = 'left';
+// Along the top: the chapter's name, larger and in gold, on the left and the
+// level's number on the right, both standing on one line. On a phone or tablet
+// they are sized in screen pixels and level with the sound and pause buttons.
+function drawHeading() {
+  const box = canvas.getBoundingClientRect(), bar = document.getElementById('toolbar').getBoundingClientRect();
+  const zoom = box.width ? box.width / view.width : 1;
+  const px = menu.touch ? (window.innerHeight >= 600 ? 1.25 : 1) / zoom : 1;
+  let line = view.top + 56, right = view.width - 18;
+  if (bar.bottom > box.top && bar.left < box.right && box.width) { // the buttons lie over the game
+    right = (bar.left - box.left - 12) / zoom;
+    if (menu.touch) line = view.top + (bar.top + bar.height / 2 - box.top) / zoom + 6 * px;
+  }
+  const small = menu.touch ? 13 : 16, large = menu.touch ? 17 : 22;
+  const chapter = Math.floor(level.index / RUNES_PER_CHAPTER);
+  const write = (text, x, font, colour) => {
+    ctx.font = font;
+    ctx.strokeText(text, x, line);
+    ctx.fillStyle = colour;
+    ctx.fillText(text, x, line);
+    return ctx.measureText(text).width;
+  };
+  ctx.save();
+  ctx.globalAlpha = hudShown;
   ctx.lineJoin = 'round';
   ctx.strokeStyle = '#111a2e';
-  ctx.lineWidth = 4;
-  ctx.font = '600 16px system-ui, sans-serif';
-  const left = view.safeLeft + 18, line = view.top + 56;
-  ctx.strokeText(number, left, line);
-  ctx.fillStyle = '#bff6f6';
-  ctx.fillText(number, left, line);
-  drawMedallion();
-  drawFragments(line);
+  ctx.lineWidth = 4 * px;
+  ctx.textAlign = 'left';
+  // The chapter first, where reading starts; then its name, larger.
+  const left = view.safeLeft + 18, name = CHAPTER_NAMES[chapter];
+  const used = write(t('Chapter {n}', { n: NUMERALS[chapter] }).toUpperCase() + (name ? '  ·' : ''), left,
+    `600 ${(small - 3) * px}px system-ui, sans-serif`, '#c9a86a');
+  if (name) write(t(name), left + used + 10 * px, `${large * px}px Georgia, serif`, '#ffd98a');
+  ctx.textAlign = 'right';
+  write(t('Level {n}', { n: level.index + 1 }), right, `600 ${small * px}px system-ui, sans-serif`, '#bff6f6');
+  ctx.restore();
+}
+
+// The heading and the counters, and the big title when a level begins.
+function drawLevelName() {
+  const number = t('Level {n}', { n: level.index + 1 });
+  drawHeading();
+  drawHud();
   if (titleTime === null || menu.paused) return; // never behind a menu
 
   const fade = Math.max(0, Math.min(1, titleTime / 0.7, (TITLE_SECONDS - titleTime) / 0.9));
@@ -292,22 +335,76 @@ function drawFlight(f, t, toX, toY) {
   drawDrop(ctx, x, y, 11 * size, clock, 0);
 }
 
-// Top right, level with the level's number: fragments found out of those there.
-// The orb slots, in the top right corner.
-function drawMedallion() {
-  // On a phone the sound and pause buttons lie over that corner: stop short of them.
-  const box = canvas.getBoundingClientRect(), bar = document.getElementById('toolbar').getBoundingClientRect();
-  let right = view.width - 18;
-  if (bar.bottom > box.top && bar.left < box.right && box.width) {
-    right = Math.min(right, (bar.left - box.left - 10) * (view.width / box.width));
+// The counters and the orb badge sit along the bottom, on a dark fade: in the
+// two corners on a computer; together on a phone or tablet, in one line with
+// the buttons that take its corners.
+const HUD_FADE = 120; // how far up the dark reaches, at the least
+let hudWidth = 340;   // of the row on a phone, as last drawn
+let hudFit = 1;       // how much larger or smaller than usual it is all drawn
+let hudAir = 0;       // extra room between its four parts, where there is some
+
+// Where the row goes on a touch screen. It is sized in screen pixels, so that it
+// looks the same on every phone, and larger on a tablet. It is centred on the
+// screen, a little smaller if the buttons leave less room; only where that would
+// make it tiny is it centred between the buttons instead.
+function touchRow() {
+  const box = canvas.getBoundingClientRect();
+  const zoom = box.width / view.width; // screen pixels to a game unit
+  const next = document.querySelector('#pad button:last-child').getBoundingClientRect();
+  const jump = document.getElementById('touch-jump').getBoundingClientRect();
+  // The 60px circles seen inside the buttons (see style.css): their facing
+  // edges and the height of their middles.
+  const from = next.right - (next.width - 60) / 2 - box.left;
+  const to = jump.left + (jump.width - 60) / 2 - box.left;
+  const middle = next.top + 54 - box.top;
+  const natural = (hudWidth - 4 * hudAir) / hudFit, margin = 10;
+  const usual = (window.innerHeight >= 600 ? 1 : 0.75) / zoom;
+  const fitting = (room) => Math.min(usual, (room - 2 * margin) / (natural * zoom));
+  let centre = box.width / 2;
+  let room = 2 * Math.min(centre - from, to - centre);
+  let fit = fitting(room);
+  if (fit < usual * 0.65) {
+    centre = (from + to) / 2;
+    room = to - from;
+    fit = fitting(room);
   }
-  drawOrbSlots(right, view.top + 66, clock); // level with the number and counter
+  // What the row does not need goes between its parts, up to a point.
+  const spare = room - 2 * margin - natural * fit * zoom;
+  hudAir = Math.max(0, Math.min(window.innerHeight >= 600 ? 18 : 12, spare / 4)) / zoom;
+  hudWidth = natural * fit + 4 * hudAir;
+  hudFit = fit;
+  return { left: centre / zoom - hudWidth / 2, middle: view.top + middle / zoom };
 }
 
-// Under the level's number: fragments found out of those there.
-function drawFragments(line) {
+function drawHud() {
+  const bottom = view.top + view.height;
+  if (!menu.touch) { hudFit = 1; hudAir = 0; }
+  const { left, middle } = menu.touch ? touchRow() : { left: view.safeLeft + 18, middle: bottom - 34 };
+  const fade = Math.max(HUD_FADE, (bottom - middle) * 2 + 24);
+  const dark = ctx.createLinearGradient(0, bottom - fade, 0, bottom);
+  dark.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  dark.addColorStop(0.55, 'rgba(0, 0, 0, 0.45)');
+  dark.addColorStop(1, 'rgba(0, 0, 0, 0.85)');
+  ctx.save();
+  ctx.globalAlpha = hudShown;
+  ctx.fillStyle = dark;
+  ctx.fillRect(0, bottom - fade, view.width, fade);
+  ctx.restore();
+
+  const end = haul.draw(drawFragments(left, middle) + 16 * hudFit + hudAir, middle);
+  // On a phone the orb badge closes the row; it reaches 72 of its own units left.
+  const right = menu.touch ? end + (2 + 72 * 0.95) * hudFit : view.width - 18;
+  if (menu.touch) hudWidth = right - left;
+  ctx.save();
+  ctx.globalAlpha = hudLight(); // nothing lands in it yet
+  drawOrbSlots(right, middle, clock);
+  ctx.restore();
+}
+
+// This level's fragments, found out of those there. Gives back where it ends.
+function drawFragments(left0, middle) {
   const { found, total } = objects.fragmentCount(level.index);
-  if (!total) return;
+  if (!total) return left0 - 16 * hudFit - hudAir;
   // The number goes up when the fragment gets there, not when it is touched.
   const flying = objects.flights.filter((f) => clock - f.at < FLIGHT_TIME);
   // Seconds since the latest arrival.
@@ -316,7 +413,7 @@ function drawFragments(line) {
   // A badge with the fragment's own shape, so it is clear there is something to
   // pick up: a large number found, the total smaller beside it until all are
   // found, and then both alike.
-  const k = menu.touch ? 0.85 : 0.72; // phones draw everything small
+  const k = (menu.touch ? 0.85 : 0.72) * hudFit;
   const shown = found - flying.length;
   const complete = shown === total;
   const accent = complete ? '255, 214, 130' : '196, 160, 100';
@@ -330,8 +427,10 @@ function drawFragments(line) {
   const restWidth = ctx.measureText(rest).width;
   const height = Math.round(32 * k), gem = Math.round(14 * k);
   const width = Math.round(gem + numberWidth + restWidth + 32 * k);
-  const centre = Math.round(view.safeLeft + 18 + width / 2), middle = Math.round(line + 22);
+  const centre = Math.round(left0 + width / 2);
   const swell = 1 + 0.35 * bump * bump; // it swells as a fragment arrives
+  const last = objects.flights.at(-1)?.at; // the latest one picked up here
+  ctx.globalAlpha = last === undefined ? hudLight() : hudLight(last, last + FLIGHT_TIME + HUD_STAY);
   ctx.translate(centre, middle);
   ctx.scale(swell, swell);
   const left = -Math.round(width / 2);
@@ -362,7 +461,7 @@ function drawFragments(line) {
   ctx.fillText(rest, textX + numberWidth, base);
   ctx.restore();
   if (bump) {
-    ctx.strokeStyle = `rgba(${accent}, ${bump})`;
+    ctx.strokeStyle = `rgba(${accent}, ${bump * hudShown})`;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(centre, middle, (24 + 24 * (1 - bump)) * k, 0, Math.PI * 2);
@@ -371,10 +470,12 @@ function drawFragments(line) {
   for (const f of flying) drawFlight(f, (clock - f.at) / FLIGHT_TIME, centre, middle);
 
   const solid = messageFade(clock - objects.recalledAt);
-  if (menu.paused || !(solid > 0)) return;
-  ctx.globalAlpha = solid;
-  drawMemory(t(level.fragments.text), view.top + 92, '#ffedc2'); // under the counter
-  ctx.globalAlpha = 1;
+  if (!menu.paused && solid > 0) {
+    ctx.globalAlpha = solid;
+    drawMemory(t(level.fragments.text), view.top + 92, '#ffedc2'); // under the counter
+    ctx.globalAlpha = 1;
+  }
+  return centre + width / 2; // where the next counter may start
 }
 
 // A remembered line on a dark band, broken in two or more where it is too wide.
@@ -434,12 +535,12 @@ function drawOrb() {
   const x = held ? player.x + player.w / 2 + player.facing * 24 * art.heroScale : orb.x;
   const y = held ? player.y + player.h - 13 * art.heroScale : orb.y;
 
-  drawGlow(x, y, held ? 90 : config.lightRadius);
+  drawGlow(x, y, held ? (vault.opened() ? 115 : 90) : lightRadius());
   if (orb.state === 'resting') {
     ctx.strokeStyle = 'rgba(143, 227, 232, 0.25)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.arc(x, y, config.lightRadius, 0, Math.PI * 2);
+    ctx.arc(x, y, lightRadius(), 0, Math.PI * 2);
     ctx.stroke();
   }
   art.orb(ctx, x, y, held ? 6 : orb.r, clock);
@@ -468,6 +569,8 @@ function startLevel(index) {
   art.load();
   objects.load();
   gate.load();
+  vault.load();
+  haul.load();
   if (index > 0) objects.openEntrance();
   debris.pieces = [];
   debris.motes = [];

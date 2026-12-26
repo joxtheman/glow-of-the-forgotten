@@ -209,6 +209,7 @@ const objects = {
   // For testing: hide them again, from one level on (those after it are locked
   // once more, so start empty too) or, with no index, in all.
   resetFragments(from = 0) {
+    vault.forget(); // its key and chest lie in levels that are being shut or redone
     this.flights = [];
     for (let i = from; i < LEVELS.length; i++) {
       delete fragmentsFound[i];
@@ -363,7 +364,7 @@ function setSolid(rect, solid) {
 function lightReaches([x, y, w, h]) {
   const nearestX = Math.max(x, Math.min(orb.x, x + w));
   const nearestY = Math.max(y, Math.min(orb.y, y + h));
-  return Math.hypot(orb.x - nearestX, orb.y - nearestY) <= config.lightRadius;
+  return Math.hypot(orb.x - nearestX, orb.y - nearestY) <= lightRadius();
 }
 
 function playerOverlaps([x, y, w, h]) {
