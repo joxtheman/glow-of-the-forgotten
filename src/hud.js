@@ -92,15 +92,15 @@ function drawOrbSlots(right, middle, time) {
   for (let i = 0; i < ORB_SLOTS; i++) {
     const a = -0.78 + i * 0.52;
     const x = Math.cos(a) * (R + 10), y = Math.sin(a) * (R + 10);
-    circle(x, y, 8.5, 'rgba(10, 13, 30, 0.95)', i < ORBS_HELD ? '#bff6f6' : '#7d87a5', 2);
+    circle(x, y, 8.5, 'rgba(10, 13, 30, 0.95)', i < ORBS_HELD ? orbColour('body') : '#7d87a5', 2);
     if (i < ORBS_HELD) {
       const pulse = 0.5 + 0.5 * Math.sin(time * 2.4);
       const glow = ctx.createRadialGradient(x, y, 0, x, y, 17);
-      glow.addColorStop(0, `rgba(143, 227, 232, ${0.55 + 0.25 * pulse})`);
-      glow.addColorStop(1, 'rgba(143, 227, 232, 0)');
+      glow.addColorStop(0, orbColour('halo', 0.55 + 0.25 * pulse));
+      glow.addColorStop(1, orbColour('halo', 0));
       circle(x, y, 17, glow);
-      circle(x, y, 6, '#bff6f6');
-      circle(x - 1.5, y - 1.5, 3, '#ffffff');
+      circle(x, y, 6, orbColour('body'));
+      circle(x - 1.5, y - 1.5, 3, orbColour('shine'));
     } else { // an empty socket: a dim hollow with a shine on its lower lip
       circle(x, y, 5.5, 'rgba(125, 135, 165, 0.22)', 'rgba(0, 0, 0, 0.6)', 1);
       ctx.strokeStyle = 'rgba(200, 210, 235, 0.45)';

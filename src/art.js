@@ -929,12 +929,12 @@ const art = (() => {
     },
 
     orb(ctx, x, y, r, time) {
-      circle(ctx, x, y, r, '#bff6f6', '#5fc4c8');
-      circle(ctx, x - r * 0.2, y - r * 0.2, r * 0.6, '#f2ffff');
+      circle(ctx, x, y, r, orbColour('body'), orbColour('rim'));
+      circle(ctx, x - r * 0.2, y - r * 0.2, r * 0.6, orbColour('shine'));
       for (let i = 0; i < 5; i++) { // drifting motes
         const a = time * (0.5 + i * 0.13) + i * 2;
         const d = r + 10 + Math.sin(time * 1.7 + i) * 6;
-        circle(ctx, x + Math.cos(a) * d, y + Math.sin(a) * d, 1.5, 'rgba(217, 251, 255, 0.8)');
+        circle(ctx, x + Math.cos(a) * d, y + Math.sin(a) * d, 1.5, orbColour('mote', 0.8));
       }
     },
   };

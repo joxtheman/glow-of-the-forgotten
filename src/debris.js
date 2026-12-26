@@ -57,11 +57,11 @@ const debris = {
     if (b.age < 0.4) { // the flash and its ring
       const k = b.age / 0.4;
       const flash = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, 20 + 60 * k);
-      flash.addColorStop(0, `rgba(235, 255, 255, ${0.9 * (1 - k)})`);
-      flash.addColorStop(1, 'rgba(143, 227, 232, 0)');
+      flash.addColorStop(0, orbColour('shine', 0.9 * (1 - k)));
+      flash.addColorStop(1, orbColour('halo', 0));
       ctx.fillStyle = flash;
       ctx.fillRect(b.x - 90, b.y - 90, 180, 180);
-      ctx.strokeStyle = `rgba(191, 246, 246, ${1 - k})`;
+      ctx.strokeStyle = orbColour('body', 1 - k);
       ctx.lineWidth = 1 + 4 * (1 - k);
       ctx.beginPath();
       ctx.arc(b.x, b.y, 14 + 100 * (1 - (1 - k) ** 2), 0, Math.PI * 2);
@@ -71,14 +71,14 @@ const debris = {
     for (const p of b.pieces) {
       const [x, y] = this.orbPiece(p, b.age);
       const [fromX, fromY] = this.orbPiece(p, Math.max(0, b.age - 0.06));
-      ctx.strokeStyle = `rgba(143, 227, 232, ${0.7 * fade})`; // a short tail
+      ctx.strokeStyle = orbColour('halo', 0.7 * fade); // a short tail
       ctx.lineWidth = p.size;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(fromX, fromY);
       ctx.lineTo(x, y);
       ctx.stroke();
-      ctx.fillStyle = `rgba(242, 255, 255, ${fade})`;
+      ctx.fillStyle = orbColour('shine', fade);
       ctx.beginPath();
       ctx.arc(x, y, p.size * 0.6, 0, Math.PI * 2);
       ctx.fill();

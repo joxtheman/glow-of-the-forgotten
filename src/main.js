@@ -515,10 +515,11 @@ function savedLevel() {
   return Number.isInteger(index) && index > 0 && index < LEVELS.length ? index : 0;
 }
 
-function drawGlow(x, y, radius) {
+// Without a colour of its own it is the cool light of the hero.
+function drawGlow(x, y, radius, orbs = false) {
   const glow = ctx.createRadialGradient(x, y, 0, x, y, radius);
-  glow.addColorStop(0, 'rgba(143, 227, 232, 0.35)');
-  glow.addColorStop(1, 'rgba(143, 227, 232, 0)');
+  glow.addColorStop(0, orbs ? orbColour('halo', 0.35) : 'rgba(143, 227, 232, 0.35)');
+  glow.addColorStop(1, orbs ? orbColour('halo', 0) : 'rgba(143, 227, 232, 0)');
   ctx.fillStyle = glow;
   ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
 }
@@ -547,16 +548,16 @@ function drawOrb() {
   const x = held ? player.x + player.w / 2 + player.facing * 24 * art.heroScale : orb.x;
   const y = held ? player.y + player.h - 13 * art.heroScale : orb.y;
 
-  drawGlow(x, y, held ? (vault.opened() ? 115 : 90) : lightRadius());
+  drawGlow(x, y, held ? (vault.opened() ? 115 : 90) : lightRadius(), true);
   if (orb.state === 'resting') {
-    ctx.strokeStyle = 'rgba(143, 227, 232, 0.25)';
+    ctx.strokeStyle = orbColour('halo', 0.25);
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.arc(x, y, lightRadius(), 0, Math.PI * 2);
     ctx.stroke();
   }
   const r = held ? 6 : orb.r;
-  if (vault.brightened()) drawGlow(x, y, r * 4 + 3 * Math.sin(clock * 2.4)); // a stronger heart
+  if (vault.brightened()) drawGlow(x, y, r * 4 + 3 * Math.sin(clock * 2.4), true); // a stronger heart
   art.orb(ctx, x, y, r, clock);
   vault.wave(ctx, x, y);
   if (held && slotAim) drawDrop(ctx, x, y - 19, 7, clock, 0); // ready to be given back

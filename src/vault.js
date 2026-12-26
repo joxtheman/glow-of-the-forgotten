@@ -6,6 +6,19 @@ const VAULT_FORGET = 150; // how far the hero goes before the chest speaks again
 const VAULT_LIGHT = 45; // how much farther a resting orb then shines
 const VAULT_STORY = '“Make it shine farther,” said the small voice at your side, “so it can still find me when I hide.”';
 
+// The orb's colours: cool until the chest is opened, then the gold of memories.
+const ORB_TONES = {
+  halo:  [[143, 227, 232], [255, 214, 130]],
+  body:  [[191, 246, 246], [255, 217, 122]],
+  rim:   [[95, 196, 200], [217, 154, 53]],
+  shine: [[242, 255, 255], [255, 253, 242]],
+  mote:  [[217, 251, 255], [255, 236, 190]],
+};
+function orbColour(part, alpha = 1) {
+  const [cool, gold] = ORB_TONES[part], k = vault.brightened();
+  return `rgba(${cool.map((c, i) => Math.round(c + (gold[i] - c) * k)).join(', ')}, ${alpha})`;
+}
+
 // { key: found, open: opened }, remembered in this browser.
 const VAULT_SAVE = 'orbbound-vault';
 let vaultSaved = {};
