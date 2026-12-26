@@ -71,7 +71,7 @@ const LEVEL_1 = {
     text: 'Every dusk you walked this road with a long taper, waking the lamps one by one.',
   },
   checkpoints: [
-    { x: 2050, y: 440 }, // at the foot of the tower
+    { x: 2470, y: 440 }, // past the tower, before the first pits
     { x: 3990, y: 440 }, // before the final puzzle
   ],
   signs: [
