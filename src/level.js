@@ -57,8 +57,8 @@ const LEVEL_1 = {
     [2890, 440, 80, 16],
     [3350, 390, 80, 16],
     [3530, 360, 80, 16],
-    [4250, 440, 90, 16], // both are lit by an orb resting on the pedestal
-    [4580, 440, 90, 16],
+    [4264, 440, 90, 16], // both are lit by an orb resting on the pedestal
+    [4566, 440, 90, 16],
     [3870, 340, 80, 16], // a secret way up to the third memory fragment
     [3765, 240, 80, 16],
     [2180, 40, 80, 16],   // up the tower: lit by an orb hung between them

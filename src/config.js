@@ -11,7 +11,7 @@ const config = {
   maxFallSpeed: 900,
   coyoteTime: 0.1,
   jumpBuffer: 0.12,
-  lightRadius: 130,      // light of a resting orb
+  lightRadius: 115,      // light of a resting orb
   throwRange: 380,
   throwSpeed: 1100,      // strongest possible throw
   orbGravity: 1400,
