@@ -197,8 +197,7 @@ function messageFade(age) {
 }
 
 function leaveLevel() {
-  if (level.index === LEVELS.length - 1) return menu.complete(); // no more levels yet
-  startLevel(level.index + 1);
+  startLevel((level.index + 1) % LEVELS.length); // the last one leads round to the first
   showTitle(true);
 }
 
