@@ -2,8 +2,21 @@
 // a sound when something changes, so the game code never has to ask.
 // Cave ambience plays underneath. M mutes everything.
 const sound = (() => {
-  const VOLUME = 0.35;
+  const VOLUME = 0.8;
   let audio = null, out = null, muted = false;
+
+  // Everything passes through this on its way out. It lets the game play loud,
+  // for small phone speakers, while holding the big hits short of distorting.
+  function limiter(ctx) {
+    const node = ctx.createDynamicsCompressor();
+    node.threshold.value = -10;
+    node.knee.value = 6;
+    node.ratio.value = 12;
+    node.attack.value = 0.003;
+    node.release.value = 0.2;
+    node.connect(ctx.destination);
+    return node;
+  }
 
   // Browsers only allow audio after a key press or click.
   function unlock() {
@@ -11,7 +24,7 @@ const sound = (() => {
       audio = new AudioContext();
       out = audio.createGain();
       out.gain.value = muted ? 0 : VOLUME;
-      out.connect(audio.destination);
+      out.connect(limiter(audio));
       startAmbience(audio, out);
     }
     if (audio.state === 'suspended') audio.resume();
@@ -203,7 +216,7 @@ const sound = (() => {
   function startAmbience(ctx, dest) {
     const bed = ctx.createGain();
     bed.gain.setValueAtTime(0.0001, ctx.currentTime);
-    bed.gain.exponentialRampToValueAtTime(4, ctx.currentTime + 3); // overall ambience loudness
+    bed.gain.exponentialRampToValueAtTime(3, ctx.currentTime + 3); // overall ambience loudness
     bed.connect(dest);
 
     // Slightly detuned pairs beat slowly against each other.
@@ -245,7 +258,7 @@ const sound = (() => {
 
   return {
     effects,
-    startAmbience,
+    startAmbience, limiter, VOLUME,
     label, toggleMute,
 
     play(name) {
