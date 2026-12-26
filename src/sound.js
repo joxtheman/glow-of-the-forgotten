@@ -2,7 +2,7 @@
 // a sound when something changes, so the game code never has to ask.
 // Cave ambience plays underneath. M mutes everything.
 const sound = (() => {
-  const VOLUME = 0.8;
+  const VOLUME = 1.2;
   let audio = null, out = null, muted = false;
 
   // Everything passes through this on its way out. It lets the game play loud,
