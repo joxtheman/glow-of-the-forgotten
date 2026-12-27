@@ -352,13 +352,12 @@
     dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
-    const wide = W / H >= 1.1; // the menu stands to the right of the hero
-    const scale = Math.max(1.1, Math.min(2.1, H / 290, W / 450));
+    const scale = Math.max(0.7, Math.min(2.1, H / 290, W / 450));
     at = {
       scale,
-      x: W * (wide ? 0.2 : 0.14),
-      floor: H * (wide ? 0.76 : 0.9),
-      moonX: W * (wide ? 0.23 : 0.5),
+      x: W * 0.2,
+      floor: H * 0.76,
+      moonX: W * 0.23,
       moonY: H * 0.4,
       r: Math.min(W * 0.17, H * 0.27),
     };
@@ -395,13 +394,11 @@
     arch(g, at.moonX, at.moonY, at.r, H);
     row(g, H * 0.99, 0.15, ['#0d1730', '#091126', 'rgba(3, 7, 20, 0.7)', 'rgba(140, 180, 220, 0.16)'], 77, 3.4);
     rubble(g);
-    if (W / H >= 1.1) { // a hush behind the choices, so they read clearly
-      g.save();
-      g.translate(W * 0.74, H * 0.52);
-      g.scale(1.25, 1);
-      glow(g, 0, 0, H * 0.42, '7, 11, 28', 0.82);
-      g.restore();
-    }
+    g.save(); // a hush behind the choices, so they read clearly
+    g.translate(W * 0.74, H * 0.52);
+    g.scale(1.25, 1);
+    glow(g, 0, 0, Math.min(H * 0.42, W * 0.34), '7, 11, 28', 0.82);
+    g.restore();
     ledge(g, at.x + 34 * scale, at.floor);
     const hush = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.4, W / 2, H / 2, Math.max(W, H) * 0.75);
     hush.addColorStop(0, 'rgba(4, 6, 16, 0)');

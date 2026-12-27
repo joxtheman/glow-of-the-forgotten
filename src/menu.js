@@ -4,6 +4,10 @@ const menu = (() => {
   const $ = (id) => document.getElementById(id);
   const screen = $('menu');
   const portrait = window.matchMedia('(orientation: portrait)');
+  // How much smaller the main menu is drawn in a narrow window (see style.css).
+  const fitMenu = () => document.documentElement.style.setProperty('--fit', Math.min(1, window.innerWidth / 660));
+  window.addEventListener('resize', fitMenu);
+  fitMenu();
   let open = true;
 
   // Touch screens get on-screen buttons and their own instructions.

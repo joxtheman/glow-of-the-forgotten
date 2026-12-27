@@ -436,9 +436,9 @@ body.touch #toolbar #open-menu, body.touch #toolbar #mute, body.touch #toolbar #
 #menu-home .tagline { color: #c4d3e2; text-shadow: 0 1px 4px #050816; }
 .card#menu-home #show-relics { position: fixed; left: max(20px, env(safe-area-inset-left)); top: 20px; margin: 0; }
 #menu-home #langs { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: 12px; margin: 0; }
-@media (min-aspect-ratio: 11/10) {
-  .card#menu-home { margin: auto 6% auto auto; min-width: 400px; }
-}
+/* The hero on the left and the choices on the right, whatever the window's
+   shape. In a window too narrow for that, everything is drawn smaller. */
+.card#menu-home { margin: auto 6% auto auto; min-width: 400px; zoom: var(--fit, 1); }
 @media (max-height: 430px) {
   .card#menu-home { margin-right: 4%; }
   .card#menu-home #show-relics { left: max(26px, env(safe-area-inset-left)); top: 16px; }
@@ -576,7 +576,7 @@ body:has(#menu:not([hidden]) #menu-home:not([hidden])) #toolbar { z-index: 6; }
 #menu.farewell { background: #08101f; }
 #menu.farewell #menu-canvas { display: block; }
 #menu.farewell .card.panel { position: relative; }
-@media (min-aspect-ratio: 11/10) { #menu.farewell #menu-done { margin: auto 8% auto auto; min-width: 320px; } }
+#menu.farewell #menu-done { margin: auto 8% auto auto; min-width: 320px; zoom: var(--fit, 1); }
 
 /* On a phone screens slide under the finger, with no scrollbar showing. The
    keyboard lies over the lower half, so the password card sits high and leaves

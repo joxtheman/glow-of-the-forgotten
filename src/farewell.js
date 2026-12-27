@@ -59,9 +59,8 @@
     dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
-    const wide = W / H >= 1.1; // the words stand to the right of the hero
-    const s = Math.max(1.1, Math.min(2.3, H / 270, W / 430));
-    const x = W * (wide ? 0.2 : 0.3), floor = H * (wide ? 0.76 : 0.9);
+    const s = Math.max(0.8, Math.min(2.3, H / 270, W / 540));
+    const x = W * 0.2, floor = H * 0.76;
     at = { s, x, floor, edge: x + 138 * s, lamp: [x - 34 * s, floor - 92 * s], ink: floor + 22 * s };
 
     still = document.createElement('canvas');
@@ -94,13 +93,11 @@
       box(g, left, -4, w, low, '#14263a', '#081220');
       box(g, left - 4, low - 4, w + 8, 9, '#8a6f45', '#2a2010');
     }
-    if (wide) { // a hush behind the words
-      g.save();
-      g.translate(W * 0.74, H * 0.5);
-      g.scale(1.25, 1);
-      glow(g, 0, 0, H * 0.46, 'rgba(6, 11, 24, 0.85)', 'rgba(6, 11, 24, 0)');
-      g.restore();
-    }
+    g.save(); // a hush behind the words
+    g.translate(W * 0.74, H * 0.5);
+    g.scale(1.25, 1);
+    glow(g, 0, 0, Math.min(H * 0.46, W * 0.36), 'rgba(6, 11, 24, 0.85)', 'rgba(6, 11, 24, 0)');
+    g.restore();
 
     // The stone floor where the hero rests, ending above the ink.
     const rock = g.createLinearGradient(0, floor, 0, H);
