@@ -113,8 +113,28 @@ function drawOrbSlots(right, middle, time) {
       circle(x, y, 15, glow);
       circle(x, y, 5.5, orbColour('body'));
       circle(x - 1.5, y - 1.5, 2.6, orbColour('shine'));
-    } else if (i === 1 && (ceremony.earned() || level.heavy)) {
+    } else if (i === 1 && level.heavy) {
       drawEmberOrb(ctx, x, y, 5.5, time);
+    } else if (i === 1 && ceremony.earned()) { // owned, but of no use back here: grey
+      // The same orb with its fire out: larger than its socket, pale enough to
+      // read against the dark, its glass and glint still on it.
+      const haze = ctx.createRadialGradient(x, y, 6, x, y, 17);
+      haze.addColorStop(0, 'rgba(215, 220, 235, 0.45)');
+      haze.addColorStop(1, 'rgba(215, 220, 235, 0)');
+      circle(x, y, 17, haze);
+      const stone = ctx.createRadialGradient(x - 1.4, y + 1, 0.4, x, y, 9);
+      [[0, '#ffffff'], [0.3, '#dde0e9'], [0.62, '#b0b5c4'], [1, '#747a8b']]
+        .forEach(([at, colour]) => stone.addColorStop(at, colour));
+      circle(x, y, 9, stone, '#f0f2f8', 1.4);
+      ctx.strokeStyle = 'rgba(70, 74, 90, 0.7)'; // where the fire was
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(x, y, 6, Math.PI * 0.12, Math.PI * 0.82);
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.ellipse(x - 3.4, y - 3.8, 2.4, 1.4, -0.7, 0, Math.PI * 2);
+      ctx.fill();
     } else { // an empty socket: a dim hollow with a shine on its lower lip
       circle(x, y, 4.8, 'rgba(125, 135, 165, 0.22)', 'rgba(0, 0, 0, 0.6)', 1);
       ctx.strokeStyle = 'rgba(200, 210, 235, 0.45)';

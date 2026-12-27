@@ -966,8 +966,9 @@ for (const data of LEVELS) {
 
 // The level being played. loadLevel fills it with a fresh copy.
 const level = {};
-function loadLevel(index) {
-  Object.assign(level, { theme: {}, mites: [], shades: [], moths: [], chimes: [], vents: [], magpies: [], flames: [], crumbles: [], hoppers: [], movers: [], blades: [], spiders: [], tides: [], floats: [], fish: [], ice: [], icicles: [], rams: [], crystals: [], lurkers: [], springs: [], chase: null, dark: false, hiddenLamps: false, hidden: [], stillSeals: [], heavy: false, heavyPlates: [], weak: [], ink: [], inklings: [], shelves: [], pages: [], lampSeals: [], books: [], lostLight: null, testRoom: false, fragments: null, climb: null, deadlyFalls: false }, LEVELS[index],
-    { index, solids: [...LEVELS[index].solids] }); // doors add to solids, so copy it
+// data is given only for a room that is not one of the numbered levels.
+function loadLevel(index, data = LEVELS[index]) {
+  Object.assign(level, { theme: {}, mites: [], shades: [], moths: [], chimes: [], vents: [], magpies: [], flames: [], crumbles: [], hoppers: [], movers: [], blades: [], spiders: [], tides: [], floats: [], fish: [], ice: [], icicles: [], rams: [], crystals: [], lurkers: [], springs: [], chase: null, dark: false, hiddenLamps: false, hidden: [], stillSeals: [], heavy: false, heavyPlates: [], weak: [], ink: [], inklings: [], shelves: [], pages: [], lampSeals: [], books: [], lostLight: null, testRoom: false, fragments: null, climb: null, deadlyFalls: false, relic: false }, data,
+    { index, solids: [...data.solids] }); // doors add to solids, so copy it
 }
 loadLevel(0);

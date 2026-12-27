@@ -36,7 +36,7 @@ function frame(now) {
     library.update(STEP);
     enemies.update(STEP);
     objects.update();
-    gate.update(STEP);
+    if (!level.relic) gate.update(STEP);
     vault.update();
     debris.update(STEP);
     sound.update();
@@ -50,7 +50,8 @@ function frame(now) {
       leaveLevel();
       pending = 0;
     }
-    if (level.index > 0 && player.x + player.w <= 0) {
+    if (level.relic) leaveRelicRoom();
+    else if (level.index > 0 && player.x + player.w <= 0) {
       returnToPreviousLevel();
       pending = 0;
     }
@@ -105,6 +106,8 @@ function followUp(dt) {
 function cameraX() {
   // A phone keeps the hero towards the left, to show more of what is ahead.
   const share = document.body.classList.contains('touch') ? 0.33 : 0.5;
+  // A room narrower than the screen stands in the middle of it.
+  if (level.relic && view.width > level.width) return Math.round((level.width - view.width) / 2);
   return Math.round(Math.max(0, Math.min(
     player.x + player.w / 2 - view.width * share,
     level.width - view.width)));
@@ -119,14 +122,19 @@ function draw() {
   ctx.clearRect(0, view.top, view.width, view.height);
   const time = clock;
   const up = Math.round(rise);
-  art.back(ctx, camera, time, up);
-  library.air(ctx, camera, time);
+  if (!level.relic) {
+    art.back(ctx, camera, time, up);
+    library.air(ctx, camera, time);
+  }
   ctx.save();
   ctx.translate(-camera, up);
 
-  art.objects(ctx, time);
-  vault.draw(ctx, time);
-  gate.draw(ctx, time);
+  if (level.relic) ceremony.backdrop(ctx, time, camera, camera + view.width, view.top);
+  else {
+    art.objects(ctx, time);
+    vault.draw(ctx, time);
+    gate.draw(ctx, time);
+  }
 
   for (const c of level.checkpoints) {
     art.lamp(ctx, c.x, c.y, player.checkpoint === c, player.lit.get(c), time);
@@ -151,11 +159,11 @@ function draw() {
   drawOrb();
   heavy.draw(ctx, time);
   ink.draw(ctx, time); // over the orbs, so what sinks goes under
-  gate.front(ctx, time);
+  if (!level.relic) gate.front(ctx, time);
   ctx.restore();
   if (level.dark) drawDark(camera, up, time);
   if (objects.wall) drawCollapse(camera, up, time);
-  art.frame(ctx, camera, up);
+  if (!level.relic) art.frame(ctx, camera, up);
   // Signs and the aim path stay on top of the leaves and grain.
   ctx.save();
   ctx.translate(-camera, up);
@@ -191,7 +199,7 @@ function draw() {
     drawArrow(time, 1);
     ctx.globalAlpha = 1;
   }
-  if (level.index > 0 && camera === 0) {
+  if (level.index > 0 && camera === 0 && !level.relic) {
     ctx.globalAlpha = hudShown;
     drawArrow(time, -1);
     ctx.globalAlpha = 1;
@@ -298,15 +306,16 @@ function leaveLevel() {
   const forged = through && !ceremony.earned();
   startLevel(level.testRoom ? level.index : (level.index + 1) % LEVELS.length); // the last one leads round to the first; the test room to itself
   if (forged) ceremony.open({ keep: true, then: () => showTitle(true) }); // then the opening of chapter two (opening.js)
-  else if (through) ceremony.visit('left');
+  else if (through) enterRelicRoom('left');
   else showTitle(true);
 }
 
 // Arrive at the far end of the level before, as it was when the hero left it.
 function returnToPreviousLevel() {
   if (level.index === 10 && ceremony.earned()) { // the Relic Room lies between
+    const held = orbs.selected; // before the level starts over
     startLevel(level.index);
-    ceremony.visit('right');
+    enterRelicRoom('right', held);
   } else arriveAtEnd(level.index - 1);
 }
 
@@ -383,7 +392,7 @@ function drawHeading() {
 // The heading and the counters, and the big title when a level begins.
 function drawLevelName() {
   const number = t('Level {n}', { n: level.index + 1 });
-  drawHeading();
+  if (!level.relic) drawHeading(); // the room has its own
   drawHud();
   if (titleTime === null || menu.paused) return; // never behind a menu
 
@@ -498,7 +507,8 @@ function drawHud() {
   ctx.fillRect(0, bottom - fade, view.width, fade);
   ctx.restore();
 
-  const end = haul.draw(drawFragments(left, middle) + 16 * hudFit + hudAir, middle);
+  const counted = level.relic ? left - 16 * hudFit - hudAir : drawFragments(left, middle);
+  const end = haul.draw(counted + 16 * hudFit + hudAir, middle);
   // On a phone the orb badge closes the row, taking its full width.
   const right = menu.touch ? end + (2 + BADGE_REACH * 2 * 0.95) * hudFit : view.width - 14;
   if (menu.touch) hudWidth = right - left;
@@ -729,8 +739,62 @@ function drawAim() {
   }
 }
 
+// The Relic Room, between chapters one and two. It is played like any level,
+// with both orbs in hand, but has no door, nothing to find and nothing saved.
+const RELIC_ROOM = {
+  name: 'Relic Room',
+  relic: true,
+  heavy: true,
+  width: 960,
+  height: 540,
+  spawn: { x: 110, y: 400 },
+  solids: [[-900, 440, 2760, 100]],
+  switches: [],
+  doors: [],
+  memory: { rect: [-5000, 0, 1, 1], text: '' },
+  checkpoints: [],
+  signs: [],
+};
+const RELIC_START = { left: [110, 1], right: [820, -1], menu: [260, 1] };
+
+// held is the orb the hero walks in with: walking never changes it.
+function enterRelicRoom(from, held = 'light') {
+  const back = level.relic ? level.back : level.index; // where "Continue" leads
+  const [x, facing] = RELIC_START[from];
+  loadLevel(9, { ...RELIC_ROOM, spawn: { x, y: 400 } });
+  level.back = back;
+  rise = 0;
+  art.load();
+  objects.load();
+  Object.assign(gate, { x: 1e6, floor: 440, state: 'open', warning: 0, flights: [] }); // no door here
+  vault.load();
+  haul.load();
+  debris.pieces = [];
+  debris.motes = [];
+  debris.orbBurst = null;
+  titleTime = null;
+  input.clear();
+  player.reset();
+  player.facing = facing;
+  orbs.selected = held;
+  sound.mood('cave');
+  sound.play('hall');
+}
+
+// Out of either side of the screen.
+function leaveRelicRoom() {
+  const camera = cameraX();
+  if (player.x + player.w <= Math.min(0, camera)) arriveAtEnd(9);
+  else if (player.x >= Math.max(level.width, camera + view.width)) {
+    startLevel(10);
+    showTitle(true);
+  } else return;
+  pending = 0;
+}
+
 // Start a level from its beginning.
 function startLevel(index) {
+  if (level.relic) sound.mood(null);
   loadLevel(index);
   rise = 0;
   art.load();

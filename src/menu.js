@@ -179,10 +179,10 @@ const menu = (() => {
 
   // The main button says which level it leads to.
   function refresh() {
-    const index = level.index;
+    const index = level.relic ? level.back : level.index;
     // Once the last level is done there is nothing to continue.
     $('play').textContent = finished ? t('Main menu') : started || index > 0 ? t('Continue · Level {n}', { n: index + 1 }) : t('Play');
-    $('pause-level').textContent = t('Level {n}', { n: level.index + 1 }) + ' · ' + t(level.name);
+    $('pause-level').textContent = level.relic ? t(level.name) : t('Level {n}', { n: level.index + 1 }) + ' · ' + t(level.name);
     drawChapter();
     drawMemories();
     relics.refresh();
@@ -229,7 +229,7 @@ const menu = (() => {
 
   // Entering from the main menu always starts the level over; only Resume, in
   // the pause menu, carries on from where the hero was.
-  onClick('play', () => (finished ? show('menu-home') : begin(level.index)));
+  onClick('play', () => (finished ? show('menu-home') : begin(level.relic ? level.back : level.index)));
   onClick('show-how', () => show('menu-how'));
   onClick('show-relics', () => {
     show('menu-relics');
@@ -284,7 +284,7 @@ const menu = (() => {
     finished = false;
     objects.dropCarried();
     play();
-    ceremony.visit('menu');
+    enterRelicRoom('menu', level.index >= 10 || level.relic ? orbs.selected : 'light');
   }
   onClick('trailer', () => opening.replay());
   onClick('relic-room', () => {

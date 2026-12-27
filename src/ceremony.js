@@ -73,10 +73,7 @@ function drawFigure(c, x, feet, { time = 0, scale = 1, turn = 0, facing = 1, vx 
     g.addColorStop(1, 'rgba(160, 230, 240, 0)');
     c.fillStyle = g;
     c.fillRect(hand.x - 40, hand.y - 40, 80, 80);
-    c.fillStyle = orbColour('body');
-    c.beginPath();
-    c.arc(hand.x, hand.y, 7, 0, Math.PI * 2);
-    c.fill();
+    art.orb(c, hand.x, hand.y, 6, clock + time);
   }
   c.restore();
   Object.assign(player, keep);
@@ -475,56 +472,9 @@ const ceremony = (() => {
   }
 
   // ---------- The room afterwards ----------
-  // The hero walks here as in any level. `span` is how much of the room shows,
-  // which on a wide screen is more than the middle of it.
-  const walker = { x: 0, y: FLOOR, vx: 0, vy: 0, facing: 1 };
-  let span = [0, W];
-  const START = { left: [110, 1], right: [850, -1], menu: [290, 1] };
-
-  function visit(from) {
-    const running = !!phase;
-    [walker.x, walker.facing] = START[from];
-    Object.assign(walker, { y: FLOOR, vx: 0, vy: 0 });
-    phase = 'visit';
-    since = 0;
-    $('ceremony-go').hidden = true;
-    $('ceremony-skip').hidden = true;
-    $('ceremony').hidden = false;
-    document.body.classList.add('relic-visit'); // the walking buttons stay up
-    document.activeElement?.blur();
-    input.clear();
-    sound.mood('cave');
-    sound.play('hall');
-    last = performance.now();
-    if (!running) requestAnimationFrame(frame);
-  }
-
-  function leaveRoom() {
-    document.body.classList.remove('relic-visit');
-    sound.mood(null);
-    close();
-  }
-
-  function walk(step) {
-    const dir = input.direction;
-    walker.vx = dir * config.runSpeed;
-    if (dir) walker.facing = dir;
-    walker.x += walker.vx * step;
-    const gravity = (2 * config.jumpHeight) / (config.timeToApex ** 2);
-    if (input.consumeJump() && walker.y >= FLOOR) walker.vy = -gravity * config.timeToApex;
-    walker.vy += gravity * step;
-    walker.y = Math.min(FLOOR, walker.y + walker.vy * step);
-    if (walker.y >= FLOOR) walker.vy = 0;
-    if (walker.x < span[0]) {
-      leaveRoom();
-      arriveAtEnd(9);
-    } else if (walker.x > span[1]) {
-      leaveRoom();
-      startLevel(10);
-      showTitle(true);
-    }
-  }
-
+  // The room as it is walked through afterwards, the offering long made. It is
+  // played as a level (main.js), so only its scenery is drawn here, between the
+  // left and right edges of what is on screen.
   function wayOut(c, x, side, label) {
     const at = x + Math.sin(time * 4) * 6 * side, y = 300;
     c.fillStyle = '#ffe3a3';
@@ -539,9 +489,11 @@ const ceremony = (() => {
     c.textAlign = 'center';
     c.strokeText(label, x, y + 48);
     c.fillText(label, x, y + 48);
+    c.textAlign = 'left';
   }
 
-  function visiting(c) {
+  function backdrop(c, seconds, left, right, top) {
+    time = seconds;
     hall(c, 1);
     brazier(c, 190, 1);
     brazier(c, 770, 1);
@@ -564,10 +516,16 @@ const ceremony = (() => {
       disc(c, MID + Math.sin(i * 1.9 + time * 0.2) * (30 + (i * 23) % 120), p * FLOOR, 1.2,
         `rgba(200, 215, 255, ${0.5 * Math.sin(p * Math.PI)})`);
     }
-    words(c, t('Relic Room'), 30, 26, '#ffe3a3', since * 1.5);
-    wayOut(c, span[0] + 62, -1, t('Level {n}', { n: 10 }));
-    wayOut(c, span[1] - 62, 1, t('Level {n}', { n: 11 }));
-    drawFigure(c, walker.x, walker.y, { time, scale: 1.3, held: 'light', facing: walker.facing, vx: walker.vx, vy: walker.vy, grounded: walker.y >= FLOOR });
+    // The heart of the room: the Heavy Orb, hanging in the middle of the circle.
+    drawEmberOrb(c, MID, RING_Y + Math.sin(time * 1.6) * 4, 44, time);
+    // A phone's screen starts lower, where the runes are: the name goes aside.
+    if (top > 8) {
+      c.fillStyle = '#ffe3a3';
+      c.font = '24px Georgia, serif';
+      c.fillText(t('Relic Room'), left + 40, top + 34);
+    } else words(c, t('Relic Room'), 30, 26, '#ffe3a3', 1);
+    wayOut(c, left + 62, -1, t('Level {n}', { n: 10 }));
+    wayOut(c, right - 62, 1, t('Level {n}', { n: 11 }));
   }
 
   // ---------- Running it ----------
@@ -619,8 +577,7 @@ const ceremony = (() => {
     last = now;
     since += step;
     time += step;
-    if (phase === 'visit') walk(step);
-    else tick();
+    tick();
     if (!phase) return;
     const canvas = $('ceremony-canvas'), dpr = window.devicePixelRatio || 1;
     const wide = Math.round(canvas.clientWidth * dpr), tall = Math.round(canvas.clientHeight * dpr);
@@ -631,9 +588,7 @@ const ceremony = (() => {
     c.fillStyle = '#04050c';
     c.fillRect(0, 0, wide, tall);
     c.setTransform(k, 0, 0, k, (wide - W * k) / 2, (tall - H * k) / 2);
-    span = [(W - wide / k) / 2, (W + wide / k) / 2];
     if (phase === 'seat') seating(c);
-    else if (phase === 'visit') visiting(c);
     else room(c);
     requestAnimationFrame(frame);
   }
@@ -667,14 +622,6 @@ const ceremony = (() => {
   $('ceremony-go').addEventListener('click', (e) => { e.currentTarget.blur(); next(); });
   $('ceremony-skip').addEventListener('click', (e) => { e.currentTarget.blur(); enter('seat'); });
   window.addEventListener('keydown', (e) => {
-    if (phase === 'visit') { // Esc goes to the main menu; the rest is walking
-      if (e.code === 'Escape' && !e.repeat) {
-        e.stopImmediatePropagation();
-        leaveRoom();
-        menu.home();
-      }
-      return;
-    }
     if (!phase || e.repeat || !['Space', 'Enter', 'KeyE'].includes(e.code)) return;
     e.preventDefault();
     next();
@@ -684,7 +631,7 @@ const ceremony = (() => {
 
   return {
     open,
-    visit,
+    backdrop,
     get active() { return !!phase; },
     earned: () => had,
     forget() {

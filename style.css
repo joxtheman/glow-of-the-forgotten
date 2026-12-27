@@ -359,5 +359,3 @@ body.two-orbs #touch #touch-swap { display: block; }
 #chapter-extras { display: flex; justify-content: center; gap: 10px; margin: 6px 0 8px; }
 .card #chapter-extras button { margin: 0; padding: 7px 26px; width: auto; border: 1px solid #ffd682; color: #ffe3a3; }
 .card #chapter-extras button[hidden] { display: none; }
-body.relic-visit #touch button { z-index: 6; }
-body.relic-visit #touch #touch-swap { display: none; }
