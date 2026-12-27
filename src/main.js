@@ -507,8 +507,8 @@ function drawHud() {
   ctx.fillRect(0, bottom - fade, view.width, fade);
   ctx.restore();
 
-  const counted = level.relic ? left - 16 * hudFit - hudAir : drawFragments(left, middle);
-  const end = haul.draw(counted + 16 * hudFit + hudAir, middle);
+  // The Relic Room has nothing to count, only the orbs.
+  const end = level.relic ? left : haul.draw(drawFragments(left, middle) + 16 * hudFit + hudAir, middle);
   // On a phone the orb badge closes the row, taking its full width.
   const right = menu.touch ? end + (2 + BADGE_REACH * 2 * 0.95) * hudFit : view.width - 14;
   if (menu.touch) hudWidth = right - left;
