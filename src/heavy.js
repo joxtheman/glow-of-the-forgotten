@@ -40,7 +40,7 @@ const heavy = {
     }
     // Near a plate it goes for the middle of it.
     for (const [sx, sy, sw] of level.switches) {
-      if (Math.abs(x - (sx + sw / 2)) < sw / 2 + 14 && Math.abs(y - sy) < 30) { x = sx + sw / 2; y = sy - 4; }
+      if (Math.abs(x - (sx + sw / 2)) < sw / 2 + 34 && Math.abs(y - sy) < 44) { x = sx + sw / 2; y = sy - 4; }
     }
     const dx = x - from.x, dy = y - from.y;
     const time = Math.sqrt((2 * Math.max(Math.hypot(dx, dy), 30)) / HEAVY_GRAVITY);

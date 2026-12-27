@@ -914,7 +914,7 @@ const LEVEL_11 = {
     { x: 4600, floor: 440, range: [4240, 4880] },
     { x: 6300, floor: 440, range: [6200, 6370] },
     { x: 6610, floor: 440, range: [6470, 6690] },
-    { x: 7620, floor: 440, range: [7460, 7700] },
+    { x: 7620, floor: 440, range: [7460, 7700], through: { door: 3, min: 6940 } },
   ],
   memory: {
     rect: [7700, 408, 20, 24],

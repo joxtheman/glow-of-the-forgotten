@@ -5,6 +5,8 @@ const ORB_REFORMS = 2.5; // seconds until a burst orb is back in hand
 const SPARK_FLIGHT = 0.85; // how long one spark takes to get home
 const ORB_FLY_RADIUS = 8;   // must stay under half the player's width, so it never starts inside a wall
 const ORB_REST_RADIUS = 16; // big enough to stand on
+const ORB_PULL = 48;          // how close to a plate or lamp it is drawn onto it
+const ORB_PULL_SPEED = 420;
 
 const orb = {
   state: 'held',
@@ -80,17 +82,26 @@ const orb = {
     // Allow a small nudge off a surface, not a jump to somewhere else.
     if (Math.hypot(point.x - mouseX, point.y - mouseY) > ORB_REST_RADIUS + 4) return null;
 
-    // Aiming at or just above a pressure plate locks the ring onto its middle.
-    for (const [sx, sy, sw, sh] of level.switches.filter((_, i) => !level.stillSeals.includes(i) && !level.heavyPlates.includes(i))) {
-      const rest = sy + sh - ORB_REST_RADIUS;
-      if (point.x > sx - 8 && point.x < sx + sw + 8 && point.y <= rest && point.y > rest - 24) {
-        point.x = sx + sw / 2;
-        point.y = rest;
-      }
+    // Near a plate or a lamp the ring jumps onto it, if a throw can get there.
+    const spot = spotNear(point.x, point.y);
+    for (const to of spot ? [spot, point] : [point]) {
+      const velocity = findThrow(from, to);
+      if (velocity) return { point: { ...to, r: ORB_REST_RADIUS }, velocity };
     }
+    return null;
+  },
 
-    const velocity = findThrow(from, point);
-    return velocity && { point, velocity };
+  // Come to rest close by a plate or a lamp, it is drawn the rest of the way.
+  drawIn(dt) {
+    const spot = spotNear(this.x, this.y);
+    if (!spot) return;
+    const far = Math.hypot(spot.x - this.x, spot.y - this.y);
+    if (far < 0.5) return;
+    const k = Math.min(1, (ORB_PULL_SPEED * dt) / far);
+    const next = { x: this.x + (spot.x - this.x) * k, y: this.y + (spot.y - this.y) * k, r: this.r - 1 };
+    if (level.solids.some((rect) => touches(next, ...rect))) return; // not through walls
+    this.x = next.x;
+    this.y = next.y;
   },
 
   update(dt) {
@@ -119,6 +130,8 @@ const orb = {
       return;
     }
     if (recallPressed) this.recall();
+
+    if (this.state === 'resting' && !orbs.lost) this.drawIn(dt);
 
     if (this.state === 'flying') {
       const { hit, atRest } = flyStep(this, dt);
@@ -261,4 +274,18 @@ function flyStep(body, dt) {
 
   if (onFloor && body.vy === 0) body.vx = approach(body.vx, 0, config.orbRollFriction * dt);
   return { hit, atRest: onFloor && body.vy === 0 && body.vx === 0 };
+}
+
+// Where the orb should sit to work the plate or lamp nearest x, y, if one is
+// close enough to draw it. A wide plate counts from anywhere along it.
+function spotNear(x, y) {
+  let best = null, least = ORB_PULL;
+  level.switches.forEach(([sx, sy, sw, sh], i) => {
+    if (level.stillSeals.includes(i) || level.heavyPlates.includes(i)) return; // not the light's work
+    if (library.lit.includes(i) && level.lampSeals.includes(i)) return; // this lamp burns already
+    const spot = { x: sx + sw / 2, y: sy + sh - ORB_REST_RADIUS };
+    const far = Math.hypot(Math.max(0, Math.abs(x - spot.x) - sw / 2), y - spot.y);
+    if (far < least) [best, least] = [spot, far];
+  });
+  return best;
 }

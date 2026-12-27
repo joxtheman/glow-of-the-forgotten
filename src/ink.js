@@ -1,6 +1,7 @@
 // Black water, and the Inkling that crawls beside it.
 // level.ink holds pools as [x, surface, width]: touching one breaks the hero,
-// the Heavy Orb sinks in it, and the light orb must not fall in.
+// the Heavy Orb sinks in it, and the light orb must not fall in. Over a pool
+// the ink pulls at a floating orb: it still shines, but bears no weight.
 // level.inklings crawl under a book-cover shell the light orb breaks against. The
 // Heavy Orb, dropped on one, dazes it for a moment; upgraded, it smashes it.
 const INKLING_W = 42, INKLING_H = 24;
@@ -24,6 +25,26 @@ const ink = {
   reset() {
     this.list = level.inklings.map((i) => ({ ...i, y: i.floor - INKLING_H, dir: -1, dead: false, dazed: 0, diedAt: -9, clackedAt: -9 }));
     this.sinking = null;
+  },
+
+  // The pool a resting orb floats over, if it does.
+  under(body) {
+    return body.state === 'resting' ? level.ink.find(([x, surface, w]) => body.x > x && body.x < x + w && body.y < surface) : undefined;
+  },
+
+  // Threads of it reaching up, so that the hero can see why.
+  pull(c, body, time) {
+    const pool = this.under(body);
+    if (!pool) return;
+    c.strokeStyle = 'rgba(150, 120, 255, 0.55)';
+    c.lineWidth = 2;
+    for (let n = -1; n <= 1; n++) {
+      const x = body.x + n * 9, sway = Math.sin(time * 2.3 + n * 2) * 7;
+      c.beginPath();
+      c.moveTo(x + n * 5, pool[1]);
+      c.quadraticCurveTo(x + sway, (pool[1] + body.y) / 2, x, body.y + body.r - 3);
+      c.stroke();
+    }
   },
 
   splash(x, y) {
@@ -70,8 +91,17 @@ const ink = {
       sound.play('clack');
       orb.shatter();
     }
-    const sees = !player.dead && hero > i.range[0] - INKLING_NOTICE && hero < i.range[1] + INKLING_NOTICE &&
-                 Math.abs(hero - middle) < INKLING_SIGHT && Math.abs(player.y + player.h - i.floor) < 150;
+    // One behind a door comes through while it stands open, hunting the hero
+    // however far off, and stays on the side it is on when it shuts.
+    let [lo, hi] = i.range, called = false;
+    if (i.through) {
+      const door = objects.doors[i.through.door];
+      const [at, , wide] = door.rect;
+      if (door.open) { lo = i.through.min; called = true; }
+      else if (middle < at + wide / 2) { lo = i.through.min; hi = at; }
+    }
+    const sees = !player.dead && hero > lo - INKLING_NOTICE && hero < hi + INKLING_NOTICE &&
+                 (called || Math.abs(hero - middle) < INKLING_SIGHT) && Math.abs(player.y + player.h - i.floor) < 150;
     if (sees && Math.abs(hero - middle) > 6) i.dir = Math.sign(hero - middle);
     i.hunting = sees;
     if (i.dazed > 0) { // flat on its front, and harmless
@@ -79,14 +109,17 @@ const ink = {
       i.hunting = false;
       return;
     }
-    // A fallen Heavy Orb is in its way.
+    // A fallen Heavy Orb is in its way: hunting, it waits against it.
+    let blocked = false;
     if (heavy.state === 'resting' && touches(heavy, i.x, i.y, INKLING_W, INKLING_H) && clock !== heavy.landedAt) {
-      i.dir = heavy.x > middle ? -1 : 1;
+      const toward = Math.sign(heavy.x - middle) || 1;
+      if (!sees) i.dir = -toward;
+      else blocked = i.dir === toward;
     }
-    i.x += i.dir * (sees ? INKLING_HUNT : INKLING_CREEP) * dt;
+    if (!blocked) i.x += i.dir * (sees ? INKLING_HUNT : INKLING_CREEP) * dt;
     // Hunting, it waits at the end of its ground, still facing the hero.
-    if (i.x < i.range[0]) { i.x = i.range[0]; if (!sees) i.dir = 1; }
-    if (i.x > i.range[1] - INKLING_W) { i.x = i.range[1] - INKLING_W; if (!sees) i.dir = -1; }
+    if (i.x < lo) { i.x = lo; if (!sees) i.dir = 1; }
+    if (i.x > hi - INKLING_W) { i.x = hi - INKLING_W; if (!sees) i.dir = -1; }
 
     // Dropped on from above, by a throw that is still falling or has just landed.
     const struck = (heavy.state === 'flying' && heavy.vy > 150) || (heavy.state === 'resting' && heavy.landedAt === clock);

@@ -709,7 +709,12 @@ function drawOrb() {
   }
   const r = held ? 6 : orb.r;
   if (held && vault.brightened()) drawGlow(x, y, r * 4 + 3 * Math.sin(clock * 2.4), true); // a stronger heart
+  // Over ink it is faint, and held from below: light, but no footing.
+  const faint = !held && ink.under(orb);
+  if (faint) ink.pull(ctx, orb, clock);
+  ctx.globalAlpha = faint ? 0.55 : 1;
   art.orb(ctx, x, y, r, clock);
+  ctx.globalAlpha = 1;
   const since = clock - orb.reformedAt; // just back together: a flash and a ring
   if (held && since >= 0 && since < 0.45) {
     const k = since / 0.45;

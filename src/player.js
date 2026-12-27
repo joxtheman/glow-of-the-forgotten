@@ -163,6 +163,7 @@ const player = {
     // A resting orb is a step: solid only when you come down onto it.
     for (const step of [orb, heavy]) {
       if (dy <= 0 || step.state !== 'resting') continue;
+      if (step === orb && ink.under(orb)) continue; // the ink has hold of it
       const top = step.y - step.r;
       if (this.x < step.x + step.r && this.x + this.w > step.x - step.r &&
           feetBefore <= top + 0.01 && this.y + this.h >= top) {
