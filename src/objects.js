@@ -283,6 +283,8 @@ const objects = {
         i.top += i.speed * STEP;
         if (playerOverlaps([i.x - 6, i.top + 14, 12, ICICLE_LEN - 14])) player.hurt();
         if (i.top + ICICLE_LEN >= i.floor) this.shatterIcicle(i);
+      } else if ([orb, heavy].some((o) => o.state !== 'held' && touches(o, i.x - 10, i.y, 20, ICICLE_LEN))) {
+        i.t = 0; // nothing grows where an orb is: the wait starts once it has gone
       } else if ((i.t += STEP) >= ICICLE_BACK) {
         i.state = 'hang';
         i.top = i.y;
