@@ -106,6 +106,14 @@ function followUp(dt) {
   let target = inside ? Math.max(0, Math.min(tower.height, 260 - player.y)) : 0;
   // A door on high ground: look up far enough to see all of it.
   if (player.x > gate.x - 420 && player.y < gate.floor) target = Math.max(target, 320 - gate.floor);
+  // A fragment near the top of the screen is easy to miss: as the hero comes
+  // near, look up until there is sky over it. Never so far as to bury the floor
+  // under the buttons.
+  level.fragments?.spots.forEach((_, i) => {
+    if (objects.hasFragment(i)) return;
+    const { x, y } = objects.fragmentAt(i);
+    if (y >= 0 && y < player.y && Math.abs(x - middle) < 460) target = Math.max(target, Math.min(70, 70 + view.top - y));
+  });
   const falling = !player.dead && player.vy > 300; // keep a falling hero in sight
   rise += (target - rise) * Math.min(1, dt * (falling ? 16 : 5));
 }
