@@ -164,6 +164,13 @@ const menu = (() => {
         card.append(make('span', '', 'upgrade-orb'), words);
         entry.append(card);
       }
+      if (i === VAULT_CHEST_2.level && vault.heavyOpened()) {
+        const card = make('div', '', 'upgrade ember');
+        const words = make('div', '');
+        words.append(make('strong', t('Orb upgraded · Longer throw')), make('small', t('From the sealed chest')), make('p', t(VAULT_STORY_2)));
+        card.append(make('span', '', 'upgrade-orb'), words);
+        entry.append(card);
+      }
       return entry;
     });
     // A chapter with no levels yet has nothing to recall.
@@ -172,8 +179,9 @@ const menu = (() => {
 
   // The main button says which level it leads to.
   function refresh() {
-    const index = finished ? next() : level.index;
-    $('play').textContent = started || index > 0 ? t('Continue · Level {n}', { n: index + 1 }) : t('Play');
+    const index = level.index;
+    // Once the last level is done there is nothing to continue.
+    $('play').textContent = finished ? t('Main menu') : started || index > 0 ? t('Continue · Level {n}', { n: index + 1 }) : t('Play');
     $('pause-level').textContent = t('Level {n}', { n: level.index + 1 }) + ' · ' + t(level.name);
     drawChapter();
     drawMemories();
@@ -219,11 +227,9 @@ const menu = (() => {
     });
   }
 
-  const next = () => (level.index + 1) % LEVELS.length;
-
   // Entering from the main menu always starts the level over; only Resume, in
   // the pause menu, carries on from where the hero was.
-  onClick('play', () => begin(finished ? next() : level.index));
+  onClick('play', () => (finished ? show('menu-home') : begin(level.index)));
   onClick('show-how', () => show('menu-how'));
   onClick('show-relics', () => {
     show('menu-relics');

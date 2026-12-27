@@ -1,7 +1,13 @@
-// A sealed chest early in the road, and its key much farther on. Opening it
-// widens the orb's light for good, and gives back one more piece of the story.
+// One sealed chest and its key to a chapter. Opening one upgrades that
+// chapter's orb for good, and gives back one more piece of the story: the
+// first widens the light, the second lets the Heavy Orb be thrown farther.
 const VAULT_CHEST = { level: 0, x: 2320, y: 440 }; // at the foot of the first tower
 const VAULT_KEY = { level: 3, x: 4800, y: 88 };    // at the very top of the last wind
+// Chapter two's chest waits in Level 11 for now. Its key is not placed yet:
+// with no x and y it is counted, but lies nowhere.
+const VAULT_CHEST_2 = { level: 10, x: 4200, y: 440 };
+const VAULT_KEY_2 = { level: 10 };
+const VAULT_STORY_2 = '“Throw it farther,” said the small voice. “Some words are lying just out of your reach.”';
 const VAULT_FORGET = 150; // how far the hero goes before the chest speaks again
 const VAULT_LIGHT = 45; // how much farther a resting orb then shines
 const VAULT_STORY = '“Make it shine farther,” said the small voice at your side, “so it can still find me when I hide.”';
@@ -38,6 +44,20 @@ const vault = {
 
   opened() { return !!vaultSaved.open; },
   found() { return !!vaultSaved.key; },
+  heavyOpened() { return !!vaultSaved.heavyOpen; },
+  heavyFound() { return !!vaultSaved.heavyKey; },
+
+  // The two of them: where each lies, what it is saved as, what it says.
+  all: [
+    { chest: VAULT_CHEST, key: VAULT_KEY, has: 'key', is: 'open', found: 'A small key. A sealed chest waits on the first road.',
+      story: VAULT_STORY, gain: 'Your light now reaches farther, and lingers.' },
+    { chest: VAULT_CHEST_2, key: VAULT_KEY_2, has: 'heavyKey', is: 'heavyOpen',
+      story: VAULT_STORY_2, gain: 'Your Heavy Orb now flies farther.' },
+  ],
+
+  here(what) {
+    return level.testRoom ? undefined : this.all.find((v) => v[what].level === level.index && v[what].x !== undefined);
+  },
 
   // How far the orb's heart has brightened since the chest, from 0 to 1.
   brightened() {
@@ -83,22 +103,25 @@ const vault = {
 
   update() {
     const touching = (x, y, w, h) => playerOverlaps([x - w / 2 - 7, y - h, w + 14, h + 16]);
-    if (level.index === VAULT_KEY.level && !vaultSaved.key && touching(VAULT_KEY.x, VAULT_KEY.y + 18, 36, 36)) {
-      vaultSaved.key = true;
+    const lies = this.here('key');
+    if (lies && !vaultSaved[lies.has] && touching(lies.key.x, lies.key.y + 18, 36, 36)) {
+      vaultSaved[lies.has] = true;
       this.keep();
-      haul.fly('key', VAULT_KEY.x, VAULT_KEY.y);
-      this.say('A small key. A sealed chest waits on the first road.');
+      haul.fly('key', lies.key.x, lies.key.y);
+      this.say(lies.found);
     }
-    if (level.index !== VAULT_CHEST.level || level.heavy) return; // nor in the orb test room
-    const at = touching(VAULT_CHEST.x, VAULT_CHEST.y, 44, 30);
-    if (at && !vaultSaved.open) {
-      if (vaultSaved.key) {
-        vaultSaved.open = true;
+    const v = this.here('chest');
+    if (!v) return;
+    const { x, y } = v.chest;
+    const at = touching(x, y, 44, 30);
+    if (at && !vaultSaved[v.is]) {
+      if (vaultSaved[v.has]) {
+        vaultSaved[v.is] = true;
         this.keep();
         this.openedAt = clock;
         haul.opened();
         sound.play('memory');
-        this.say(VAULT_STORY, 'Your light now reaches farther, and lingers.');
+        this.say(v.story, v.gain);
       } else if (!this.beside) {
         this.beside = true;
         this.rattledAt = clock;
@@ -107,7 +130,7 @@ const vault = {
       }
     }
     // Only a real step away, not a shuffle beside it, has it answer again.
-    const away = Math.hypot(player.x + player.w / 2 - VAULT_CHEST.x, player.y + player.h - VAULT_CHEST.y);
+    const away = Math.hypot(player.x + player.w / 2 - x, player.y + player.h - y);
     if (away > VAULT_FORGET) this.beside = false;
   },
 
@@ -115,15 +138,18 @@ const vault = {
 
   // In world coordinates.
   draw(ctx, time) {
-    if (level.index === VAULT_CHEST.level && !level.heavy) this.chest(ctx, time);
-    if (level.index === VAULT_KEY.level && !vaultSaved.key) {
-      const y = VAULT_KEY.y + Math.sin(time * 2.4) * 4;
-      const glow = ctx.createRadialGradient(VAULT_KEY.x, y, 0, VAULT_KEY.x, y, 30);
+    const v = this.here('chest');
+    if (v) this.chest(ctx, time, v.chest, !!vaultSaved[v.is]);
+    const lies = this.here('key');
+    if (lies && !vaultSaved[lies.has]) {
+      const { x } = lies.key;
+      const y = lies.key.y + Math.sin(time * 2.4) * 4;
+      const glow = ctx.createRadialGradient(x, y, 0, x, y, 30);
       glow.addColorStop(0, 'rgba(255, 214, 130, 0.65)');
       glow.addColorStop(1, 'rgba(255, 214, 130, 0)');
       ctx.fillStyle = glow;
-      ctx.fillRect(VAULT_KEY.x - 30, y - 30, 60, 60);
-      this.key(ctx, VAULT_KEY.x, y, 1);
+      ctx.fillRect(x - 30, y - 30, 60, 60);
+      this.key(ctx, x, y, 1);
     }
   },
 
@@ -150,9 +176,7 @@ const vault = {
   },
 
   // An old oak chest bound in iron, shut with a brass padlock.
-  chest(ctx, time) {
-    const { x, y } = VAULT_CHEST;
-    const open = !!vaultSaved.open;
+  chest(ctx, time, { x, y }, open) {
     const swing = open ? Math.min(1, (clock - this.openedAt) / 0.6) : 0;
     const shake = Math.max(0, 1 - (clock - this.rattledAt) / 0.55); // tried, and held
     const ink = '#111a2e';

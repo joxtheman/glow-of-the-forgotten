@@ -72,7 +72,10 @@ const relics = (() => {
       const text = make('div', '');
       text.append(make('strong', t('The Heavy Orb')), make('small', t('Forged from the memories of chapter one')), make('p', t('Its weight will matter in the chapters to come.')));
       card.append(make('span', '', 'upgrade-orb'), text);
-      pages.push([card, make('small', '◇ ' + t('Upgrade waiting'), 'waiting')]);
+      if (vault.heavyOpened()) {
+        text.append(make('strong', '◆ ' + t('Orb upgraded · Longer throw')), make('small', t('From the sealed chest')), make('p', t(VAULT_STORY_2)));
+        pages.push([card]);
+      } else pages.push([card, make('small', '◇ ' + t('Upgrade waiting'), 'waiting')]);
       if (chosen === 1) shown = 2;
     }
     $('relic-info').replaceChildren(...pages.map((words, i) => {
@@ -258,7 +261,7 @@ const relics = (() => {
     for (let i = 0; i < ORB_SLOTS; i++) {
       if (i === 0 || (i === 1 && ceremony.earned())) {
         const a = seatAngle(i);
-        socket(c, MID + Math.cos(a) * RING, MID + Math.sin(a) * RING + SEAT + 3, i === 0 && vault.opened(), time);
+        socket(c, MID + Math.cos(a) * RING, MID + Math.sin(a) * RING + SEAT + 3, i === 0 ? vault.opened() : vault.heavyOpened(), time);
       }
     }
 

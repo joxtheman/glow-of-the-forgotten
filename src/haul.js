@@ -151,10 +151,14 @@ const haul = {
   count(chapter) {
     const inIt = (index) => Math.floor(index / RUNES_PER_CHAPTER) === chapter;
     const runes = LEVELS.filter((_, i) => inIt(i) && objects.doorOpened(i)).length;
+    const tally = (what, saved) => {
+      const mine = vault.all.filter((v) => inIt(v[what].level));
+      return [mine.filter((v) => vaultSaved[v[saved]]).length, mine.length];
+    };
     return {
       rune: [runes, RUNES_PER_CHAPTER],
-      key: inIt(VAULT_KEY.level) ? [vault.found() ? 1 : 0, 1] : [0, 0],
-      chest: inIt(VAULT_CHEST.level) ? [vault.opened() ? 1 : 0, 1] : [0, 0],
+      key: tally('key', 'has'),
+      chest: tally('chest', 'is'),
     };
   },
 

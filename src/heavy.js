@@ -4,6 +4,7 @@
 const HEAVY_GRAVITY = 2200;
 const HEAVY_RANGE = 250;  // how far off it can be aimed
 const HEAVY_SPEED = 800;  // strongest possible throw
+const HEAVY_FARTHER = 90; // added to both once chapter two's chest is opened
 const HEAVY_SMASH = 200;  // falling faster than this, it breaks a weak floor
 const HEAVY_RECALL = 900;
 
@@ -28,9 +29,11 @@ const heavy = {
     const from = orb.origin();
     let x = input.mouse.x + cameraX(), y = input.mouse.y - Math.round(rise);
     const far = Math.hypot(x - from.x, y - from.y);
-    if (far > HEAVY_RANGE) {
-      x = from.x + (x - from.x) * HEAVY_RANGE / far;
-      y = from.y + (y - from.y) * HEAVY_RANGE / far;
+    const more = vault.heavyOpened() ? HEAVY_FARTHER : 0;
+    const range = HEAVY_RANGE + more, strongest = HEAVY_SPEED + more * 2;
+    if (far > range) {
+      x = from.x + (x - from.x) * range / far;
+      y = from.y + (y - from.y) * range / far;
     }
     // Near a plate it goes for the middle of it.
     for (const [sx, sy, sw] of level.switches) {
@@ -40,7 +43,7 @@ const heavy = {
     const time = Math.sqrt((2 * Math.max(Math.hypot(dx, dy), 30)) / HEAVY_GRAVITY);
     let vx = dx / time, vy = dy / time - (HEAVY_GRAVITY * (time + STEP)) / 2;
     const speed = Math.hypot(vx, vy);
-    if (speed > HEAVY_SPEED) { vx *= HEAVY_SPEED / speed; vy *= HEAVY_SPEED / speed; }
+    if (speed > strongest) { vx *= strongest / speed; vy *= strongest / speed; }
     return { vx, vy };
   },
 

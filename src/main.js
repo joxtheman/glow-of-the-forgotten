@@ -291,6 +291,7 @@ function messageFade(age) {
 }
 
 function leaveLevel() {
+  if (level.index === LEVELS.length - 1 && !level.testRoom) return menu.complete(); // that's all, so far
   // Leaving chapter one for the first time leads through the ceremony room.
   // Later it is a room passed through on the way (ceremony.js).
   const through = level.index === 9 && !level.testRoom;
