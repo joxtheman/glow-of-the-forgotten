@@ -308,9 +308,11 @@ const menu = (() => {
         .catch(() => {});
     }
   }
-  // A page may not do this by itself on arriving, only in answer to a touch, so
-  // the first tap anywhere does it.
-  document.addEventListener('click', goFull, { once: true, capture: true });
+  // A page may not do this by itself on arriving or on being turned, only in
+  // answer to a touch. So any tap does it, also after Back has left full screen.
+  document.addEventListener('pointerup', goFull, true);
+  // Not offered where the browser cannot do it, as on iPhones.
+  $('full-hint').hidden = !document.documentElement.requestFullscreen;
 
   function begin(index) {
     finished = false;

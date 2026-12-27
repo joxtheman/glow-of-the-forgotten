@@ -116,6 +116,7 @@ const i18n = (() => {
     'Leave': 'Napusti',
     'That\'s it for now.': 'To je sve za sada.',
     'See you in a while. Bye-bye!': 'Vidimo se uskoro. Ćao!',
+    'TAP TO ENTER FULL SCREEN': 'DODIRNI ZA CEO EKRAN',
     'Turn your phone sideways': 'Okreni telefon vodoravno',
     'Orbbound is played in landscape.': 'Kugla sećanja se igra u vodoravnom položaju.',
 
