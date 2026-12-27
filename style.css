@@ -577,3 +577,10 @@ body:has(#menu:not([hidden]) #menu-home:not([hidden])) #toolbar { z-index: 6; }
 #menu.farewell #menu-canvas { display: block; }
 #menu.farewell .card.panel { position: relative; }
 @media (min-aspect-ratio: 11/10) { #menu.farewell #menu-done { margin: auto 8% auto auto; min-width: 320px; } }
+
+/* On a phone screens slide under the finger, with no scrollbar showing. The
+   keyboard lies over the lower half, so the password card sits high and leaves
+   room below to slide it up. */
+body.touch .screen { scrollbar-width: none; overscroll-behavior: contain; }
+body.touch .screen::-webkit-scrollbar { display: none; }
+body.touch .card#menu-lock { align-self: flex-start; margin-top: 0; margin-bottom: 70vh; }

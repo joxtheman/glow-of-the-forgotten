@@ -288,6 +288,7 @@ const menu = (() => {
     screen.hidden = false;
     $('open-menu').hidden = true;
     for (const id of CARDS) $(id).hidden = id !== name;
+    screen.scrollTop = 0; // however far the last one was slid
     input.clear();
   }
 
