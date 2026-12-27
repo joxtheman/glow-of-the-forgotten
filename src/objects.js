@@ -286,7 +286,9 @@ const objects = {
       } else if (i.state === 'fall') {
         i.speed += ICICLE_GRAVITY * STEP;
         i.top += i.speed * STEP;
-        if (playerOverlaps([i.x - 6, i.top + 14, 12, ICICLE_LEN - 14])) player.hurt();
+        // The hero is drawn wider and taller than the box they collide with, so
+        // the ice reaches out to meet them: what is seen to touch them kills.
+        if (playerOverlaps([i.x - 13, i.top + 8, 26, ICICLE_LEN])) player.hurt();
         if (i.top + ICICLE_LEN >= i.floor) this.shatterIcicle(i);
       } else { // gone: the pieces fly and fade whatever else happens
         i.t += STEP;
