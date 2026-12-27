@@ -470,9 +470,8 @@ let hudFit = 1;       // how much larger or smaller than usual it is all drawn
 let hudAir = 0;       // extra room between its four parts, where there is some
 
 // Where the row goes on a touch screen. It is sized in screen pixels, so that it
-// looks the same on every phone, and larger on a tablet. It is centred on the
-// screen, a little smaller if the buttons leave less room; only where that would
-// make it tiny is it centred between the buttons instead.
+// looks the same on every phone, and larger on a tablet. It is centred between
+// the buttons, not on the screen: there are two on the left and one on the right.
 function touchRow() {
   const box = canvas.getBoundingClientRect();
   const zoom = box.width / view.width; // screen pixels to a game unit
@@ -486,14 +485,8 @@ function touchRow() {
   const natural = hudNatural, margin = 10;
   const usual = (window.innerHeight >= 600 ? 1 : 0.75) / zoom;
   const fitting = (room) => Math.min(usual, (room - 2 * margin) / (natural * zoom));
-  let centre = box.width / 2;
-  let room = 2 * Math.min(centre - from, to - centre);
-  let fit = fitting(room);
-  if (fit < usual * 0.65) {
-    centre = (from + to) / 2;
-    room = to - from;
-    fit = fitting(room);
-  }
+  const centre = (from + to) / 2, room = to - from;
+  const fit = fitting(room);
   // What the row does not need goes between its parts, up to a point.
   const spare = room - 2 * margin - natural * fit * zoom;
   hudAir = Math.max(0, Math.min(window.innerHeight >= 600 ? 18 : 12, spare / 4)) / zoom;
