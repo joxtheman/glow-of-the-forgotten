@@ -349,6 +349,11 @@ body.touch #open-menu span { width: 3px; height: 10px; }
 #touch #touch-swap { display: none; position: absolute; right: calc(env(safe-area-inset-right) + 20px); bottom: 104px; width: 54px; height: 54px; padding: 0; border: 2px solid #ffb070; border-radius: 50%; background: rgba(10, 13, 30, 0.7); color: #ffd9b0; font-size: 24px; line-height: 1; touch-action: none; }
 #touch #touch-swap::before { display: none; }
 body.two-orbs #touch #touch-swap { display: block; }
+/* Calls orbs home whichever is in hand, as E does: beside the switch, only while one is out. */
+#touch #touch-recall { display: none; position: absolute; right: calc(env(safe-area-inset-right) + 86px); bottom: 104px; width: 54px; height: 54px; padding: 0; border: 2px solid #8fe3e8; border-radius: 50%; background: rgba(10, 13, 30, 0.7); color: #bff6f6; touch-action: none; }
+#touch #touch-recall::before { display: none; }
+#touch #touch-recall svg { display: block; margin: auto; pointer-events: none; }
+body.two-orbs.orb-away #touch #touch-recall { display: block; }
 
 /* The opening of chapter two, over everything but the turn-your-phone notice. */
 #opening { position: fixed; inset: 0; z-index: 6; background: #02060a; cursor: pointer; touch-action: none; }

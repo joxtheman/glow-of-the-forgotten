@@ -100,6 +100,10 @@ const input = (() => {
     return e.clientX < middle ? LEFT[0] : RIGHT[0];
   });
   touchButton(document.getElementById('touch-jump'), () => JUMP[0]);
+  document.getElementById('touch-recall').addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    recallPressed = true;
+  });
 
   const any = (codes) => codes.some((code) => down.has(code));
 

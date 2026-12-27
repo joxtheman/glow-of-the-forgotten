@@ -57,6 +57,8 @@ function frame(now) {
     }
   }
   fadeHud(now);
+  // The phone's recall button is there only while there is something to call.
+  document.body.classList.toggle('orb-away', [orb, heavy].some((o) => o.state === 'flying' || o.state === 'resting'));
   draw();
   requestAnimationFrame(frame);
 }
