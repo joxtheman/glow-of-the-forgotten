@@ -56,7 +56,7 @@ function drawEmberOrb(c, x, y, r, time) {
 function drawFigure(c, x, feet, { time = 0, scale = 1, turn = 0, facing = 1, vx = 0, vy = 0, grounded = true, held = 'heavy', drop = 0, fine = 0 } = {}) {
   const keep = { x: player.x, y: player.y, vx: player.vx, vy: player.vy, facing: player.facing, grounded: player.grounded, dead: player.dead, emptyHanded: player.emptyHanded };
   const chosen = orbs.selected, state = orb.state;
-  Object.assign(player, { x: -player.w / 2, y: -player.h, vx, vy, facing, grounded, dead: 0, emptyHanded: false });
+  Object.assign(player, { x: -player.w / 2, y: -player.h, vx, vy, facing, grounded, dead: 0, emptyHanded: held === 'none' });
   orbs.selected = 'light';
   orb.state = 'held';
   c.save();
@@ -68,7 +68,7 @@ function drawFigure(c, x, feet, { time = 0, scale = 1, turn = 0, facing = 1, vx 
   else art.hero(c, clock + time);
   const hand = orb.hand();
   if (held === 'heavy') drawEmberOrb(c, hand.x, hand.y + drop, 7, time);
-  else {
+  else if (held === 'light') {
     const g = c.createRadialGradient(hand.x, hand.y, 0, hand.x, hand.y, 40);
     g.addColorStop(0, 'rgba(160, 230, 240, 0.45)');
     g.addColorStop(1, 'rgba(160, 230, 240, 0)');
@@ -519,8 +519,8 @@ const ceremony = (() => {
     }
     // The heart of the room: the Heavy Orb, hanging in the middle of the circle.
     drawEmberOrb(c, MID, RING_Y + Math.sin(time * 1.6) * 4, 44, time);
-    // A phone's screen starts lower, where the runes are: the name goes aside.
-    if (top > 8) {
+    // On a phone the wheel sits close under the top: the name goes aside.
+    if (document.body.classList.contains('touch')) {
       c.fillStyle = '#ffe3a3';
       c.font = '24px Georgia, serif';
       c.fillText(t('Relic Room'), left + 40, top + 34);

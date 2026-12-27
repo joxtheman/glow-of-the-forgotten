@@ -84,6 +84,7 @@ function fit() {
     height = box.height / zoom;
     // Spare room is mostly ceiling. The lift never cuts far into the level.
     top = Math.min(50, LIFT / zoom - Math.max(0, room / zoom - FLOOR) * 0.6);
+    if (level.relic) top = Math.min(0, top); // its wheel reaches the ceiling: trim nothing
     scale = zoom * Math.min(window.devicePixelRatio || 1, 2);
     safeLeft = (parseFloat(edge.left) || 0) / zoom;
   } else if (!touch) {

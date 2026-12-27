@@ -194,7 +194,7 @@ const ink = {
       }
       return;
     }
-    const step = i.dazed > 0 ? 0 : Math.sin(time * (i.hunting ? 18 : 9) + i.range[0]);
+    const step = i.dazed > 0 || i.asleep ? 0 : Math.sin(time * (i.hunting ? 18 : 9) + i.range[0]);
     c.save();
     c.translate(x, y);
     c.scale(i.dir, 1);
@@ -213,7 +213,8 @@ const ink = {
     c.fillStyle = i.dazed > 0 ? '#5a6480' : i.hunting ? '#ffb0c0' : '#d9e8ff';
     for (const [ex, er] of [[17, 2.2], [23, 1.8]]) {
       c.beginPath();
-      c.arc(ex, -12 + step, er, 0, Math.PI * 2);
+      if (i.asleep) c.rect(ex - er, -12, er * 2, 1.2); // shut
+      else c.arc(ex, -12 + step, er, 0, Math.PI * 2);
       c.fill();
     }
     // The shell: an old book cover, spine up, brass at the corners.

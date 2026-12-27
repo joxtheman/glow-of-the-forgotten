@@ -281,6 +281,7 @@ const menu = (() => {
     if (name === 'menu-home') atHome = true;
     if (name === 'menu-pause') atHome = false;
     screen.classList.toggle('scenic', atHome && name !== 'menu-done');
+    screen.classList.toggle('farewell', name === 'menu-done'); // its own picture
     refresh();
     open = true;
     card = name;
