@@ -378,7 +378,9 @@ const objects = {
       if (burning && !f.burning && f.on < f.period && onScreen(f.x)) this.bursts++;
       f.burning = burning;
       f.warning = !smothered && !burning && at > f.period - FLAME_WARNING;
-      if (burning && playerOverlaps([f.x + 7, f.y - f.h + 12, FLAME_W - 14, f.h - 12])) player.hurt();
+      // The hero is drawn wider than the box they collide with, so the fire
+      // reaches out to meet them: what is seen to touch it burns.
+      if (burning && playerOverlaps([f.x - 4, f.y - f.h + 12, FLAME_W + 8, f.h - 12])) player.hurt();
     }
     for (const c of this.crumbles) {
       const [x, y, w] = c.rect;
