@@ -57,8 +57,10 @@ function frame(now) {
     }
   }
   fadeHud(now);
-  // The phone's recall button is there only while there is something to call.
-  document.body.classList.toggle('orb-away', [orb, heavy].some((o) => o.state === 'flying' || o.state === 'resting'));
+  // A tap on a phone recalls the selected orb, so the recall button is there
+  // only when the other one is out.
+  const other = orbs.active() === orb ? heavy : orb;
+  document.body.classList.toggle('orb-away', other.state === 'flying' || other.state === 'resting');
   draw();
   requestAnimationFrame(frame);
 }
