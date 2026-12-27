@@ -257,15 +257,20 @@ const objects = {
     }
     i.hit = { x: i.x, y: i.top + ICICLE_LEN * 0.5 };
     i.state = 'gone';
-    i.t = 0;
+    i.t = 0; // since it burst, for the drawing
+    i.growing = 0; // and toward the next one
     if (Math.abs(i.x - player.x) < 520) this.shatters++;
   },
 
   updateIcicles() {
     const middle = player.x + player.w / 2;
     for (const i of this.icicles) {
-      const struck = orb.state === 'flying' && Math.abs(orb.x - i.x) < 20 && orb.y > i.top - 8 && orb.y < i.top + ICICLE_LEN + 8;
-      if (struck && i.state !== 'gone') {
+      // Ice is death to the plain orb; only the golden one breaks it.
+      const struck = i.state !== 'gone' && (orb.state === 'flying'
+        ? Math.abs(orb.x - i.x) < 20 && orb.y > i.top - 8 && orb.y < i.top + ICICLE_LEN + 8
+        : orb.state === 'resting' && touches(orb, i.x - 8, i.top, 16, ICICLE_LEN));
+      if (struck && !vault.opened()) orb.shatter();
+      if (struck && vault.opened()) {
         this.shatterIcicle(i, orb.vx * 0.2);
       } else if (i.state === 'hang') {
         const under = !player.dead && Math.abs(middle - i.x) < ICICLE_SIGHT && player.y > i.y && player.y < i.floor;
@@ -283,11 +288,15 @@ const objects = {
         i.top += i.speed * STEP;
         if (playerOverlaps([i.x - 6, i.top + 14, 12, ICICLE_LEN - 14])) player.hurt();
         if (i.top + ICICLE_LEN >= i.floor) this.shatterIcicle(i);
-      } else if ([orb, heavy].some((o) => o.state !== 'held' && touches(o, i.x - 10, i.y, 20, ICICLE_LEN))) {
-        i.t = 0; // nothing grows where an orb is: the wait starts once it has gone
-      } else if ((i.t += STEP) >= ICICLE_BACK) {
-        i.state = 'hang';
-        i.top = i.y;
+      } else { // gone: the pieces fly and fade whatever else happens
+        i.t += STEP;
+        // Nothing grows where an orb is: the wait starts once it has gone.
+        const taken = [orb, heavy].some((o) => o.state !== 'held' && o.state !== 'broken' && touches(o, i.x - 10, i.y, 20, ICICLE_LEN));
+        i.growing = taken ? 0 : i.growing + STEP;
+        if (i.growing >= ICICLE_BACK) {
+          i.state = 'hang';
+          i.top = i.y;
+        }
       }
     }
   },
