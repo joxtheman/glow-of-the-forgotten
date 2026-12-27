@@ -15,7 +15,6 @@ const menu = (() => {
 
   const CARDS = ['menu-home', 'menu-levels', 'menu-lock', 'menu-test', 'menu-how', 'menu-memories', 'menu-relics', 'menu-pause', 'menu-leave', 'menu-go', 'menu-done'];
   let card = 'menu-home';
-  let finished = false; // the current level has been completed
 
   let started = false;
 
@@ -111,7 +110,6 @@ const menu = (() => {
       b.addEventListener('click', () => {
         objects.resetFragments(index);
         lockAfter(index ?? 0);
-        finished = false;
         refresh();
         $('test-done').textContent = t('Reset.');
       });
@@ -129,7 +127,6 @@ const menu = (() => {
       opening.unlock();
       unlocked = objects.furthest();
       startLevel(level.relic ? level.back : level.index); // its door stands open now
-      finished = false;
       refresh();
       $('test-done').textContent = t('Everything is unlocked.');
     });
@@ -149,7 +146,6 @@ const menu = (() => {
         if (index >= PER_CHAPTER) ceremony.unlock(); // past the offering
         unlocked = objects.furthest();
         startLevel(index);
-        finished = false;
         refresh();
         $('test-done').textContent = t('Level {n} is ready.', { n: index + 1 });
       });
@@ -254,7 +250,7 @@ const menu = (() => {
   function refresh() {
     const index = level.relic ? level.back : level.index;
     // Once the last level is done there is nothing to continue.
-    $('play').textContent = finished ? t('Main menu') : started || index > 0 ? t('Continue · Level {n}', { n: index + 1 }) : t('Play');
+    $('play').textContent = started || index > 0 ? t('Continue · Level {n}', { n: index + 1 }) : t('Play');
     $('pause-level').textContent = level.relic ? t(level.name) : t('Level {n}', { n: level.index + 1 }) + ' · ' + t(level.name);
     drawChapter();
     drawMemories();
@@ -317,7 +313,6 @@ const menu = (() => {
   $('full-hint').hidden = !document.documentElement.requestFullscreen;
 
   function begin(index) {
-    finished = false;
     startLevel(index);
     showTitle();
     play();
@@ -346,7 +341,7 @@ const menu = (() => {
 
   // Entering from the main menu always starts the level over; only Resume, in
   // the pause menu, carries on from where the hero was.
-  onClick('play', () => cross(() => (finished ? show('menu-home') : begin(level.relic ? level.back : level.index))));
+  onClick('play', () => cross(() => begin(level.relic ? level.back : level.index)));
   onClick('show-how', () => {
     show('menu-how');
     drawHow();
@@ -435,7 +430,6 @@ const menu = (() => {
   }
   // Into the Relic Room, from the level map.
   function enterRoom() {
-    finished = false;
     objects.dropCarried();
     play();
     enterRelicRoom('menu');
@@ -480,7 +474,6 @@ const menu = (() => {
 
   // The hero walked out of the last level there is, so far.
   function complete() {
-    finished = true;
     show('menu-done'); // fades in by itself, like every screen
   }
 
