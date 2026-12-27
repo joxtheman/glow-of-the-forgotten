@@ -3,7 +3,7 @@
 // x and y are its centre. It is small in flight and grows when it settles.
 const ORB_REFORMS = 2.5; // seconds until a burst orb is back in hand
 const SPARK_FLIGHT = 0.85; // how long one spark takes to get home
-const ORB_MELTS_IN = 4;    // seconds of fire a plain orb can take
+const ORB_MELTS_IN = 3;    // seconds of fire a plain orb can take
 const ORB_FLY_RADIUS = 8;   // must stay under half the player's width, so it never starts inside a wall
 const ORB_REST_RADIUS = 16; // big enough to stand on
 const ORB_PULL = 48;          // how close to a plate or lamp it is drawn onto it
