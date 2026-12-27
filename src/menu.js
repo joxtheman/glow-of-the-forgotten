@@ -297,13 +297,20 @@ const menu = (() => {
     started = true;
     input.clear(); // forget keys pressed while the menu was up
     $('game').focus();
-    // Phones that allow it go full screen and stay sideways (iPhones don't).
+    goFull();
+  }
+
+  // Phones that allow it go full screen and stay sideways (iPhones don't).
+  function goFull() {
     if (isTouch() && !document.fullscreenElement) {
       document.documentElement.requestFullscreen?.()
         .then(() => window.screen.orientation?.lock?.('landscape'))
         .catch(() => {});
     }
   }
+  // A page may not do this by itself on arriving, only in answer to a touch, so
+  // the first tap anywhere does it.
+  document.addEventListener('click', goFull, { once: true, capture: true });
 
   function begin(index) {
     finished = false;
