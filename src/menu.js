@@ -61,7 +61,7 @@ const menu = (() => {
         tile.setAttribute('aria-label', tile.getAttribute('aria-label') + ', ' + t('door opened'));
       }
       // From the pause menu this drops the level being played, so ask first.
-      tile.addEventListener('click', () => (levelsFrom === 'menu-home' ? begin(i) : askToGo(i)));
+      tile.addEventListener('click', () => (levelsFrom === 'menu-home' ? cross(() => begin(i)) : askToGo(i)));
       tiles.push(tile);
     }
     $('levels').replaceChildren(...tiles);
@@ -188,7 +188,26 @@ const menu = (() => {
     relics.refresh();
   }
 
+  let atHome = true; // the scene stands behind everything reached from the main menu
+
+  // How to play: the same pictures as the counters, and nothing of the second
+  // orb until it has been earned.
+  function drawHow() {
+    for (const el of document.querySelectorAll('#menu-how .heavy-only')) el.hidden = !ceremony.earned();
+    for (const icon of document.querySelectorAll('#menu-how canvas')) {
+      const pen = icon.getContext('2d'), kind = icon.dataset.icon;
+      pen.setTransform(2, 0, 0, 2, 0, 0);
+      pen.clearRect(0, 0, 30, 30);
+      if (kind === 'fragment') drawDrop(pen, 15, 15, 8, 0, 0, { plain: true });
+      else if (kind === 'heavy') drawEmberOrb(pen, 15, 15, 9, 0);
+      else haul.icon(pen, kind, 15, 15, 11, 0, { lit: 1 });
+    }
+  }
+
   function show(name) {
+    if (name === 'menu-home') atHome = true;
+    if (name === 'menu-pause') atHome = false;
+    screen.classList.toggle('scenic', atHome && name !== 'menu-done');
     refresh();
     open = true;
     card = name;
@@ -220,6 +239,20 @@ const menu = (() => {
     play();
   }
 
+  // Between the menu and the game the picture dips to night and back, so that
+  // neither snaps into the other. The change happens while it is dark.
+  let crossing = false;
+  function cross(change) {
+    if (crossing) return;
+    crossing = true;
+    $('veil').classList.add('dark');
+    setTimeout(() => {
+      crossing = false;
+      change();
+      $('veil').classList.remove('dark');
+    }, 230);
+  }
+
   function onClick(id, action) {
     $(id).addEventListener('click', (e) => {
       e.currentTarget.blur(); // so Space jumps instead of pressing the button again
@@ -229,8 +262,11 @@ const menu = (() => {
 
   // Entering from the main menu always starts the level over; only Resume, in
   // the pause menu, carries on from where the hero was.
-  onClick('play', () => (finished ? show('menu-home') : begin(level.relic ? level.back : level.index)));
-  onClick('show-how', () => show('menu-how'));
+  onClick('play', () => cross(() => (finished ? show('menu-home') : begin(level.relic ? level.back : level.index))));
+  onClick('show-how', () => {
+    show('menu-how');
+    drawHow();
+  });
   onClick('show-relics', () => {
     show('menu-relics');
     relics.open();
@@ -284,23 +320,23 @@ const menu = (() => {
     finished = false;
     objects.dropCarried();
     play();
-    enterRelicRoom('menu', level.index >= 10 || level.relic ? orbs.selected : 'light');
+    enterRelicRoom('menu');
   }
   onClick('trailer', () => opening.replay());
   onClick('relic-room', () => {
-    if (levelsFrom === 'menu-home') return enterRoom();
+    if (levelsFrom === 'menu-home') return cross(enterRoom);
     goingTo = 'room';
     $('go-title').textContent = t('Go to the Relic Room?');
     show('menu-go');
   });
-  onClick('go', () => (goingTo === 'room' ? enterRoom() : begin(goingTo)));
+  onClick('go', () => cross(() => (goingTo === 'room' ? enterRoom() : begin(goingTo))));
   onClick('go-back', () => show('menu-levels')); // on the same page of the map
   onClick('stay', () => show('menu-pause'));
-  onClick('leave', () => {
+  onClick('leave', () => cross(() => {
     objects.dropCarried(); // the counts on the menus show only what was saved
     show('menu-home');
-  });
-  onClick('done-quit', () => show('menu-home'));
+  }));
+  onClick('done-quit', () => cross(() => show('menu-home')));
   onClick('mute', () => sound.toggleMute());
   for (const button of document.querySelectorAll('[data-lang]')) {
     button.addEventListener('click', () => {
@@ -313,7 +349,7 @@ const menu = (() => {
   i18n.apply();
   sound.label();
   window.addEventListener('keydown', (e) => {
-    if (e.code !== 'Escape' || e.repeat || ceremony.active || opening.active) return;
+    if (e.code !== 'Escape' || e.repeat || crossing || ceremony.active || opening.active) return;
     if (!open) show('menu-pause');
     else if (card === 'menu-pause') play();
     else if (card === 'menu-leave') show('menu-pause');
@@ -326,7 +362,7 @@ const menu = (() => {
   // The hero walked out of the last level there is, so far.
   function complete() {
     finished = true;
-    show('menu-done');
+    show('menu-done'); // fades in by itself, like every screen
   }
 
   return {

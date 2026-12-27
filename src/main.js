@@ -29,9 +29,11 @@ function frame(now) {
   if (menu.paused) pending = 0;
   while (pending >= STEP) {
     player.update(STEP);
-    orbs.update();
-    orb.update(STEP);
-    heavy.update(STEP);
+    if (!level.relic) { // the Relic Room is walked with empty hands
+      orbs.update();
+      orb.update(STEP);
+      heavy.update(STEP);
+    }
     ink.update(STEP);
     library.update(STEP);
     enemies.update(STEP);
@@ -160,8 +162,10 @@ function draw() {
   art.enemies(ctx, time);
   debris.draw(ctx);
   if (!player.dead) drawPlayer();
-  drawOrb();
-  heavy.draw(ctx, time);
+  if (!level.relic) {
+    drawOrb();
+    heavy.draw(ctx, time);
+  }
   ink.draw(ctx, time); // over the orbs, so what sinks goes under
   if (!level.relic) gate.front(ctx, time);
   ctx.restore();
@@ -171,7 +175,8 @@ function draw() {
   // Signs and the aim path stay on top of the leaves and grain.
   ctx.save();
   ctx.translate(-camera, up);
-  drawAim();
+  if (!level.relic) drawAim();
+  else canvas.style.cursor = 'default';
   ctx.restore();
 
   // Read out once; after that it is in Memories.
@@ -317,9 +322,8 @@ function leaveLevel() {
 // Arrive at the far end of the level before, as it was when the hero left it.
 function returnToPreviousLevel() {
   if (level.index === 10 && ceremony.earned()) { // the Relic Room lies between
-    const held = orbs.selected; // before the level starts over
     startLevel(level.index);
-    enterRelicRoom('right', held);
+    enterRelicRoom('right');
   } else arriveAtEnd(level.index - 1);
 }
 
@@ -511,8 +515,8 @@ function drawHud() {
   ctx.fillRect(0, bottom - fade, view.width, fade);
   ctx.restore();
 
-  // The Relic Room has nothing to count, only the orbs.
-  const end = level.relic ? left : haul.draw(drawFragments(left, middle) + 16 * hudFit + hudAir, middle);
+  if (level.relic) return; // nothing to count there, and no orb in hand
+  const end = haul.draw(drawFragments(left, middle) + 16 * hudFit + hudAir, middle);
   // On a phone the orb badge closes the row, taking its full width.
   const right = menu.touch ? end + (2 + BADGE_REACH * 2 * 0.95) * hudFit : view.width - 14;
   if (menu.touch) hudWidth = right - left;
@@ -546,36 +550,24 @@ function drawFragments(left0, middle) {
   const numberWidth = ctx.measureText(number).width;
   ctx.font = small;
   const restWidth = ctx.measureText(rest).width;
-  const height = Math.round(32 * k), gem = Math.round(14 * k);
   // A tick tells that the door has been opened: all found is not yet that.
   const passed = objects.doorOpened(level.index);
   const tick = passed ? Math.round(20 * k) : 0;
-  const width = Math.round(gem + numberWidth + restWidth + 32 * k) + tick;
+  const width = plateWidth(numberWidth + restWidth + tick, k);
   const centre = Math.round(left0 + width / 2);
   const swell = 1 + 0.35 * bump * bump; // it swells as a fragment arrives
   ctx.globalAlpha = hudShown;
   ctx.translate(centre, middle);
   ctx.scale(swell, swell);
-  const left = -Math.round(width / 2);
-  ctx.fillStyle = 'rgba(10, 13, 30, 0.92)';
-  ctx.strokeStyle = `rgba(${accent}, 0.9)`;
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.roundRect(left, -height / 2, width, height, 9 * k);
-  // A soft glow around the badge only: the numbers on it stay crisp.
-  ctx.shadowColor = `rgba(${accent}, ${0.6 + 0.2 * Math.sin(clock * 2.4)})`;
-  ctx.shadowBlur = 10 * view.scale;
-  ctx.fill();
-  ctx.stroke();
-  ctx.shadowBlur = 0;
-
+  const halo = '255, 214, 130';
+  const at = drawCounterPlate(k, width, { halo, full: complete, time: clock, seed: 0 });
   // The same living drop as out in the level, small.
-  const x = left + 12 * k + gem / 2, half = gem / 2;
-  drawDrop(ctx, x, 0, half * 0.95, clock, 0, { plain: true });
+  drawDrop(ctx, at.socket, 0, 8.5 * k, clock, 0, { plain: true });
+  drawPlateSparks(at.socket, k, halo, clock, 0);
 
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
-  const textX = Math.round(x + half + 8 * k), base = Math.round(8 * k);
+  const textX = Math.round(at.text), base = Math.round(8 * k);
   ctx.font = big;
   ctx.fillStyle = complete ? '#ffe3a3' : '#ffffff';
   ctx.fillText(number, textX, base);
@@ -583,7 +575,7 @@ function drawFragments(left0, middle) {
   ctx.fillStyle = complete ? '#ffe3a3' : '#b9b4d6';
   ctx.fillText(rest, textX + numberWidth, base);
   if (passed) {
-    const tx = textX + numberWidth + restWidth + 8 * k;
+    const tx = textX + numberWidth + restWidth + 6 * k;
     ctx.lineCap = ctx.lineJoin = 'round';
     ctx.strokeStyle = '#8ee6a0';
     ctx.lineWidth = 3.5 * k;
@@ -594,14 +586,15 @@ function drawFragments(left0, middle) {
     ctx.stroke();
   }
   ctx.restore();
+  const socket = centre - width / 2 + PLATE_R * k;
   if (bump) {
     ctx.strokeStyle = `rgba(${accent}, ${bump * hudShown})`;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(centre, middle, (24 + 24 * (1 - bump)) * k, 0, Math.PI * 2);
+    ctx.arc(socket, middle, (20 + 26 * (1 - bump)) * k, 0, Math.PI * 2);
     ctx.stroke();
   }
-  for (const f of flying) drawFlight(f, (clock - f.at) / FLIGHT_TIME, centre, middle);
+  for (const f of flying) drawFlight(f, (clock - f.at) / FLIGHT_TIME, socket, middle);
 
   const solid = messageFade(clock - objects.recalledAt);
   if (!menu.paused && solid > 0) {
@@ -624,6 +617,11 @@ function drawMemory(text, top, colour) {
   }
   ctx.fillStyle = 'rgba(21, 23, 28, 0.8)';
   ctx.fillRect(0, top, view.width, 14 + line * lines.length);
+  const gilt = ctx.createLinearGradient(0, 0, view.width, 0); // gold along both edges
+  [[0.1, 'rgba(217, 178, 106, 0)'], [0.5, 'rgba(246, 220, 160, 0.95)'], [0.9, 'rgba(217, 178, 106, 0)']]
+    .forEach(([at, c]) => gilt.addColorStop(at, c));
+  ctx.fillStyle = gilt;
+  for (const y of [top, top + 13 + line * lines.length]) ctx.fillRect(0, y, view.width, 1);
   ctx.fillStyle = colour;
   ctx.textAlign = 'center';
   lines.forEach((words, i) => ctx.fillText(words, view.width / 2, top + 6 + size + line * i));
@@ -659,7 +657,7 @@ function drawAimPoint(point, colour) {
 function drawPlayer() {
   const { x, y, w, h } = player;
   // Without the orb the hero has only a faint light.
-  if (orb.state !== 'held') drawGlow(x + w / 2, y + h / 2, 40);
+  if (orb.state !== 'held' || level.relic) drawGlow(x + w / 2, y + h / 2, 40);
 
   art.hero(ctx, clock);
 }
@@ -744,11 +742,10 @@ function drawAim() {
 }
 
 // The Relic Room, between chapters one and two. It is played like any level,
-// with both orbs in hand, but has no door, nothing to find and nothing saved.
+// with empty hands: no orbs, no door, nothing to find and nothing saved.
 const RELIC_ROOM = {
   name: 'Relic Room',
   relic: true,
-  heavy: true,
   width: 960,
   height: 540,
   spawn: { x: 110, y: 400 },
@@ -761,8 +758,7 @@ const RELIC_ROOM = {
 };
 const RELIC_START = { left: [110, 1], right: [820, -1], menu: [260, 1] };
 
-// held is the orb the hero walks in with: walking never changes it.
-function enterRelicRoom(from, held = 'light') {
+function enterRelicRoom(from) {
   const back = level.relic ? level.back : level.index; // where "Continue" leads
   const [x, facing] = RELIC_START[from];
   loadLevel(9, { ...RELIC_ROOM, spawn: { x, y: 400 } });
@@ -780,7 +776,9 @@ function enterRelicRoom(from, held = 'light') {
   input.clear();
   player.reset();
   player.facing = facing;
-  orbs.selected = held;
+  player.emptyHanded = true;
+  orb.reset(); // neither of them is out in the room
+  heavy.reset();
   sound.mood('cave');
   sound.play('hall');
 }
@@ -799,6 +797,7 @@ function leaveRelicRoom() {
 // Start a level from its beginning.
 function startLevel(index) {
   if (level.relic) sound.mood(null);
+  player.emptyHanded = false;
   loadLevel(index);
   rise = 0;
   art.load();

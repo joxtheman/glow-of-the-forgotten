@@ -10,6 +10,7 @@ const art = (() => {
   const SCENE = 1500; // the middle layer's ruins repeat this often
   const INK = '#111a2e';
   const W = 960, H = 540;
+  let large = null;
   const HERO_SCALE = 1.15; // drawn a little taller than the 24x36 collision box
   const pose = { // remembers what changed, to start short animations
     grounded: true, vy: 0, landedAt: -1,
@@ -1438,7 +1439,7 @@ const art = (() => {
       }
 
       // Arm: holds the orb, or swings free once it is thrown.
-      const held = orbs.active().state === 'held';
+      const held = orbs.active().state === 'held' && !player.emptyHanded;
       let handX = held ? 16 : 8 + stride * 5 - 14 * rise + 4 * fall;
       let handY = held ? -12 : -13 - 4 * rise - 17 * fall;
       if (thrown < 1) {
@@ -1461,6 +1462,17 @@ const art = (() => {
         circle(ctx, handX + 6, handY, 6 + 14 * caught, null, `rgba(217, 251, 255, ${1 - caught})`, 2);
       }
       ctx.restore();
+    },
+
+    // The hero drawn large, on finer canvases of their own, so it stays crisp.
+    portrait(ctx, time, fine) {
+      if (!large || large.fine !== fine) {
+        large = { fine, body: layer(200, 200, () => {}, fine), outline: layer(200, 200, () => {}, fine) };
+      }
+      const usual = [body, outline];
+      ({ body, outline } = large);
+      this.hero(ctx, time);
+      [body, outline] = usual;
     },
 
     hero(ctx, time) {

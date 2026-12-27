@@ -229,45 +229,34 @@ body.touch #open-menu span { width: 3px; height: 10px; }
   .card #memories-back { margin-top: 6px; padding-top: 7px; padding-bottom: 7px; }
 }
 
-/* The orb above the title, in its ring of ten seats: it opens the relics. */
-.card #show-relics { position: relative; width: 70px; height: 70px; margin: 0 auto 4px; padding: 0; border: 0; border-radius: 50%; background: transparent; display: flex; align-items: center; justify-content: center; }
-.card #show-relics .orb-mark { width: 30px; height: 30px; margin: 0; }
-#show-relics .seats i { position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; margin: -4.5px; border: 1px solid #7f9fc4; border-radius: 50%; box-sizing: border-box; background: #141c30; transform: rotate(var(--at)) translateY(calc(var(--r) * -1)); }
-#show-relics .seats i:first-child { border: 0; background: #bff6f6; box-shadow: 0 0 8px 2px #8fe3e8; }
-#show-relics.golden .seats i:first-child { background: #ffe3a3; box-shadow: 0 0 8px 2px #ffd682; }
-#show-relics .seats i:nth-child(1) { --at: 36deg; } #show-relics .seats i:nth-child(2) { --at: 72deg; }
-#show-relics .seats i:nth-child(3) { --at: 108deg; } #show-relics .seats i:nth-child(4) { --at: 144deg; }
-#show-relics .seats i:nth-child(5) { --at: 180deg; } #show-relics .seats i:nth-child(6) { --at: 216deg; }
-#show-relics .seats i:nth-child(7) { --at: 252deg; } #show-relics .seats i:nth-child(8) { --at: 288deg; }
-#show-relics .seats i:nth-child(9) { --at: 324deg; } #show-relics .seats i:nth-child(10) { --at: 360deg; }
-
-/* It asks to be looked at: a light runs round the seats, waking each as it
-   passes, and a ring of it spreads outward. */
-.card #show-relics { --r: 43px; --light: 143, 227, 232; width: 100px; height: 100px; margin-bottom: 8px; }
-.card #show-relics.golden { --light: 255, 214, 130; }
-.card #show-relics .orb-mark { width: 36px; height: 36px; }
-#show-relics::before, #show-relics::after { content: ''; position: absolute; left: 50%; top: 50%; width: calc(var(--r) * 2); height: calc(var(--r) * 2); margin: calc(var(--r) * -1) 0 0 calc(var(--r) * -1); border-radius: 50%; box-sizing: border-box; pointer-events: none; }
-#show-relics::before { background: conic-gradient(rgba(var(--light), 0.25), rgba(var(--light), 0.25) 190deg, rgba(var(--light), 1) 357deg, rgba(var(--light), 0.25));
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
-  animation: relic-run 3.6s linear infinite; }
-#show-relics::after { border: 2px solid rgba(var(--light), 0.9); opacity: 0; animation: relic-call 3.6s ease-out infinite; }
-#show-relics .seats i:not(:first-child) { animation: relic-wake 3.6s linear infinite; }
-#show-relics .seats i:nth-child(2) { animation-delay: -2.88s; } #show-relics .seats i:nth-child(3) { animation-delay: -2.52s; }
-#show-relics .seats i:nth-child(4) { animation-delay: -2.16s; } #show-relics .seats i:nth-child(5) { animation-delay: -1.8s; }
-#show-relics .seats i:nth-child(6) { animation-delay: -1.44s; } #show-relics .seats i:nth-child(7) { animation-delay: -1.08s; }
-#show-relics .seats i:nth-child(8) { animation-delay: -0.72s; } #show-relics .seats i:nth-child(9) { animation-delay: -0.36s; }
-#show-relics .seats i:nth-child(10) { animation-delay: 0s; }
-#show-relics .seats i:first-child { width: 13px; height: 13px; margin: -6.5px; }
-.card #show-relics:hover, .card #show-relics:focus-visible { transform: scale(1.1); box-shadow: 0 0 26px rgba(var(--light), 0.5); }
-@keyframes relic-run { to { transform: rotate(360deg); } }
-@keyframes relic-call { 0% { transform: scale(1); opacity: 0.75; } 45%, 100% { transform: scale(1.5); opacity: 0; } }
-@keyframes relic-wake { 0% { background: rgb(var(--light)); border-color: #fff; box-shadow: 0 0 9px 3px rgba(var(--light), 0.85); } 30%, 100% { background: #141c30; border-color: #7f9fc4; box-shadow: 0 0 0 0 rgba(var(--light), 0); } }
+/* The Relics button: the wheel worn in play, in quiet bronze. Only the orbs
+   give light. */
+.card #show-relics { position: relative; width: 104px; height: 104px; margin: 0 auto 4px; padding: 0; border: 0; border-radius: 50%; background: transparent; display: flex; align-items: center; justify-content: center; }
+.card #show-relics:hover, .card #show-relics:focus-visible { transform: scale(1.07); }
+#show-relics .wheel { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+#show-relics .night { fill: rgba(10, 15, 34, 0.82); }
+#show-relics .band { fill: none; stroke: rgba(201, 164, 100, 0.28); stroke-width: 0.8; }
+#show-relics .runes { fill: none; stroke: rgba(201, 164, 100, 0.55); stroke-width: 1; stroke-linecap: round; }
+#show-relics .points { fill: #8d7146; stroke: #1b1308; stroke-width: 0.8; }
+#show-relics .ring { fill: none; stroke: #a5854f; stroke-width: 2.6; }
+/* Light running round it, over the sockets: a bright head and its trail. */
+#show-relics .glint { fill: none; stroke-linecap: round; pointer-events: none; animation: 3.6s linear infinite; }
+#show-relics .tail { stroke: rgba(255, 220, 140, 0.28); stroke-width: 3.5; stroke-dasharray: 24 76; animation-name: relic-tail; }
+#show-relics .head { stroke: #fff6d8; stroke-opacity: 0.6; stroke-width: 3.5; stroke-dasharray: 5 95; animation-name: relic-head; filter: drop-shadow(0 0 3px #ffd682) drop-shadow(0 0 3px rgba(255, 196, 90, 0.4)); }
+#show-relics .seat { fill: #0c1024; stroke: #a5854f; stroke-width: 1.8; }
+#show-relics .stone { fill: rgba(125, 135, 165, 0.25); }
+#show-relics:hover :is(.ring, .seat), #show-relics:focus-visible :is(.ring, .seat) { stroke: #e7c27c; }
+#show-relics .socket:first-of-type .stone { fill: #bff6f6; filter: drop-shadow(0 0 3px #8fe3e8); }
+#show-relics.golden .socket:first-of-type .stone { fill: #ffe3a3; filter: drop-shadow(0 0 3px #ffd682); }
+#show-relics.two .socket:nth-of-type(2) .stone { fill: #ffa860; filter: drop-shadow(0 0 3px #ff8034); }
+.card #show-relics .orb-mark { position: relative; width: 30px; height: 30px; margin: 0; box-shadow: 0 0 13px 3px rgba(143, 227, 232, 0.45); }
+.card #show-relics.golden .orb-mark { background: radial-gradient(circle at 38% 34%, #fff, #ffe3a3 45%, #b98a35); box-shadow: 0 0 13px 3px rgba(255, 214, 130, 0.45); }
+@keyframes relic-tail { to { stroke-dashoffset: -100; } }
+@keyframes relic-head { from { stroke-dashoffset: -19; } to { stroke-dashoffset: -119; } }
 @media (max-height: 430px) {
-  .card #show-relics { --r: 31px; width: 74px; height: 74px; margin-bottom: 0; }
-  .card #show-relics .orb-mark { width: 26px; height: 26px; }
+  .card #show-relics { width: 76px; height: 76px; margin-bottom: 0; }
+  .card #show-relics .orb-mark { width: 22px; height: 22px; }
 }
-
-.card #show-relics:hover, .card #show-relics:focus-visible { box-shadow: 0 0 26px rgba(var(--light), 0.5); }
 
 /* The relic circle */
 #menu-relics h2 { margin: 0 0 4px; }
@@ -310,7 +299,6 @@ body.touch #open-menu span { width: 3px; height: 10px; }
 .upgrade.ember { border-color: #ff9a50; box-shadow: 0 0 12px rgba(255, 140, 70, 0.4); }
 .upgrade.ember .upgrade-orb { background: radial-gradient(circle at 36% 34%, #ffe2b8, #f07a30 45%, #6e1f1c); box-shadow: 0 0 0 5px rgba(255, 140, 70, 0.18), 0 0 16px 4px rgba(255, 128, 52, 0.65); }
 .upgrade.ember strong { color: #ffc98a; }
-#show-relics.two .seats i:nth-child(2) { border: 0; background: #ffa860; box-shadow: 0 0 8px 2px #ff8034; animation: none; }
 
 /* Short screens: the button stands in the corner, clear of the pedestal. */
 @media (max-height: 500px) {
@@ -319,12 +307,8 @@ body.touch #open-menu span { width: 3px; height: 10px; }
 
 #relic-info .page > small.waiting { display: block; margin-top: 8px; font-size: 13px; color: #ffe3a3; }
 
-/* Its name above the ring, lettered like the title of the panel it opens. */
-#show-relics .label { position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, -9px); font: 19px/1.2 Georgia, serif; color: #bff6f6; text-shadow: 0 0 14px rgba(95, 196, 200, 0.7); white-space: nowrap; }
-/* Short screens have no room above: it stands beside the ring. */
-@media (max-height: 430px) {
-  #show-relics .label { left: 100%; top: 50%; bottom: auto; transform: translate(12px, -50%); font-size: 16px; }
-}
+/* Its name under the wheel, lettered like the other choices. */
+#show-relics .label { position: absolute; left: 50%; top: 100%; transform: translate(-50%, 8px); font: 17px/1.2 Georgia, serif; color: #ece4d0; text-shadow: 0 1px 4px #050816; white-space: nowrap; }
 
 /* How to play: the game on one side, the controls on the other. */
 #menu-how { max-width: 760px; }
@@ -364,3 +348,139 @@ body.two-orbs.orb-away #touch #touch-recall { display: block; }
 #chapter-extras { display: flex; justify-content: center; gap: 10px; margin: 6px 0 8px; }
 .card #chapter-extras button { margin: 0; padding: 7px 26px; width: auto; border: 1px solid #ffd682; color: #ffe3a3; }
 .card #chapter-extras button[hidden] { display: none; }
+
+/* The gilded look of the orb wheel and the counters, carried quietly to every
+   menu and button: one thin bronze line, no glow until it is pointed at. The
+   relics (the orb on the main menu and its panel) keep their own. */
+:root {
+  --bronze: rgba(201, 164, 100, 0.55);
+  --night: #1a2140;
+}
+
+.card:where(:not(#menu-relics)) button:where(:not(#show-relics)), #toolbar button, #test-reset button {
+  border: 1px solid var(--bronze);
+  background: var(--night);
+  color: #ece4d0;
+}
+.card:where(:not(#menu-relics)) button:where(:not(#show-relics)):not(:disabled):hover,
+.card:where(:not(#menu-relics)) button:where(:not(#show-relics)):focus-visible {
+  border-color: #e7c27c; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45); }
+.card button.primary { border-color: #e7c27c; background: #d9b672; color: #1d150b; }
+
+/* Panels: a thin bronze frame */
+.card.panel:where(:not(#menu-relics)) { border: 1px solid var(--bronze); background: #131a31; box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5); }
+.card.panel:where(:not(#menu-relics)) h2 { color: #ead9ae; text-shadow: none; }
+.card.panel:where(:not(#menu-relics)) > h2::after {
+  content: ''; display: block; width: 130px; height: 1px; margin: 6px auto 0;
+  background: linear-gradient(90deg, transparent, #d9b26a, transparent); }
+.card.panel:where(:not(#menu-relics)) .chapter p, #menu-how th, #memories h3 { color: #d9b26a; }
+#memories { scrollbar-color: #7a5c33 transparent; }
+#memories section { border-top-color: rgba(217, 178, 106, 0.3); }
+
+/* Chapter arrows: small medallions */
+.card .chapter button { border-radius: 50%; }
+
+/* The level map and its tallies */
+.card #levels .tile { background: var(--night); }
+.card #levels .tile.current { border-color: #e7c27c; box-shadow: none; }
+.card #levels .tile:disabled { border-color: #3a3428; background: #141a2b; }
+.tile b { color: #ffe9b8; }
+#haul span { border-color: var(--bronze); }
+#haul span.whole { border-color: #e7c27c; }
+
+/* The language switch */
+#langs { border: 1px solid var(--bronze); border-radius: 999px; background: rgba(10, 13, 30, 0.75); }
+.card #langs button { box-shadow: none; }
+.card #langs button[aria-pressed="true"] { background: #d9b672; color: #1d150b; }
+
+/* The buttons over the game: medallions */
+#toolbar button { border-radius: 50%; }
+#open-menu, #mute, #hud-toggle { height: 36px; }
+#toolbar #open-menu, #toolbar #mute, #toolbar #hud-toggle { width: 36px; }
+body.touch #toolbar button { height: 28px; }
+body.touch #toolbar #open-menu, body.touch #toolbar #mute, body.touch #toolbar #hud-toggle { width: 28px; }
+
+/* Phone buttons: the same thin line, see-through so the level still shows */
+#touch button { color: #ece4d0; }
+#touch button::before { border-color: var(--bronze); background: rgba(24, 32, 66, 0.3); }
+#touch button.held::before { background: rgba(217, 182, 114, 0.5); }
+
+/* The ceremony room's quiet button */
+#ceremony-skip { border-color: #7a5c33; color: #e7d3a6; }
+
+/* Short screens: the heavier rims must not push Back off the map. */
+@media (max-height: 430px) {
+  #menu-levels.card.panel { padding-top: 6px; padding-bottom: 6px; outline-offset: -5px; }
+  .card #levels .tile { height: 66px; }
+  .card #levels-back { margin-top: 4px; padding: 3px; }
+}
+
+/* In play the phone buttons keep their gold and glow, like the wheel and the
+   counters beside them. The top buttons stay as quiet as the menus. */
+#touch button { color: #f6e6bc; }
+#touch button::before { border: 2px solid rgba(231, 194, 124, 0.75); background: rgba(24, 32, 66, 0.32);
+  box-shadow: 0 0 0 1.5px rgba(27, 19, 8, 0.7), inset 0 0 0 4px rgba(27, 19, 8, 0.25), inset 0 0 0 5px rgba(217, 178, 106, 0.4), 0 0 10px rgba(255, 214, 130, 0.2); }
+#touch button.held::before { background: rgba(240, 185, 90, 0.55); }
+#touch #touch-swap, #touch #touch-recall { border-color: #e7c27c; }
+#touch #touch-swap { box-shadow: 0 0 0 1.5px #1b1308, inset 0 0 0 2px #ff8c46, 0 0 12px rgba(255, 140, 70, 0.45); }
+#touch #touch-recall { box-shadow: 0 0 0 1.5px #1b1308, inset 0 0 0 2px #5fc4c8, 0 0 12px rgba(95, 196, 200, 0.45); }
+
+/* The main menu: a living scene behind, the choices to the right of the hero,
+   and what is not a choice of where to go kept to the corners. */
+#menu-canvas, body.touch #menu-canvas { display: none; position: fixed; left: 0; top: 0; z-index: -1; width: 100%; height: 100%;
+  max-width: none; max-height: none; margin: 0; border: 0; aspect-ratio: auto; background: none; cursor: default; }
+#menu.scenic #menu-canvas { display: block; }
+#menu.scenic { background: #080c1f; }
+#menu.scenic .card.panel { position: relative; }
+#menu-home h1 { font-size: clamp(44px, 9vh, 68px); text-shadow: 0 0 18px rgba(95, 196, 200, 0.55), 0 3px 0 #0a1124; }
+#menu-home .tagline { color: #c4d3e2; text-shadow: 0 1px 4px #050816; }
+.card#menu-home #show-relics { position: fixed; left: max(20px, env(safe-area-inset-left)); top: 20px; margin: 0; }
+#menu-home #langs { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: 12px; margin: 0; }
+@media (min-aspect-ratio: 11/10) {
+  .card#menu-home { margin: auto 6% auto auto; min-width: 400px; }
+}
+@media (max-height: 430px) {
+  .card#menu-home { margin-right: 4%; }
+  .card#menu-home #show-relics { left: max(26px, env(safe-area-inset-left)); top: 16px; }
+  #menu-home h1 { font-size: 46px; }
+}
+
+/* The sound button stays within reach on the main menu. */
+body:has(#menu:not([hidden]) #menu-home:not([hidden])) #toolbar { z-index: 6; }
+
+/* Screens fade in, and the veil carries the game to the menu and back. */
+.screen:not([hidden]) { animation: screen-in 0.22s ease-out; }
+@keyframes screen-in { from { opacity: 0; } }
+#veil { position: fixed; inset: 0; z-index: 6; background: #050816; opacity: 0; pointer-events: none; transition: opacity 0.34s ease-out; }
+#veil.dark { opacity: 1; pointer-events: auto; transition: opacity 0.2s ease-in; }
+
+/* The journal takes what width the window can spare, up to a comfortable line
+   to read. Phones keep their own width, set above. */
+#menu-memories.card { width: min(660px, 94vw); max-width: none; }
+
+/* How to play: goal, treasures and controls side by side. */
+#menu-how { max-width: 1020px; }
+#menu-how section { flex: 1 1 250px; max-width: 320px; }
+#menu-how ul.treasures { list-style: none; margin: 0; padding: 0; }
+#menu-how .treasures li { display: flex; align-items: flex-start; gap: 10px; margin: 0 0 7px; }
+#menu-how .treasures strong { display: block; color: #ece4d0; }
+#menu-how .treasures span { display: block; color: #c4cbe0; }
+#menu-how canvas, body.touch #menu-how canvas { position: static; flex: none; width: 30px; height: 30px; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; aspect-ratio: auto; cursor: default; }
+#menu-how .pages { margin-top: 8px; font-style: italic; color: #aebfd0; }
+@media (max-height: 500px) {
+  #menu-how { font-size: 12px; padding-left: 16px; padding-right: 16px; }
+  #menu-how .how { gap: 0 16px; }
+  #menu-how .treasures li { gap: 7px; margin-bottom: 3px; }
+  #menu-how canvas, body.touch #menu-how canvas { width: 22px; height: 22px; }
+}
+@media (max-height: 500px) {
+  #menu-how.card.panel { padding-top: 8px; padding-bottom: 8px; font-size: 11.5px; }
+  #menu-how.card.panel h2 { font-size: 20px; }
+  #menu-how h3 { margin-top: 3px; font-size: 14px; }
+  #menu-how th { white-space: normal; width: 62px; padding-right: 6px; line-height: 1.25; }
+  #menu-how td { line-height: 1.25; }
+  #menu-how section:last-child { flex-grow: 1.15; }
+  #menu-how .pages { margin-top: 4px; }
+  /* Back stays within reach while the page is read. */
+  .card#menu-how #back { position: sticky; bottom: 8px; background: #1a2140; box-shadow: 0 0 0 6px rgba(19, 26, 49, 0.92); }
+}

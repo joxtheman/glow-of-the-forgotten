@@ -53,10 +53,10 @@ function drawEmberOrb(c, x, y, r, time) {
 
 // The hero exactly as in the levels, for the scenes told outside them: feet at
 // (x, feet), an orb in the hand. The player is lent out for one drawing.
-function drawFigure(c, x, feet, { time = 0, scale = 1, turn = 0, facing = 1, vx = 0, vy = 0, grounded = true, held = 'heavy', drop = 0 } = {}) {
-  const keep = { x: player.x, y: player.y, vx: player.vx, vy: player.vy, facing: player.facing, grounded: player.grounded, dead: player.dead };
+function drawFigure(c, x, feet, { time = 0, scale = 1, turn = 0, facing = 1, vx = 0, vy = 0, grounded = true, held = 'heavy', drop = 0, fine = 0 } = {}) {
+  const keep = { x: player.x, y: player.y, vx: player.vx, vy: player.vy, facing: player.facing, grounded: player.grounded, dead: player.dead, emptyHanded: player.emptyHanded };
   const chosen = orbs.selected, state = orb.state;
-  Object.assign(player, { x: -player.w / 2, y: -player.h, vx, vy, facing, grounded, dead: 0 });
+  Object.assign(player, { x: -player.w / 2, y: -player.h, vx, vy, facing, grounded, dead: 0, emptyHanded: false });
   orbs.selected = 'light';
   orb.state = 'held';
   c.save();
@@ -64,7 +64,8 @@ function drawFigure(c, x, feet, { time = 0, scale = 1, turn = 0, facing = 1, vx 
   c.rotate(turn);
   c.translate(0, 22 * scale);
   c.scale(scale, scale);
-  art.hero(c, clock + time);
+  if (fine) art.portrait(c, clock + time, fine);
+  else art.hero(c, clock + time);
   const hand = orb.hand();
   if (held === 'heavy') drawEmberOrb(c, hand.x, hand.y + drop, 7, time);
   else {
