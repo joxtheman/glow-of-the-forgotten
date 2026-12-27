@@ -3,6 +3,7 @@
 // x and y are its centre. It is small in flight and grows when it settles.
 const ORB_REFORMS = 2.5; // seconds until a burst orb is back in hand
 const SPARK_FLIGHT = 0.85; // how long one spark takes to get home
+const ORB_MELTS_IN = 4;    // seconds of fire a plain orb can take
 const ORB_FLY_RADIUS = 8;   // must stay under half the player's width, so it never starts inside a wall
 const ORB_REST_RADIUS = 16; // big enough to stand on
 const ORB_PULL = 48;          // how close to a plate or lamp it is drawn onto it
@@ -12,24 +13,38 @@ const orb = {
   state: 'held',
   x: 0, y: 0, vx: 0, vy: 0,
   r: ORB_FLY_RADIUS,
+  heat: 0, // how far it has melted, 0 to 1; kept until it is back in hand
+  fired: false, // whether fire is at it just now
+  pooled: false, // and whether it lies on the fire's mouth
 
   reset() {
     this.state = 'held';
+    this.heat = 0;
     this.r = ORB_FLY_RADIUS;
     this.vx = this.vy = 0;
   },
 
+  // In the flames, or lying on a fire's mouth, it slowly runs away to nothing
+  // and gathers itself again; between flames it holds as it is, and a recall
+  // saves it. The golden orb does not melt.
+  cook(dt) {
+    if (vault.opened()) return;
+    this.heat += dt / ORB_MELTS_IN;
+    if (this.heat >= 1) this.shatter(true);
+  },
+
   // Burst against something it cannot harm; it gathers itself again.
-  shatter() {
-    debris.breakOrb(this.x, this.y);
+  shatter(melted = false) {
+    if (!melted) debris.breakOrb(this.x, this.y);
+    this.heat = 0;
     sound.play('orbBreak');
     this.state = 'broken';
     this.goal = null;
     this.reforms = ORB_REFORMS;
     // Where each spark lies until it lifts, and how it flies home.
     this.sparks = Array.from({ length: 18 }, (_, n) => ({
-      x: this.x + (Math.random() - 0.5) * 130,
-      y: this.y + (Math.random() - 0.7) * 60,
+      x: this.x + (Math.random() - 0.5) * (melted ? 40 : 130),
+      y: this.y + (melted ? 6 + Math.random() * 6 : (Math.random() - 0.7) * 60), // a pool, or shards
       wait: 1.15 + (n / 18) * 0.45 + Math.random() * 0.05,
       arc: -40 - Math.random() * 80, // how high it swings
       turn: (n / 18) * Math.PI * 2,

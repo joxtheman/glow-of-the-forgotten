@@ -671,6 +671,36 @@ function drawPlayer() {
 }
 
 // A burst orb finding its way home, spark by spark.
+// Sagging onto the fire's mouth: lower, wider, dripping, and pooling under it.
+function drawMelting(x, y, r, heat) {
+  const { fired, pooled } = orb; // between flames it only stays sagged
+  const foot = y + r;
+  if (pooled) {
+    ctx.fillStyle = orbColour('halo', 0.75);
+    ctx.beginPath(); // the pool
+    ctx.ellipse(x, foot - 1, r * (0.5 + 1.1 * heat), 1 + 3 * heat, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (let i = 0; fired && i < 4; i++) { // drops running off it
+    const p = (clock * (0.9 + i * 0.17) + i * 0.29) % 1, side = i % 2 ? 1 : -1;
+    ctx.fillStyle = orbColour('shine', 1 - p);
+    ctx.beginPath();
+    ctx.arc(x + side * r * (0.45 + 0.2 * i * heat), y + (foot - y) * p * (pooled ? 1 : 2.5), 1 + 1.8 * heat * (1 - p), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.save();
+  ctx.translate(x, foot);
+  const shake = fired ? Math.sin(clock * 30) * 0.03 * heat : 0;
+  ctx.scale(1 + 0.35 * heat + shake, 1 - 0.65 * heat - shake);
+  art.orb(ctx, 0, -r, r * (1 - 0.15 * heat), clock);
+  ctx.restore();
+  const hot = ctx.createRadialGradient(x, foot, 0, x, foot, r * 2);
+  hot.addColorStop(0, `rgba(255, 140, 60, ${(fired ? 0.55 : 0.2) * heat})`);
+  hot.addColorStop(1, 'rgba(255, 140, 60, 0)');
+  ctx.fillStyle = hot;
+  ctx.fillRect(x - r * 2, foot - r * 2, r * 4, r * 3);
+}
+
 function drawGathering() {
   const sparks = orb.gathering();
   if (!sparks.length) return;
@@ -721,7 +751,8 @@ function drawOrb() {
   const faint = !held && ink.under(orb);
   if (faint) ink.pull(ctx, orb, clock);
   ctx.globalAlpha = faint ? 0.55 : 1;
-  art.orb(ctx, x, y, r, clock);
+  if (!held && orb.heat > 0) drawMelting(x, y, r, orb.heat);
+  else art.orb(ctx, x, y, r, clock);
   ctx.globalAlpha = 1;
   const since = clock - orb.reformedAt; // just back together: a flash and a ring
   if (held && since >= 0 && since < 0.45) {

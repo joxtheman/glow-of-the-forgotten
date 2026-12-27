@@ -371,6 +371,7 @@ const objects = {
 
   updateTraps() {
     this.time += STEP;
+    let onMouth = false, inFlame = false;
     const onScreen = (x) => Math.abs(x - player.x) < 520;
     for (const f of this.flames) {
       const at = (this.time + (f.offset ?? 0)) % f.period;
@@ -378,12 +379,18 @@ const objects = {
       const smothered = orb.state === 'resting' && touches(orb, f.x, f.y - 22, FLAME_W, 22);
       const burning = !smothered && at < f.on;
       if (burning && !f.burning && f.on < f.period && onScreen(f.x)) this.bursts++;
+      if (smothered) onMouth = true;
+      if (burning && orb.state === 'resting' && touches(orb, f.x, f.y - f.h + 12, FLAME_W, f.h - 12)) inFlame = true;
       f.burning = burning;
       f.warning = !smothered && !burning && at > f.period - FLAME_WARNING;
       // The hero is drawn wider than the box they collide with, so the fire
       // reaches out to meet them: what is seen to touch it burns.
       if (burning && playerOverlaps([f.x - 4, f.y - f.h + 12, FLAME_W + 8, f.h - 12])) player.hurt();
     }
+    if (orb.state !== 'resting') orb.heat = 0; // recalled in time, or thrown anew
+    orb.pooled = onMouth;
+    orb.fired = (onMouth || inFlame) && !vault.opened();
+    if (orb.fired) orb.cook(STEP);
     for (const c of this.crumbles) {
       const [x, y, w] = c.rect;
       if (c.gone > 0) {
