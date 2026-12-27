@@ -125,7 +125,7 @@ body.clean:has(#menu[hidden]) .help { opacity: 0; }
 
 /* The Memories journal. It scrolls when it is taller than the screen. */
 body.touch #menu-memories { box-sizing: border-box; width: 76vw; max-width: 640px; }
-#memories { max-height: calc(100vh - 190px); overflow-y: auto; text-align: left; scrollbar-width: thin; scrollbar-color: #5d7890 transparent; }
+#memories { min-width: 280px; max-height: calc(100vh - 215px); overflow-y: auto; text-align: left; scrollbar-width: thin; scrollbar-color: #5d7890 transparent; }
 #memories section { padding: 8px 4px; border-top: 1px solid rgba(143, 180, 205, 0.25); }
 #memories h3 { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 4px; font-size: 14px; color: #8fe3e8; }
 #memories h3 .badge { flex: none; margin-right: 6px; padding: 1px 10px; border: 1.5px solid #ffd682; border-radius: 8px; background: rgba(10, 13, 30, 0.92); color: #ffe3a3; font-size: 14px; font-weight: 700; box-shadow: 0 0 9px rgba(255, 214, 130, 0.55); }
@@ -133,6 +133,11 @@ body.touch #menu-memories { box-sizing: border-box; width: 76vw; max-width: 640p
 #memories p { margin: 3px 0; font: italic 16px/1.4 Georgia, serif; color: #ffe3a3; }
 #memories p.whole { color: #dccdff; }
 #memories p.forgotten { color: #7d8aa0; }
+.upgrade { display: flex; align-items: flex-start; gap: 12px; margin: 9px 6px 3px 0; padding: 10px 12px; border: 1.5px solid #ffd682; border-radius: 12px; background: linear-gradient(135deg, rgba(255, 196, 90, 0.2), rgba(10, 13, 30, 0.85) 70%); box-shadow: 0 0 12px rgba(255, 214, 130, 0.35); }
+.upgrade-orb { flex: none; width: 24px; height: 24px; margin: 4px 2px 0; border-radius: 50%; background: radial-gradient(circle at 36% 34%, #fff6d0, #ecc46c 55%, #d99a35); box-shadow: 0 0 0 5px rgba(255, 214, 130, 0.18), 0 0 16px 4px rgba(255, 214, 130, 0.65); }
+.upgrade strong { display: block; font-size: 15px; color: #ffe3a3; }
+.upgrade small { display: block; margin-bottom: 3px; font-size: 12px; color: #c9b88e; }
+#memories .upgrade p, #relic-info .upgrade p { margin: 0; color: #f4ead2; }
 
 /* Small on phones, so they do not crowd the fragment count. The tap area
    reaches further than the button looks. */
@@ -206,3 +211,146 @@ body.touch #open-menu span { width: 3px; height: 10px; }
 /* a little padlock */
 .lock { position: relative; width: 12px; height: 9px; margin-top: 7px; border-radius: 2px; background: #7d8ba3; }
 .lock::before { content: ''; position: absolute; left: 2px; bottom: 8px; width: 8px; height: 7px; border: 2px solid #7d8ba3; border-bottom: 0; border-radius: 5px 5px 0 0; box-sizing: border-box; }
+
+/* The test tools share one line where the screen is short, so Back stays on it. */
+@media (max-height: 430px) {
+  #levels { margin-top: 6px; gap: 7px; }
+  .card #levels .tile { height: 72px; }
+  #test-reset { gap: 4px; margin-top: 4px; }
+  #test-reset span { display: none; }
+  .card #test-reset button { min-width: 32px; padding: 4px 7px; font-size: 12px; }
+}
+
+/* Short screens: leave the journal as much room to read as possible. */
+@media (max-height: 430px) {
+  #menu-memories .chapter button { width: 34px; height: 34px; }
+  #menu-memories .chapter h2 { font-size: 20px; }
+  #memories { max-height: calc(100vh - 160px); }
+  .card #memories-back { margin-top: 6px; padding-top: 7px; padding-bottom: 7px; }
+}
+
+/* The orb above the title, in its ring of ten seats: it opens the relics. */
+.card #show-relics { position: relative; width: 70px; height: 70px; margin: 0 auto 4px; padding: 0; border: 0; border-radius: 50%; background: transparent; display: flex; align-items: center; justify-content: center; }
+.card #show-relics .orb-mark { width: 30px; height: 30px; margin: 0; }
+#show-relics .seats i { position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; margin: -4.5px; border: 1px solid #7f9fc4; border-radius: 50%; box-sizing: border-box; background: #141c30; transform: rotate(var(--at)) translateY(calc(var(--r) * -1)); }
+#show-relics .seats i:first-child { border: 0; background: #bff6f6; box-shadow: 0 0 8px 2px #8fe3e8; }
+#show-relics.golden .seats i:first-child { background: #ffe3a3; box-shadow: 0 0 8px 2px #ffd682; }
+#show-relics .seats i:nth-child(1) { --at: 36deg; } #show-relics .seats i:nth-child(2) { --at: 72deg; }
+#show-relics .seats i:nth-child(3) { --at: 108deg; } #show-relics .seats i:nth-child(4) { --at: 144deg; }
+#show-relics .seats i:nth-child(5) { --at: 180deg; } #show-relics .seats i:nth-child(6) { --at: 216deg; }
+#show-relics .seats i:nth-child(7) { --at: 252deg; } #show-relics .seats i:nth-child(8) { --at: 288deg; }
+#show-relics .seats i:nth-child(9) { --at: 324deg; } #show-relics .seats i:nth-child(10) { --at: 360deg; }
+
+/* It asks to be looked at: a light runs round the seats, waking each as it
+   passes, and a ring of it spreads outward. */
+.card #show-relics { --r: 43px; --light: 143, 227, 232; width: 100px; height: 100px; margin-bottom: 8px; }
+.card #show-relics.golden { --light: 255, 214, 130; }
+.card #show-relics .orb-mark { width: 36px; height: 36px; }
+#show-relics::before, #show-relics::after { content: ''; position: absolute; left: 50%; top: 50%; width: calc(var(--r) * 2); height: calc(var(--r) * 2); margin: calc(var(--r) * -1) 0 0 calc(var(--r) * -1); border-radius: 50%; box-sizing: border-box; pointer-events: none; }
+#show-relics::before { background: conic-gradient(rgba(var(--light), 0.25), rgba(var(--light), 0.25) 190deg, rgba(var(--light), 1) 357deg, rgba(var(--light), 0.25));
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  animation: relic-run 3.6s linear infinite; }
+#show-relics::after { border: 2px solid rgba(var(--light), 0.9); opacity: 0; animation: relic-call 3.6s ease-out infinite; }
+#show-relics .seats i:not(:first-child) { animation: relic-wake 3.6s linear infinite; }
+#show-relics .seats i:nth-child(2) { animation-delay: -2.88s; } #show-relics .seats i:nth-child(3) { animation-delay: -2.52s; }
+#show-relics .seats i:nth-child(4) { animation-delay: -2.16s; } #show-relics .seats i:nth-child(5) { animation-delay: -1.8s; }
+#show-relics .seats i:nth-child(6) { animation-delay: -1.44s; } #show-relics .seats i:nth-child(7) { animation-delay: -1.08s; }
+#show-relics .seats i:nth-child(8) { animation-delay: -0.72s; } #show-relics .seats i:nth-child(9) { animation-delay: -0.36s; }
+#show-relics .seats i:nth-child(10) { animation-delay: 0s; }
+#show-relics .seats i:first-child { width: 13px; height: 13px; margin: -6.5px; }
+.card #show-relics:hover, .card #show-relics:focus-visible { transform: scale(1.1); box-shadow: 0 0 26px rgba(var(--light), 0.5); }
+@keyframes relic-run { to { transform: rotate(360deg); } }
+@keyframes relic-call { 0% { transform: scale(1); opacity: 0.75; } 45%, 100% { transform: scale(1.5); opacity: 0; } }
+@keyframes relic-wake { 0% { background: rgb(var(--light)); border-color: #fff; box-shadow: 0 0 9px 3px rgba(var(--light), 0.85); } 30%, 100% { background: #141c30; border-color: #7f9fc4; box-shadow: 0 0 0 0 rgba(var(--light), 0); } }
+@media (max-height: 430px) {
+  .card #show-relics { --r: 31px; width: 74px; height: 74px; margin-bottom: 0; }
+  .card #show-relics .orb-mark { width: 26px; height: 26px; }
+}
+
+.card #show-relics:hover, .card #show-relics:focus-visible { box-shadow: 0 0 26px rgba(var(--light), 0.5); }
+
+/* The relic circle */
+#menu-relics h2 { margin: 0 0 4px; }
+#relic-ring { position: relative; width: min(390px, calc(100vw - 100px), calc(100vh - 290px)); min-width: 240px; aspect-ratio: 1; margin: 0 auto; }
+#relic-canvas, body.touch #relic-canvas { position: static; display: block; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; aspect-ratio: auto; background: none; box-shadow: none; border: 0; border-radius: 50%; cursor: default; }
+.card #relic-ring button { position: absolute; width: 15.5%; height: 15.5%; margin: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; }
+.card #relic-ring button:hover, .card #relic-ring button:focus-visible { transform: none; }
+.relic-side { max-width: 390px; margin: 0 auto; }
+#relic-info { min-height: 96px; margin-top: 8px; display: grid; grid-template-columns: minmax(0, 1fr); }
+#relic-info .page { grid-area: 1 / 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+#relic-info .unseen { visibility: hidden; }
+#relic-info .page > strong { color: #bff6f6; font-size: 17px; }
+#relic-info p { margin: 4px 0 0; font: italic 16px/1.4 Georgia, serif; color: #dccdff; }
+#relic-info .upgrade { margin: 0; text-align: left; }
+#relic-info .upgrade p { margin: 0; color: #f4ead2; }
+.card #relics-back { margin-top: 8px; }
+
+/* Short screens: the circle on one side, its words on the other. */
+@media (max-height: 500px) {
+  body #menu-relics { max-width: 92vw; padding: 10px 18px 14px; }
+  #menu-relics h2 { font-size: 20px; }
+  .relic-body { display: flex; align-items: center; gap: 16px; }
+  #relic-ring { flex: none; width: calc(100vh - 100px); min-width: 220px; }
+  .relic-side { width: min(260px, 36vw); }
+  .card #show-relics { margin-bottom: 0; }
+}
+
+/* The ceremony room */
+#ceremony { position: fixed; inset: 0; z-index: 5; background: #04050c; }
+#ceremony[hidden] { display: none; }
+#ceremony-canvas, body.touch #ceremony-canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; aspect-ratio: auto; background: none; box-shadow: none; cursor: default; }
+#ceremony button { position: absolute; border-radius: 999px; cursor: pointer; }
+#ceremony-go { left: 50%; bottom: 11%; transform: translateX(-50%); padding: 10px 30px; font-size: 17px; font-weight: 600; white-space: nowrap; border: 1px solid #ffd682; background: linear-gradient(#ffe6ac, #f0a94e); color: #23130c; box-shadow: 0 0 22px rgba(255, 180, 90, 0.6); animation: ceremony-call 2s ease-in-out infinite; }
+#ceremony-go.low { left: auto; right: 16px; bottom: 16px; transform: none; }
+#ceremony-go[hidden], #ceremony-skip[hidden] { display: none; }
+#ceremony-skip { right: max(10px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); padding: 4px 14px; font-size: 13px; border: 1px solid rgba(200, 215, 255, 0.35); background: rgba(10, 14, 30, 0.6); color: #aebfd0; }
+@keyframes ceremony-call { 50% { box-shadow: 0 0 38px rgba(255, 180, 90, 0.95); } }
+
+/* The second relic, once forged */
+.upgrade.ember { border-color: #ff9a50; box-shadow: 0 0 12px rgba(255, 140, 70, 0.4); }
+.upgrade.ember .upgrade-orb { background: radial-gradient(circle at 36% 34%, #ffe2b8, #f07a30 45%, #6e1f1c); box-shadow: 0 0 0 5px rgba(255, 140, 70, 0.18), 0 0 16px 4px rgba(255, 128, 52, 0.65); }
+.upgrade.ember strong { color: #ffc98a; }
+#show-relics.two .seats i:nth-child(2) { border: 0; background: #ffa860; box-shadow: 0 0 8px 2px #ff8034; animation: none; }
+
+/* Short screens: the button stands in the corner, clear of the pedestal. */
+@media (max-height: 500px) {
+  #ceremony-go { left: auto; right: max(12px, env(safe-area-inset-right)); bottom: 10px; transform: none; padding: 9px 20px; font-size: 15px; }
+}
+
+#relic-info .page > small.waiting { display: block; margin-top: 8px; font-size: 13px; color: #ffe3a3; }
+
+/* Its name above the ring, lettered like the title of the panel it opens. */
+#show-relics .label { position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, -9px); font: 19px/1.2 Georgia, serif; color: #bff6f6; text-shadow: 0 0 14px rgba(95, 196, 200, 0.7); white-space: nowrap; }
+/* Short screens have no room above: it stands beside the ring. */
+@media (max-height: 430px) {
+  #show-relics .label { left: 100%; top: 50%; bottom: auto; transform: translate(12px, -50%); font-size: 16px; }
+}
+
+/* How to play: the game on one side, the controls on the other. */
+#menu-how { max-width: 760px; }
+#menu-how .how { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 34px; text-align: left; }
+#menu-how section { flex: 1 1 280px; max-width: 350px; }
+#menu-how h3 { margin: 10px 0 3px; font: 17px/1.3 Georgia, serif; color: #ffe3a3; }
+#menu-how p, #menu-how ul { margin: 0; line-height: 1.45; }
+#menu-how ul { padding-left: 18px; }
+#menu-how table { margin: 0; border-spacing: 0 2px; }
+#menu-how th { padding-right: 12px; text-align: left; vertical-align: top; white-space: nowrap; }
+@media (max-height: 500px) {
+  #menu-how { max-width: 96vw; font-size: 13px; }
+  #menu-how h2 { margin: 0; }
+  #menu-how .how { flex-wrap: nowrap; gap: 0 22px; }
+  #menu-how section { flex: 1 1 0; }
+  #menu-how h3 { margin-top: 5px; font-size: 15px; }
+  #menu-how p, #menu-how ul { line-height: 1.35; }
+  .card#menu-how button { margin-top: 6px; padding: 6px; }
+}
+
+/* Switching orbs, above Jump, only where there are two. */
+#touch #touch-swap { display: none; position: absolute; right: calc(env(safe-area-inset-right) + 20px); bottom: 104px; width: 54px; height: 54px; padding: 0; border: 2px solid #ffb070; border-radius: 50%; background: rgba(10, 13, 30, 0.7); color: #ffd9b0; font-size: 24px; line-height: 1; touch-action: none; }
+#touch #touch-swap::before { display: none; }
+body.two-orbs #touch #touch-swap { display: block; }
+
+/* The opening of chapter two, over everything but the turn-your-phone notice. */
+#opening { position: fixed; inset: 0; z-index: 5; background: #02060a; cursor: pointer; touch-action: none; }
+#opening[hidden] { display: none; }
+#opening-canvas, body.touch #opening-canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; aspect-ratio: auto; background: none; box-shadow: none; }

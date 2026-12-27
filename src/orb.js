@@ -1,6 +1,8 @@
 // The orb is 'held', 'flying', 'resting' or 'returning', and 'broken' while a
 // hero who had thrown it lies dead.
 // x and y are its centre. It is small in flight and grows when it settles.
+const ORB_REFORMS = 2.5; // seconds until a burst orb is back in hand
+const SPARK_FLIGHT = 0.85; // how long one spark takes to get home
 const ORB_FLY_RADIUS = 8;   // must stay under half the player's width, so it never starts inside a wall
 const ORB_REST_RADIUS = 16; // big enough to stand on
 
@@ -13,6 +15,50 @@ const orb = {
     this.state = 'held';
     this.r = ORB_FLY_RADIUS;
     this.vx = this.vy = 0;
+  },
+
+  // Burst against something it cannot harm; it gathers itself again.
+  shatter() {
+    debris.breakOrb(this.x, this.y);
+    sound.play('orbBreak');
+    this.state = 'broken';
+    this.goal = null;
+    this.reforms = ORB_REFORMS;
+    // Where each spark lies until it lifts, and how it flies home.
+    this.sparks = Array.from({ length: 18 }, (_, n) => ({
+      x: this.x + (Math.random() - 0.5) * 130,
+      y: this.y + (Math.random() - 0.7) * 60,
+      wait: 1.15 + (n / 18) * 0.45 + Math.random() * 0.05,
+      arc: -40 - Math.random() * 80, // how high it swings
+      turn: (n / 18) * Math.PI * 2,
+      size: 1.8 + Math.random() * 2,
+    }));
+  },
+
+  // The hero's open hand, where a held orb floats.
+  hand() {
+    return { x: player.x + player.w / 2 + player.facing * 24 * art.heroScale, y: player.y + player.h - 13 * art.heroScale };
+  },
+
+  // The sparks of a burst orb as they are now: first lying in wait, then on an
+  // arc to the hand, wherever it has got to, circling in as they arrive.
+  gathering() {
+    if (this.state !== 'broken' || !(this.reforms > 0) || player.dead) return [];
+    const age = ORB_REFORMS - this.reforms, hand = this.hand();
+    return this.sparks.filter(() => age > 0.45).map((s) => {
+      const k = Math.max(0, Math.min(1, (age - s.wait) / SPARK_FLIGHT));
+      const at = (k) => {
+        const e = k * k * (3 - 2 * k), swirl = Math.sin(Math.PI * Math.max(0, k - 0.5) * 2) * 20;
+        const a = s.turn + k * 9;
+        return {
+          x: s.x + (hand.x - s.x) * e + Math.cos(a) * swirl,
+          y: s.y + (hand.y - s.y) * e + Math.sin(a) * swirl + Math.sin(Math.PI * e) * s.arc,
+        };
+      };
+      const glimmer = 0.55 + 0.45 * Math.sin(age * 11 + s.turn * 3);
+      return { ...at(k), tail: at(Math.max(0, k - 0.09)), size: s.size,
+               alpha: k > 0 ? 1 : Math.min(1, (age - 0.45) / 0.3) * glimmer, home: k };
+    });
   },
 
   // Where a throw starts.
@@ -35,7 +81,7 @@ const orb = {
     if (Math.hypot(point.x - mouseX, point.y - mouseY) > ORB_REST_RADIUS + 4) return null;
 
     // Aiming at or just above a pressure plate locks the ring onto its middle.
-    for (const [sx, sy, sw, sh] of level.switches.filter((_, i) => !level.stillSeals.includes(i))) {
+    for (const [sx, sy, sw, sh] of level.switches.filter((_, i) => !level.stillSeals.includes(i) && !level.heavyPlates.includes(i))) {
       const rest = sy + sh - ORB_REST_RADIUS;
       if (point.x > sx - 8 && point.x < sx + sw + 8 && point.y <= rest && point.y > rest - 24) {
         point.x = sx + sw / 2;
@@ -48,9 +94,17 @@ const orb = {
   },
 
   update(dt) {
-    const throwPressed = input.consumeThrow();
-    const recallPressed = input.consumeRecall();
+    const mine = orbs.selected === 'light'; // else the clicks are for the heavy one
+    const throwPressed = mine && input.consumeThrow();
+    const recallPressed = mine && input.consumeRecall();
     if (player.dead) return; // the orb waits where it is until the hero is back
+    if (this.state === 'broken') {
+      if ((this.reforms -= STEP) <= 0) {
+        this.reset();
+        this.reformedAt = clock;
+      }
+      return;
+    }
 
     if (this.state === 'held') {
       // Aimed at a hollow of the door, a fragment flies and the orb stays.

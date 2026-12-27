@@ -13,7 +13,7 @@ const menu = (() => {
   if (new URLSearchParams(location.search).has('phone')) useTouch(); // phone.html
   const isTouch = () => document.body.classList.contains('touch');
 
-  const CARDS = ['menu-home', 'menu-levels', 'menu-how', 'menu-memories', 'menu-pause', 'menu-leave', 'menu-go', 'menu-done'];
+  const CARDS = ['menu-home', 'menu-levels', 'menu-how', 'menu-memories', 'menu-relics', 'menu-pause', 'menu-leave', 'menu-go', 'menu-done'];
   let card = 'menu-home';
   let finished = false; // the current level has been completed
 
@@ -120,8 +120,10 @@ const menu = (() => {
 
   let levelsFrom = 'menu-home'; // where the level map was opened from
 
-  // The journal: what each level had to say, as far as it has been earned.
+  // The journal: what each level had to say, as far as it has been earned, a
+  // chapter to a page like the level map.
   let memoriesFrom = 'menu-home';
+  let memoryChapter = 0;
   function drawMemories() {
     const make = (tag, text, className = '') => {
       const el = document.createElement(tag);
@@ -129,7 +131,13 @@ const menu = (() => {
       el.className = className;
       return el;
     };
-    $('memories').replaceChildren(...LEVELS.map((data, i) => {
+    const start = memoryChapter * PER_CHAPTER;
+    $('memory-chapter').textContent = t('Chapter {n}', { n: NUMERALS[memoryChapter] });
+    $('memory-chapter-name').textContent = t((unlocked >= start && CHAPTER_NAMES[memoryChapter]) || 'Still forgotten');
+    $('memory-prev').disabled = memoryChapter === 0;
+    $('memory-next').disabled = memoryChapter === CHAPTERS - 1;
+    const entries = LEVELS.slice(start, start + PER_CHAPTER).map((data, at) => {
+      const i = start + at;
       const entry = document.createElement('section');
       const number = t('Level {n}', { n: i + 1 });
       const { found, total } = objects.fragmentCount(i);
@@ -145,9 +153,18 @@ const menu = (() => {
           ? make('p', '◆ ' + t(data.fragments.text), 'whole')
           : make('p', '◆ ' + t('Still forgotten') + ' · ' + found + ' / ' + total, 'forgotten'));
       }
-      if (i === VAULT_CHEST.level && vault.opened()) entry.append(make('p', '✦ ' + t(VAULT_STORY), 'whole'));
+      // What the sealed chest gave stands apart: an upgrade, with its story.
+      if (i === VAULT_CHEST.level && vault.opened()) {
+        const card = make('div', '', 'upgrade');
+        const words = make('div', '');
+        words.append(make('strong', t('Orb upgraded · Wider light')), make('small', t('From the sealed chest')), make('p', t(VAULT_STORY)));
+        card.append(make('span', '', 'upgrade-orb'), words);
+        entry.append(card);
+      }
       return entry;
-    }));
+    });
+    // A chapter with no levels yet has nothing to recall.
+    $('memories').replaceChildren(...(entries.length ? entries : [make('p', t('Still forgotten'), 'forgotten')]));
   }
 
   // The main button says which level it leads to.
@@ -157,6 +174,7 @@ const menu = (() => {
     $('pause-level').textContent = t('Level {n}', { n: level.index + 1 }) + ' · ' + t(level.name);
     drawChapter();
     drawMemories();
+    relics.refresh();
   }
 
   function show(name) {
@@ -204,6 +222,11 @@ const menu = (() => {
   // the pause menu, carries on from where the hero was.
   onClick('play', () => begin(finished ? next() : level.index));
   onClick('show-how', () => show('menu-how'));
+  onClick('show-relics', () => {
+    show('menu-relics');
+    relics.open();
+  });
+  onClick('relics-back', () => show('menu-home'));
   onClick('back', () => show('menu-home'));
   const openLevels = (from) => {
     levelsFrom = from;
@@ -222,8 +245,17 @@ const menu = (() => {
   onClick('open-menu', () => show('menu-pause'));
   const openMemories = (from) => {
     memoriesFrom = from;
+    memoryChapter = Math.floor(level.index / PER_CHAPTER);
     show('menu-memories');
+    $('memories').scrollTop = 0;
   };
+  const turnMemories = (step) => {
+    memoryChapter = Math.max(0, Math.min(CHAPTERS - 1, memoryChapter + step));
+    drawMemories();
+    $('memories').scrollTop = 0;
+  };
+  onClick('memory-prev', () => turnMemories(-1));
+  onClick('memory-next', () => turnMemories(1));
   onClick('show-memories', () => openMemories('menu-home'));
   onClick('pause-memories', () => openMemories('menu-pause'));
   onClick('memories-back', () => show(memoriesFrom));
@@ -258,7 +290,7 @@ const menu = (() => {
   i18n.apply();
   sound.label();
   window.addEventListener('keydown', (e) => {
-    if (e.code !== 'Escape' || e.repeat) return;
+    if (e.code !== 'Escape' || e.repeat || ceremony.active || opening.active) return;
     if (!open) show('menu-pause');
     else if (card === 'menu-pause') play();
     else if (card === 'menu-leave') show('menu-pause');
@@ -277,7 +309,7 @@ const menu = (() => {
   return {
     complete,
     refresh,
-    get paused() { return open || (isTouch() && portrait.matches); },
+    get paused() { return open || ceremony.active || opening.active || (isTouch() && portrait.matches); },
     get touch() { return isTouch(); },
   };
 })();

@@ -355,11 +355,600 @@ LEVEL_4.fragments = {
   text: 'The wind on this stair once carried your laughter down to the whole street.',
 };
 
-const LEVELS = [LEVEL_1, LEVEL_2, LEVEL_3, LEVEL_4];
+// Level 5: fire that comes and goes, stone that gives way, and things that leap.
+// A resting orb on a nozzle smothers its fire. The high road over the middle
+// needs the golden orb's afterglow: a shortcut, never the only way.
+const LEVEL_5 = {
+  name: 'The Old Foundry',
+  theme: {
+    sky: ['#1a1016', '#6b2f24', '#24141a'],
+    far: '#4e2c30', window: '#6e3a2e',
+    stone: '#3a2a30', line: '#241a1f', mark: '#ffb27a',
+    ground: ['#6b5258', '#332428'],
+    moss: '#a8502c', mossTop: '#ffb27a',
+  },
+  width: 5600,
+  height: 540,
+  spawn: { x: 80, y: 400 },
+  solids: [
+    [-40, 0, 40, 540],
+    // Room 1: the fire, and how to put it out
+    [0, 440, 1150, 100],
+    // Room 2: the breaking bridge, the leaper, the door
+    [1790, 440, 950, 100],
+    [2420, -600, 60, 940],   // wall above the door
+    // Room 3: the shade over two pits
+    [3190, 440, 130, 100],   // island
+    // Room 4: the furnace floor, and the high road over it
+    [3600, 440, 1180, 100],
+    [3700, 340, 60, 14],     // step up to the high road
+    [3810, 250, 60, 14],     // its start
+    // Room 5: the last crossing
+    [5080, 440, 520, 100],
+    [5300, 300, 300, 140],   // last ledge: needs the orb as a step
+    [5600, 0, 40, 540],
+  ],
+  switches: [[2300, 432, 60, 8]],
+  doors: [{ rect: [2435, 340, 30, 100], switchIndex: 0 }],
+  hazards: [[2020, 428, 48, 12]], // spikes
+  hidden: [
+    [2840, 440, 80, 16], [3010, 440, 80, 16], // one light reaches both
+    // The high road: too long for one light, even a golden one.
+    [4000, 250, 80, 14], [4210, 250, 80, 14], [4420, 250, 80, 14],
+  ],
+  // Fire from the floor: `on` seconds of every `period`, starting `offset` in.
+  flames: [
+    { x: 330, y: 440, h: 150, period: 2.6, on: 1.1 },
+    { x: 560, y: 440, h: 150, period: 2.6, on: 1.1, offset: 1.3 },
+    { x: 880, y: 440, h: 190, period: 1, on: 1 },  // never rests: smother it
+    { x: 2302, y: 440, h: 150, period: 3, on: 1.6 }, // over the plate
+    { x: 3840, y: 440, h: 140, period: 2.4, on: 1.3 },
+    { x: 3990, y: 440, h: 140, period: 2.4, on: 1.3, offset: 1.6 },
+    { x: 4140, y: 440, h: 140, period: 2.4, on: 1.3, offset: 0.8 },
+    { x: 4910, y: 440, h: 130, period: 2, on: 0.7 }, // across the last bridge
+  ],
+  // Ledges that give way under the hero, and grow back.
+  crumbles: [
+    [1250, 440, 90, 16], [1430, 420, 90, 16], [1610, 400, 90, 16],
+    [3420, 440, 80, 16],
+  ],
+  // Leapers: sit, then spring along their patch. They can be run under.
+  hoppers: [
+    { x: 2130, floor: 440, range: [1900, 2230] },
+    { x: 4420, floor: 440, range: [4250, 4640] },
+  ],
+  shades: [{ x: 3050, y: 300, range: [2780, 3540] }], // in reach of a throw from the near side
+  chimes: [{ x: 4940, y: 260, time: 2.6, bridge: [4780, 440, 300, 14] }],
+  memory: {
+    rect: [5500, 268, 20, 24],
+    text: 'You kept the great furnace here, and every lamp in the city was lit from its fire.',
+  },
+  // Three finds: over the smothered fire, over the breaking bridge, over the shade.
+  fragments: {
+    spots: [[1050, 185], [1475, 278], [3255, 232]],
+    text: 'Your sister burned her finger on the first ember, and you sang until she laughed.',
+  },
+  checkpoints: [
+    { x: 1080, y: 440 }, // before the breaking bridge
+    { x: 1830, y: 440 }, // before the leaper
+    { x: 2640, y: 440 }, // before the shade
+    { x: 3640, y: 440 }, // before the furnace floor
+    { x: 4560, y: 440 }, // before the last crossing
+  ],
+  signs: [
+    { x: 40, y: 300, text: 'The old fires still breathe.' },
+    { x: 40, y: 325, text: 'Wait, then run.' },
+    { x: 690, y: 190, text: 'This one never sleeps.' },
+    { x: 690, y: 215, text: 'A light on its mouth smothers it.' },
+    { x: 1150, y: 300, text: 'Do not linger.' },
+    { x: 2180, y: 230, text: 'The plate burns. Let your light stand there.' },
+    { x: 3710, y: 200, text: 'A high road, for a light that lingers.' },
+    { x: 4790, y: 200, text: 'Ring, watch the fire, run.' },
+  ],
+};
+
+// Level 6: the harbor. The tide rises and falls, a float rides it, and pike
+// leap from below. Sharper than the foundry, but it gives time to look.
+const LEVEL_6 = {
+  name: 'The Old Harbor',
+  theme: {
+    sky: ['#0c1a26', '#2c5a68', '#10222e'],
+    far: '#1f404c', window: '#356372',
+    stone: '#22363f', line: '#152228', mark: '#9fe0d0',
+    ground: ['#54686c', '#27383e'],
+    moss: '#3f7a68', mossTop: '#9fe0d0',
+  },
+  width: 6400,
+  height: 540,
+  spawn: { x: 80, y: 400 },
+  solids: [
+    [-40, 0, 40, 540],
+    [0, 440, 700, 100],
+    // Room 1: stones the tide covers
+    [800, 440, 70, 100], [990, 440, 70, 100], [1180, 440, 70, 100],
+    [1350, 440, 750, 100],
+    // Room 3: the quay above the float
+    [2460, 300, 640, 240],
+    [2845, -600, 60, 800],     // wall above the door
+    // Room 4: the leaping water
+    [3100, 440, 500, 100],
+    [4030, 440, 70, 100],
+    [4200, 440, 1100, 100],    // Room 5: the long dock
+    [4380, 340, 60, 14],       // step up to the high road
+    [4490, 250, 60, 14],       // its start
+    // Room 6: the last crossing
+    [5390, 440, 70, 100], [5580, 440, 70, 100], [5770, 440, 70, 100],
+    [5940, 440, 460, 100],
+    [6150, 300, 250, 140],     // last ledge: needs the orb as a step
+    [6400, 0, 40, 540],
+  ],
+  switches: [[2620, 292, 60, 8]],
+  doors: [{ rect: [2860, 200, 30, 100], switchIndex: 0 }],
+  hazards: [[4570, 428, 48, 12], [4980, 428, 48, 12]], // spikes
+  hidden: [
+    [3690, 440, 80, 16], [3860, 440, 80, 16], // one light reaches both
+    [4690, 250, 80, 14], [4900, 250, 80, 14], [5110, 250, 80, 14], // the high road
+  ],
+  // Water from x, w wide: its surface rests at `low`, climbs to `high` and
+  // sinks again. Where the two are the same it lies still.
+  tides: [
+    { x: 700, w: 650, low: 522, high: 424, rest: 2.4, move: 1.2 },
+    { x: 2100, w: 360, low: 520, high: 330, rest: 1.4, move: 1.8 },
+    { x: 3600, w: 600, low: 505, high: 505, rest: 1, move: 1 },
+    { x: 5300, w: 640, low: 522, high: 424, rest: 2.4, move: 1.2, offset: 1.5 },
+  ],
+  floats: [{ x: 2225, w: 110, tide: 1 }], // rides its tide, and the hero with it
+  // Pike: they leap straight up out of the water, `top` high at their highest.
+  fish: [
+    { x: 3815, top: 330, period: 2.8 },
+    { x: 4145, top: 340, period: 2.8, offset: 1.4 },
+    { x: 5520, top: 350, period: 3.2, offset: 0.8 },
+  ],
+  mites: [
+    { x: 1700, floor: 440, range: [1560, 1900] },
+    { x: 4750, floor: 440, range: [4670, 4900] },
+  ],
+  hoppers: [{ x: 3380, floor: 440, range: [3220, 3560] }],
+  flames: [{ x: 5130, y: 440, h: 130, period: 3, on: 1.1 }],
+  memory: {
+    rect: [6300, 268, 20, 24],
+    text: 'You lit the harbor lamps here, so every boat could find its way back.',
+  },
+  // Three finds: over a tide stone, over the pike, over the last crossing.
+  fragments: {
+    spots: [[1025, 300], [3815, 296], [5615, 300]],
+    text: 'Your sister folded paper boats, and you set a spark of light in each one.',
+  },
+  checkpoints: [
+    { x: 560, y: 440 },  // before the first tide
+    { x: 1400, y: 440 }, // across it
+    { x: 2500, y: 300 }, // on the quay
+    { x: 3150, y: 440 }, // before the pike
+    { x: 4240, y: 440 }, // before the dock
+    { x: 5220, y: 440 }, // before the last crossing
+  ],
+  signs: [
+    { x: 40, y: 300, text: 'The sea still comes and goes.' },
+    { x: 40, y: 325, text: 'Cross while the water is low.' },
+    { x: 1800, y: 220, text: 'Let the tide carry you.' },
+    { x: 3290, y: 220, text: 'Something hungry lives below.' },
+    { x: 4300, y: 200, text: 'A high road, for a light that lingers.' },
+  ],
+};
+
+// Level 7: a gallery of ice. Feet slide, icicles fall and rams charge. The
+// golden orb's light is warm: where it shines, the ice melts and gives grip.
+const LEVEL_7 = {
+  name: 'The Frozen Gallery',
+  theme: {
+    sky: ['#101a30', '#5b7fa8', '#1a2740'],
+    far: '#31476b', window: '#5b7aa5',
+    stone: '#2c3d5c', line: '#1a2338', mark: '#cfefff',
+    ground: ['#5a6a8a', '#2c3752'],
+    moss: '#5d6c8c', mossTop: '#8d9cbc',
+  },
+  width: 7300,
+  height: 540,
+  spawn: { x: 80, y: 400 },
+  solids: [
+    [-40, 0, 40, 540],
+    [0, 440, 1700, 100],       // Room 1: first ice, and the icicle hall
+    [900, 200, 420, 40],       // its roof
+    [1820, 440, 160, 100],     // two ice floes
+    [2090, 440, 160, 100],
+    [2350, 440, 1250, 100],    // Room 3: the ram, and the door
+    [3185, -600, 60, 940],     // wall above the door
+    [3780, 220, 420, 40],      // Room 4: the high walk
+    [3900, 20, 260, 40],       // its roof
+    [4600, 440, 300, 100],     // Room 5: two needs of one light
+    [5330, 440, 1170, 100],    // Room 6: the long hall
+    [5520, 340, 60, 14],       // step up to the high road
+    [5630, 250, 60, 14],       // its start
+    [6930, 440, 370, 100],     // Room 7: the last crossing
+    [6640, 200, 160, 40],       // a roof over the last crossing
+    [7050, 300, 250, 140],     // last ledge: needs the orb as a step
+    [7300, 0, 40, 540],
+  ],
+  // Strips of ice on top of the stone: [left, surface, width].
+  ice: [
+    [300, 440, 320], [900, 440, 420], [1820, 440, 160], [2090, 440, 160],
+    [2600, 440, 420], [3780, 220, 420], [5700, 440, 520],
+  ],
+  switches: [[3070, 432, 60, 8]],
+  doors: [{ rect: [3200, 340, 30, 100], switchIndex: 0 }],
+  hazards: [[6300, 428, 48, 12]], // spikes
+  hidden: [
+    [4990, 440, 80, 16], [5160, 440, 80, 16], // one light reaches both
+    [5830, 250, 80, 14], [6040, 250, 80, 14], [6250, 250, 80, 14], // the high road
+  ],
+  crumbles: [[4270, 230, 90, 16], [4440, 260, 90, 16], [6580, 440, 90, 16], [6760, 440, 90, 16]],
+  // Icicles: `y` is the roof they hang from, `floor` where they shatter.
+  icicles: [
+    { x: 990, y: 240, floor: 440 },
+    { x: 1110, y: 240, floor: 440 },
+    { x: 1230, y: 240, floor: 440 },
+    { x: 3960, y: 60, floor: 220 },
+    { x: 4080, y: 60, floor: 220 },
+    { x: 6720, y: 240, floor: 540 },
+  ],
+  // Rams: they amble until they see the hero on their floor, then charge.
+  rams: [
+    { x: 2860, floor: 440, range: [2350, 3160] },
+    { x: 5800, floor: 440, range: [5430, 6260] }, // two in the long hall
+    { x: 6200, floor: 440, range: [5430, 6260] },
+  ],
+  shades: [{ x: 5110, y: 300, range: [4760, 5345] }],
+  chimes: [{ x: 3690, y: 150, time: 4 }],
+  vents: [{ rect: [3625, 150, 90, 400], chime: 0 }], // the bell wakes the wind
+  memory: {
+    rect: [7200, 268, 20, 24],
+    text: 'You carved this gallery from ice, so that summer could visit it.',
+  },
+  // Three finds: between the floes, past the high walk, over the hidden stones.
+  fragments: {
+    spots: [[2035, 292], [4230, 140], [5115, 300]],
+    text: 'Your sister pressed her hand to the ice and waited until it kept the shape.',
+  },
+  checkpoints: [
+    { x: 700, y: 440 },  // before the icicles
+    { x: 1470, y: 440 }, // before the floes
+    { x: 2150, y: 440 }, // before the ram, out of its reach on the floe
+    { x: 3340, y: 440 }, // before the wind
+    { x: 3800, y: 220 }, // the high walk
+    { x: 4650, y: 440 }, // before the hidden stones
+    { x: 5360, y: 440 }, // before the long hall
+    { x: 6440, y: 440 }, // before the last crossing
+  ],
+  signs: [
+    { x: 40, y: 300, text: 'Ice. Your feet do not stop at once.' },
+    { x: 40, y: 325, text: 'Only a golden light is warm enough to melt it.' },
+    { x: 700, y: 170, text: 'Listen for the crack above.' },
+    { x: 2430, y: 250, text: 'It charges at what it sees.' },
+    { x: 3300, y: 180, text: 'Ring the bell, and rise on the wind.' },
+    { x: 5370, y: 190, text: 'A high road, for a light that lingers.' },
+  ],
+};
+
+// Level 8: the city is coming down. A wall of falling stone follows the hero
+// and never stops; springs throw them higher than any jump.
+const LEVEL_8 = {
+  name: 'The Collapse',
+  theme: {
+    sky: ['#1c0f12', '#8a4a34', '#2a1618'],
+    far: '#5a302a', window: '#82463a',
+    stone: '#43302f', line: '#291c1c', mark: '#ffc28a',
+    ground: ['#7c625a', '#3c2c2a'],
+    moss: '#9a6a44', mossTop: '#ffd2a0',
+  },
+  width: 7600,
+  height: 540,
+  spawn: { x: 80, y: 400 },
+  // It starts `behind` the hero's checkpoint, waits, then comes on until `stop`.
+  chase: { speed: 125, delay: 1.6, behind: 420, stop: 7240 },
+  solids: [
+    [-40, 0, 40, 540],
+    [0, 440, 1000, 100],
+    [1130, 440, 600, 100],
+    [1880, 440, 800, 100],
+    [2430, -600, 60, 940],     // wall above the first door
+    [3160, 440, 500, 100],
+    [3600, 300, 360, 240],     // too high to jump: take the spring
+    [3960, 440, 700, 100],
+    [5060, 440, 700, 100],
+    [5300, 200, 260, 40],      // roof with icicles
+    [5900, 440, 900, 100],
+    [6405, -600, 60, 940],     // wall above the second door
+    [7280, 440, 320, 100],
+    [7380, 300, 220, 140],     // last ledge
+    [7600, 0, 40, 540],
+  ],
+  switches: [[2290, 432, 60, 8], [6260, 432, 60, 8]],
+  doors: [{ rect: [2445, 340, 30, 100], switchIndex: 0 }, { rect: [6420, 340, 30, 100], switchIndex: 1 }],
+  hazards: [[1420, 428, 48, 12], [6620, 428, 48, 12]],
+  springs: [[1665, 432, 56], [3500, 432, 56], [5690, 432, 56], [7310, 432, 56]],
+  crumbles: [[2780, 440, 90, 16], [2970, 440, 90, 16], [6900, 440, 90, 16], [7090, 440, 90, 16]],
+  chimes: [{ x: 4860, y: 270, time: 3, bridge: [4660, 440, 400, 14] }],
+  rams: [{ x: 4400, floor: 440, range: [4070, 4640] }],
+  icicles: [{ x: 5370, y: 240, floor: 440 }, { x: 5500, y: 240, floor: 440 }],
+  memory: {
+    rect: [7500, 268, 20, 24],
+    text: 'When the city fell, you ran these streets with your light held high.',
+  },
+  fragments: {
+    spots: [[1790, 236], [3780, 210], [4860, 392]],
+    text: 'Your sister held your hand so tightly that you remember it still.',
+  },
+  checkpoints: [
+    { x: 1180, y: 440 }, { x: 2040, y: 440 }, { x: 3200, y: 440 },
+    { x: 4020, y: 440 }, { x: 5100, y: 440 }, { x: 6030, y: 440 },
+  ],
+  signs: [
+    { x: 40, y: 300, text: 'The city is coming down. Do not stop.' },
+    { x: 1500, y: 220, text: 'Springs throw you higher than you can jump.' },
+    { x: 2120, y: 220, text: 'Throw ahead, and keep moving.' },
+  ],
+};
+
+// Level 9: a clocktower. Lifts that travel, blades that swing, and something
+// that drops from the dark. A resting orb holds any clockwork it touches still.
+const LEVEL_9 = {
+  name: 'The Clocktower',
+  theme: {
+    sky: ['#12121e', '#4b3f58', '#1a1826'],
+    far: '#342f48', window: '#54486a',
+    stone: '#2f2b40', line: '#1c1a2a', mark: '#e8c170',
+    ground: ['#5f5668', '#2b2736'],
+    moss: '#8a6d3b', mossTop: '#e8c170',
+  },
+  width: 7140,
+  height: 540,
+  spawn: { x: 80, y: 400 },
+  solids: [
+    [-40, 0, 40, 540],
+    [0, 440, 680, 100],        // Room 1: the first lift
+    [1180, 440, 1360, 100],    // Room 2: the blades, then the things above
+    [2660, 240, 230, 18],      // Room 3: the high walk
+    [3340, 240, 130, 18],
+    [3480, 440, 620, 100],     // Room 4: the door
+    [3885, -600, 60, 940],     // wall above the door
+    [4890, 440, 360, 100],     // Room 6: one light, two needs
+    [5700, 440, 940, 100],     // Room 7: the great hall
+    [5810, 340, 60, 14],       // step up to the high road
+    [5920, 250, 60, 14],       // its start
+    [6840, 300, 300, 240],     // last ledge
+    [7140, 0, 40, 540],
+  ],
+  switches: [[3640, 432, 60, 8]],
+  doors: [{ rect: [3900, 340, 30, 100], switchIndex: 0 }],
+  hazards: [[2130, 428, 48, 12]], // spikes
+  hidden: [
+    [5340, 440, 80, 16], [5510, 440, 80, 16], // one light reaches both
+    [6120, 250, 80, 14], [6330, 250, 80, 14], [6540, 250, 80, 14], // the high road
+  ],
+  // Lifts: from `from` to `to` in `time` seconds, resting `pause` at each end.
+  movers: [
+    { w: 110, from: [680, 440], to: [1070, 440], time: 2.2, pause: 0.8 },
+    { w: 110, from: [2540, 440], to: [2540, 240], time: 1.8, pause: 1 },
+    { w: 100, from: [4100, 440], to: [4340, 440], time: 1.8, pause: 0.5 },
+    { w: 100, from: [4790, 440], to: [4500, 440], time: 1.8, pause: 0.5 },
+    { w: 100, from: [6640, 440], to: [6730, 300], time: 1.6, pause: 0.9 },
+  ],
+  // Blades on chains from a pivot at x, y.
+  blades: [
+    { x: 1400, y: 140, length: 262, swing: 0.8, period: 2.8 },
+    { x: 1720, y: 140, length: 262, swing: 0.8, period: 2.8, offset: 0.9 },
+    { x: 3130, y: -40, length: 242, swing: 0.75, period: 2.8 },
+    { x: 5465, y: 140, length: 262, swing: 0.8, period: 2.9, iron: true },
+    { x: 6090, y: 140, length: 262, swing: 0.8, period: 2.8 },
+    { x: 6420, y: 140, length: 262, swing: 0.8, period: 2.8, offset: 1.6 },
+  ],
+  crumbles: [[3000, 240, 90, 16], [3170, 240, 90, 16]],
+  // Spiders: they drop when the hero passes beneath, then haul themselves up.
+  spiders: [
+    { x: 1990, top: 210, bottom: 424 },
+    { x: 2330, top: 210, bottom: 424 },
+    { x: 3780, top: 230, bottom: 424 },
+    { x: 5890, top: 210, bottom: 424 },
+  ],
+  mites: [{ x: 5080, floor: 440, range: [4980, 5200] }],
+  shades: [{ x: 4420, y: 290, range: [4200, 4760] }],
+  memory: {
+    rect: [7040, 268, 20, 24],
+    text: 'You wound this clock each dawn, and the whole city woke to your hands.',
+  },
+  // Three finds: between the blades, over the breaking walk, under the last pit blade.
+  fragments: {
+    spots: [[1560, 196], [3130, 140], [5465, 300]],
+    text: 'Your sister counted the bells with you, and always lost count at seven.',
+  },
+  checkpoints: [
+    { x: 1210, y: 440 }, // before the blades
+    { x: 1900, y: 440 }, // before the spiders
+    { x: 2750, y: 240 }, // the high walk
+    { x: 3520, y: 440 }, // before the door
+    { x: 4064, y: 440 }, // before the lifts, well clear of the door
+    { x: 4930, y: 440 }, // before the last pits
+    { x: 5720, y: 440 }, // before the great hall
+  ],
+  signs: [
+    { x: 40, y: 300, text: 'The old clockwork still turns.' },
+    { x: 40, y: 325, text: 'Step on, and ride.' },
+    { x: 1190, y: 250, text: 'Let your light touch a blade, and it stands still.' },
+    { x: 1860, y: 150, text: 'Something waits above.' },
+    { x: 3540, y: 200, text: 'The light holds the door. The rest is up to you.' },
+    { x: 3960, y: 220, text: 'Stop the lifts where you need them.' },
+    { x: 5060, y: 220, text: 'One light, two needs.' },
+    { x: 5060, y: 245, text: 'This blade heeds no light, and breaks your orb.' },
+    { x: 5770, y: 190, text: 'A high road, for a light that lingers.' },
+  ],
+};
+
+// Level 10, the end of chapter 1 (the ceremony room is to follow it): a mine
+// without lamps. Only the orb, and what it wakes, gives light.
+// Lurkers creep up in the dark and turn to stone in any light.
+const LEVEL_10 = {
+  name: 'The Black Mine',
+  hiddenLamps: true, // unlit checkpoints show only when a light falls on them
+  theme: {
+    sky: ['#0b0a10', '#2a2230', '#100d14'],
+    far: '#221c28', window: '#342a3a',
+    stone: '#2a2430', line: '#171319', mark: '#c9a6ff',
+    ground: ['#564a5c', '#26202c'],
+    moss: '#6a5478', mossTop: '#c9a6ff',
+  },
+  dark: true,
+  width: 7400,
+  height: 540,
+  spawn: { x: 80, y: 400 },
+  solids: [
+    [-40, 0, 40, 540],
+    [0, 440, 900, 100],
+    [1020, 440, 200, 100], [1340, 440, 120, 100],
+    [1580, 440, 1520, 100],    // the first lurker, and its door
+    [2685, -600, 60, 940],
+    [3530, 440, 700, 100],
+    [4340, 440, 70, 100], [4520, 400, 70, 140], [4700, 360, 70, 180], [4880, 400, 70, 140],
+    [5060, 440, 800, 100],
+    [6340, 440, 1060, 100],    // the last door
+    [6835, -600, 60, 940],
+    [7100, 300, 300, 140],     // last ledge: needs the orb as a step
+    [7400, 0, 40, 540],
+  ],
+  switches: [[2420, 432, 60, 8], [6600, 432, 60, 8]],
+  doors: [{ rect: [2700, 340, 30, 100], switchIndex: 0 }, { rect: [6850, 340, 30, 100], switchIndex: 1 }],
+  hazards: [[3850, 428, 48, 12]],
+  hidden: [[3190, 440, 80, 16], [3360, 440, 80, 16]],
+  crumbles: [[5960, 440, 90, 16], [6150, 440, 90, 16]],
+  // Crystals: the orb's light stays in them for a while.
+  crystals: [
+    { x: 520, y: 330 }, { x: 1280, y: 250 }, { x: 2150, y: 330 }, { x: 3800, y: 320 },
+    { x: 4615, y: 220 }, { x: 5400, y: 320 }, { x: 6105, y: 290 }, { x: 6500, y: 330 }, { x: 6975, y: 290 },
+  ],
+  lurkers: [
+    { x: 2280, floor: 440, range: [1590, 2700] },
+    { x: 4050, floor: 440, range: [3540, 4200] },
+    { x: 5560, floor: 440, range: [5070, 5800] },
+    { x: 6760, floor: 440, range: [6345, 6850] },
+    { x: 7040, floor: 440, range: [6890, 7100], through: { door: 1, min: 6345 } }, // guards the last ledge, and comes through the door
+  ],
+  memory: {
+    rect: [7300, 268, 20, 24],
+    text: 'At the bottom of the mine, something was waiting for your light. It still is.',
+  },
+  fragments: {
+    spots: [[1280, 318], [4735, 250], [6105, 345]],
+    text: 'Your sister was afraid of the dark, and you told her it was only waiting for a lamp.',
+  },
+  checkpoints: [
+    { x: 760, y: 440 }, { x: 1630, y: 440 }, { x: 2780, y: 440 },
+    { x: 3580, y: 440 }, { x: 5100, y: 440 }, { x: 6380, y: 440 },
+  ],
+  signs: [
+    { x: 40, y: 300, text: 'No lamps burn down here. Your light is all you have.' },
+    { x: 40, y: 325, text: 'Crystals drink your light, and keep it a while.' },
+    { x: 1700, y: 220, text: 'Your light does not stop it. Only a crystal\'s light does.' },
+    { x: 2200, y: 200, text: 'Leave it a light before you give yours away.' },
+  ],
+};
+
+// Level 11: the first of chapter II. It starts with the Heavy Orb alone, gives
+// the light back, and then asks for both.
+// The cracked floors, listed once so solids and `weak` name the same ones.
+const CRACKED_11 = [[1300, 440, 100, 14], [5350, 440, 100, 14], [5350, 478, 100, 10]];
+const LEVEL_11 = {
+  name: 'The Sunken Stacks',
+  theme: {
+    library: true,
+    sky: ['#04141a', '#10454a', '#082529'], far: '#174a4e', window: '#0f3438',
+    stone: '#12383c', line: '#071f23', mark: '#c9a25c',
+    ground: ['#3c5a58', '#142a2e'], moss: '#2f6a66', mossTop: '#e0bd74',
+  },
+  heavy: true,
+  width: 7800,
+  height: 540,
+  spawn: { x: 80, y: 400 },
+  lostLight: { x: 2170, y: 196 }, // where the light orb drifted to
+  solids: [
+    [-40, 0, 40, 540],
+    [0, 440, 520, 100],
+    [520, 300, 220, 240],     // 1: too high without the orb as a step
+    [740, 440, 560, 100],
+    [1300, 500, 100, 40],     // 2: the pit under the cracked floor
+    CRACKED_11[0],
+    [1400, 440, 2000, 100],
+    [1545, -600, 60, 940],
+    [1900, 300, 140, 16],     // 3: up to the lost light
+    [2120, 230, 110, 16],
+    [2985, -600, 60, 940],    // 4: two seals
+    [3700, 440, 1650, 100],   // 5 and 6: past the water, and the first Inkling
+    [3850, 300, 140, 240],
+    [5150, 300, 130, 240],    // 7: the tall stacks
+    CRACKED_11[1], CRACKED_11[2], [5350, 510, 100, 30],
+    [5450, 440, 550, 100],
+    [5735, -600, 60, 940],
+    [6200, 440, 170, 100],    // 8: ledges over the ink
+    [6470, 440, 220, 100],
+    [6800, 440, 1000, 100],   // 9: the reading hall
+    [7385, -600, 60, 940],
+    [7800, 0, 40, 540],
+  ],
+  weak: CRACKED_11,
+  ink: [[3400, 462, 300], [6000, 462, 200], [6370, 462, 100], [6690, 462, 110]],
+  pages: [[3490, 440, 56], [3598, 440, 56]],
+  shelves: [{ x: 5964, floor: 440, height: 236 }],
+  lampSeals: [2, 5],
+  books: [
+    { x: 6960, top: 130, floor: 440, every: 2.4, phase: 0 },
+    { x: 7270, top: 130, floor: 440, every: 2.4, phase: 1.2 },
+    { x: 7480, top: 130, floor: 440, every: 2.4, phase: 0.6 },
+  ],
+  switches: [[1320, 492, 60, 8], [2700, 432, 90, 8], [2850, 296, 60, 8], [5370, 502, 60, 8], [7150, 432, 90, 8], [7090, 280, 60, 8]],
+  heavyPlates: [1, 4],
+  doors: [
+    { rect: [1560, 340, 30, 100], switchIndex: 0 },
+    { rect: [3000, 340, 30, 100], switchIndex: 1, also: 2 },
+    { rect: [5750, 340, 30, 100], switchIndex: 3 },
+    { rect: [7400, 340, 30, 100], switchIndex: 4, also: 5 },
+  ],
+  inklings: [
+    { x: 4600, floor: 440, range: [4300, 4800] },
+    { x: 6300, floor: 440, range: [6200, 6370] },
+    { x: 6610, floor: 440, range: [6470, 6690] },
+    { x: 7620, floor: 440, range: [7500, 7700] },
+  ],
+  memory: {
+    rect: [7700, 408, 20, 24],
+    text: 'The first word the city learned from you was the word for home.',
+  },
+  fragments: {
+    spots: [[3550, 330], [5435, 486], [6580, 262]],
+    text: 'Your sister drew her letters backwards, and you told her they were only looking behind them.',
+  },
+  checkpoints: [
+    { x: 2420, y: 440 }, { x: 3180, y: 440 }, { x: 4100, y: 440 },
+    { x: 4950, y: 440 }, { x: 5850, y: 440 }, { x: 6850, y: 440 },
+  ],
+  signs: [
+    { x: 60, y: 300, text: 'Heavy things fall.' },
+    { x: 900, y: 270, text: 'Cracked stone cannot bear it.' },
+    { x: 1800, y: 180, text: 'Something bright drifted up here.' },
+    { x: 2450, y: 180, text: 'Q or the mouse wheel changes orbs.', touch: 'The round button changes orbs.' },
+    { x: 3230, y: 260, text: 'Do not touch the ink.' },
+    { x: 2780, y: 200, text: 'A reading lamp. It remembers your light.' },
+    { x: 3230, y: 285, text: 'Wet pages sink. Your light dries them.' },
+    { x: 5790, y: 180, text: 'That bookcase is taller than you. Is it steady?' },
+    { x: 4180, y: 260, text: 'Light slides off its shell.' },
+    { x: 4180, y: 285, text: 'Drop something heavy on it.' },
+    { x: 5000, y: 200, text: 'Two floors can fall as one.' },
+    { x: 6880, y: 230, text: 'Books fall in turn. Wait for yours.' },
+  ],
+};
+
+const LEVELS = [LEVEL_1, LEVEL_2, LEVEL_3, LEVEL_4, LEVEL_5, LEVEL_6, LEVEL_7, LEVEL_8, LEVEL_9, LEVEL_10, LEVEL_11];
 
 // Levels come in chapters of ten, each with a numeral and, once written, a name.
 const NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
-const CHAPTER_NAMES = ['The Waking Road'];
+const CHAPTER_NAMES = ['The Waking Road', 'The Drowned Library'];
 
 // Checkpoints stand well apart, a screen or so at the least, and are kept in the
 // order they are met: the last one greets a hero who walks back into a level.
@@ -371,14 +960,14 @@ const GATE_ROOM = 120;
 for (const data of LEVELS) {
   const end = data.width;
   data.width += GATE_ROOM;
-  data.solids = data.solids.map(([x, y, w, h]) =>
-    x === end ? [x + GATE_ROOM, y, w, h] : x + w === end ? [x, y, w + GATE_ROOM, h] : [x, y, w, h]);
+  data.solids = data.solids.map((rect, _, __, [x, y, w, h] = rect) =>
+    x === end ? [x + GATE_ROOM, y, w, h] : x + w === end ? [x, y, w + GATE_ROOM, h] : rect); // `weak` names these same ones
 }
 
 // The level being played. loadLevel fills it with a fresh copy.
 const level = {};
 function loadLevel(index) {
-  Object.assign(level, { theme: {}, mites: [], shades: [], moths: [], chimes: [], vents: [], magpies: [], stillSeals: [], fragments: null, climb: null, deadlyFalls: false }, LEVELS[index],
+  Object.assign(level, { theme: {}, mites: [], shades: [], moths: [], chimes: [], vents: [], magpies: [], flames: [], crumbles: [], hoppers: [], movers: [], blades: [], spiders: [], tides: [], floats: [], fish: [], ice: [], icicles: [], rams: [], crystals: [], lurkers: [], springs: [], chase: null, dark: false, hiddenLamps: false, hidden: [], stillSeals: [], heavy: false, heavyPlates: [], weak: [], ink: [], inklings: [], shelves: [], pages: [], lampSeals: [], books: [], lostLight: null, testRoom: false, fragments: null, climb: null, deadlyFalls: false }, LEVELS[index],
     { index, solids: [...LEVELS[index].solids] }); // doors add to solids, so copy it
 }
 loadLevel(0);

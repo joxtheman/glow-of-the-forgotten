@@ -9,9 +9,9 @@ const VAULT_STORY = '“Make it shine farther,” said the small voice at your s
 // The orb's colours: cool until the chest is opened, then the gold of memories.
 const ORB_TONES = {
   halo:  [[143, 227, 232], [255, 214, 130]],
-  body:  [[191, 246, 246], [255, 217, 122]],
+  body:  [[191, 246, 246], [236, 196, 108]],
   rim:   [[95, 196, 200], [217, 154, 53]],
-  shine: [[242, 255, 255], [255, 253, 242]],
+  shine: [[242, 255, 255], [252, 228, 160]],
   mote:  [[217, 251, 255], [255, 236, 190]],
 };
 function orbColour(part, alpha = 1) {
@@ -89,7 +89,7 @@ const vault = {
       haul.fly('key', VAULT_KEY.x, VAULT_KEY.y);
       this.say('A small key. A sealed chest waits on the first road.');
     }
-    if (level.index !== VAULT_CHEST.level) return;
+    if (level.index !== VAULT_CHEST.level || level.heavy) return; // nor in the orb test room
     const at = touching(VAULT_CHEST.x, VAULT_CHEST.y, 44, 30);
     if (at && !vaultSaved.open) {
       if (vaultSaved.key) {
@@ -98,7 +98,7 @@ const vault = {
         this.openedAt = clock;
         haul.opened();
         sound.play('memory');
-        this.say(VAULT_STORY, 'Your light now reaches farther.');
+        this.say(VAULT_STORY, 'Your light now reaches farther, and lingers.');
       } else if (!this.beside) {
         this.beside = true;
         this.rattledAt = clock;
@@ -115,7 +115,7 @@ const vault = {
 
   // In world coordinates.
   draw(ctx, time) {
-    if (level.index === VAULT_CHEST.level) this.chest(ctx, time);
+    if (level.index === VAULT_CHEST.level && !level.heavy) this.chest(ctx, time);
     if (level.index === VAULT_KEY.level && !vaultSaved.key) {
       const y = VAULT_KEY.y + Math.sin(time * 2.4) * 4;
       const glow = ctx.createRadialGradient(VAULT_KEY.x, y, 0, VAULT_KEY.x, y, 30);

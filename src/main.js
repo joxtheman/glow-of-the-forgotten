@@ -29,7 +29,11 @@ function frame(now) {
   if (menu.paused) pending = 0;
   while (pending >= STEP) {
     player.update(STEP);
+    orbs.update();
     orb.update(STEP);
+    heavy.update(STEP);
+    ink.update(STEP);
+    library.update(STEP);
     enemies.update(STEP);
     objects.update();
     gate.update(STEP);
@@ -116,6 +120,7 @@ function draw() {
   const time = clock;
   const up = Math.round(rise);
   art.back(ctx, camera, time, up);
+  library.air(ctx, camera, time);
   ctx.save();
   ctx.translate(-camera, up);
 
@@ -139,12 +144,17 @@ function draw() {
     ctx.fillText(text, s.x, s.y);
   }
 
+  library.draw(ctx, time);
   art.enemies(ctx, time);
   debris.draw(ctx);
   if (!player.dead) drawPlayer();
   drawOrb();
+  heavy.draw(ctx, time);
+  ink.draw(ctx, time); // over the orbs, so what sinks goes under
   gate.front(ctx, time);
   ctx.restore();
+  if (level.dark) drawDark(camera, up, time);
+  if (objects.wall) drawCollapse(camera, up, time);
   art.frame(ctx, camera, up);
   // Signs and the aim path stay on top of the leaves and grain.
   ctx.save();
@@ -189,6 +199,90 @@ function draw() {
   drawLevelName();
 }
 
+// The dark of the mine: a black sheet with holes where there is light. It is
+// painted small and stretched, which is cheap and keeps its edges soft.
+const darkness = document.createElement('canvas');
+function drawDark(camera, up, time) {
+  const w = Math.ceil(view.width / 2), h = Math.ceil(view.height / 2);
+  if (darkness.width !== w || darkness.height !== h) Object.assign(darkness, { width: w, height: h });
+  const g = darkness.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalCompositeOperation = 'source-over';
+  g.clearRect(0, 0, w, h);
+  g.fillStyle = 'rgba(3, 3, 9, 0.965)';
+  g.fillRect(0, 0, w, h);
+  g.setTransform(0.5, 0, 0, 0.5, -camera / 2, (up - view.top) / 2);
+  g.globalCompositeOperation = 'destination-out';
+  const light = (x, y, r, strength = 1) => {
+    const hole = g.createRadialGradient(x, y, r * 0.35, x, y, r);
+    hole.addColorStop(0, 'rgba(0, 0, 0, ' + strength + ')');
+    hole.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    g.fillStyle = hole;
+    g.fillRect(x - r, y - r, r * 2, r * 2);
+  };
+  const lamp = orb.state === 'held' ? orb.origin() : orb;
+  if (orb.state !== 'broken') light(lamp.x, lamp.y, lightRadius() * 1.45);
+  if (!player.dead) light(player.x + player.w / 2, player.y + player.h / 2, 55, 0.9);
+  if (debris.orbBurst) light(debris.orbBurst.x, debris.orbBurst.y, 110, 0.8 * Math.max(0, 1 - debris.orbBurst.age));
+  for (const s of orb.gathering()) light(s.x, s.y, 24, 0.85 * s.alpha);
+  for (const c of objects.crystals) {
+    if (c.left > 0) light(c.x, c.y, 200 * Math.min(1, 0.4 + c.left / 2));
+    else light(c.x, c.y - 6, 46, 0.75); // its heart, to aim at
+  }
+  for (const c of level.checkpoints) { // where they hide, an unlit one has no glow
+    if (player.lit.has(c)) light(c.x + 12, c.y - 30, 120, 0.85);
+    else if (!level.hiddenLamps) light(c.x + 12, c.y - 30, 55, 0.85);
+  }
+  for (const [sx, sy, sw] of level.switches) light(sx + sw / 2, sy, 45, 0.6);
+  level.fragments?.spots.forEach((s, i) => { if (!objects.hasFragment(i)) light(s[0], s[1], 40, 0.75); });
+  light(gate.x, gate.floor - 80, 150, 0.8);
+  ctx.drawImage(darkness, 0, view.top, view.width, view.height);
+
+  // What shows in the dark all the same: the signs, and eyes.
+  ctx.save();
+  ctx.translate(-camera, up);
+  ctx.font = '16px system-ui, sans-serif';
+  ctx.fillStyle = 'rgba(228, 221, 201, 0.85)';
+  for (const s of level.signs) ctx.fillText(t((menu.touch && s.touch) || s.text), s.x, s.y);
+  for (const l of enemies.lurkers) {
+    if (l.lit) continue;
+    ctx.fillStyle = '#ff6a8a';
+    for (const side of [-5, 5]) ctx.fillRect(l.x + 15 + side - 2 + l.facing * 2, l.y + 9 + Math.sin(time * 9) * 0.8, 4, 3);
+  }
+  ctx.restore();
+}
+
+// The falling city behind the hero: a wall of dust and tumbling blocks.
+function drawCollapse(camera, up, time) {
+  const edge = objects.wall.x - camera;
+  if (edge < -60) { // still out of sight: a warning at the edge of the screen
+    ctx.fillStyle = 'rgba(255, 110, 70, ' + (0.12 + 0.08 * Math.sin(time * 8)) + ')';
+    ctx.fillRect(0, view.top, 14, view.height);
+    return;
+  }
+  ctx.save();
+  const dust = ctx.createLinearGradient(edge - 120, 0, edge + 36, 0);
+  dust.addColorStop(0, 'rgba(24, 12, 12, 0.97)');
+  dust.addColorStop(0.75, 'rgba(70, 36, 28, 0.9)');
+  dust.addColorStop(1, 'rgba(150, 80, 50, 0)');
+  ctx.fillStyle = dust;
+  ctx.fillRect(Math.min(0, edge - 120), view.top, edge + 36 - Math.min(0, edge - 120), view.height);
+  for (let i = 0; i < 26; i++) {
+    const y = view.top + ((time * (160 + (i % 5) * 45) + i * 97) % (view.height + 60)) - 30;
+    const x = edge - 8 - (i * 41) % 110 + Math.sin(time * 3 + i) * 6, size = 9 + (i % 4) * 6;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(time * (i % 2 ? 2 : -2) + i);
+    ctx.fillStyle = i % 3 ? '#4a302c' : '#7a5042';
+    ctx.strokeStyle = '#111a2e';
+    ctx.lineWidth = 2;
+    ctx.fillRect(-size / 2, -size / 2, size, size);
+    ctx.strokeRect(-size / 2, -size / 2, size, size);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 // How solid a message is, this many seconds after it was earned: it eases in,
 // stays long enough to read, and eases out.
 function messageFade(age) {
@@ -197,8 +291,11 @@ function messageFade(age) {
 }
 
 function leaveLevel() {
-  startLevel((level.index + 1) % LEVELS.length); // the last one leads round to the first
-  showTitle(true);
+  // Leaving chapter one for the first time leads through the ceremony room.
+  const forged = level.index === 9 && !ceremony.earned();
+  startLevel(level.testRoom ? level.index : (level.index + 1) % LEVELS.length); // the last one leads round to the first; the test room to itself
+  if (forged) ceremony.open({ keep: true, then: () => showTitle(true) }); // then the opening of chapter two (opening.js)
+  else showTitle(true);
 }
 
 // Arrive at the far end of the level before, as it was when the hero left it.
@@ -391,8 +488,8 @@ function drawHud() {
   ctx.restore();
 
   const end = haul.draw(drawFragments(left, middle) + 16 * hudFit + hudAir, middle);
-  // On a phone the orb badge closes the row; it reaches 72 of its own units left.
-  const right = menu.touch ? end + (2 + 72 * 0.95) * hudFit : view.width - 18;
+  // On a phone the orb badge closes the row, taking its full width.
+  const right = menu.touch ? end + (2 + BADGE_REACH * 2 * 0.95) * hudFit : view.width - 14;
   if (menu.touch) hudWidth = right - left;
   ctx.save();
   ctx.globalAlpha = hudShown;
@@ -516,9 +613,9 @@ function savedLevel() {
 }
 
 // Without a colour of its own it is the cool light of the hero.
-function drawGlow(x, y, radius, orbs = false) {
+function drawGlow(x, y, radius, orbs = false, strength = 0.35) {
   const glow = ctx.createRadialGradient(x, y, 0, x, y, radius);
-  glow.addColorStop(0, orbs ? orbColour('halo', 0.35) : 'rgba(143, 227, 232, 0.35)');
+  glow.addColorStop(0, orbs ? orbColour('halo', strength) : 'rgba(143, 227, 232, 0.35)');
   glow.addColorStop(1, orbs ? orbColour('halo', 0) : 'rgba(143, 227, 232, 0)');
   ctx.fillStyle = glow;
   ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
@@ -542,23 +639,64 @@ function drawPlayer() {
   art.hero(ctx, clock);
 }
 
+// A burst orb finding its way home, spark by spark.
+function drawGathering() {
+  const sparks = orb.gathering();
+  if (!sparks.length) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineCap = 'round';
+  for (const s of sparks) {
+    ctx.strokeStyle = orbColour('halo', 0.7 * s.alpha);
+    ctx.lineWidth = s.size * 1.6;
+    ctx.beginPath();
+    ctx.moveTo(s.tail.x, s.tail.y);
+    ctx.lineTo(s.x, s.y);
+    ctx.stroke();
+    ctx.fillStyle = orbColour('shine', s.alpha);
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+  // the heart of it swells in the hand as they land
+  const landed = sparks.reduce((sum, s) => sum + (s.home >= 1 ? 1 : 0), 0) / sparks.length;
+  if (landed > 0) {
+    const { x, y } = orb.hand();
+    drawGlow(x, y, 16 + 30 * landed, true, 0.5 * landed);
+    art.orb(ctx, x, y, 6 * landed, clock);
+  }
+}
+
 function drawOrb() {
   const held = orb.state === 'held';
+  if (orb.state === 'broken') drawGathering();
   if ((held && player.dead) || orb.state === 'broken') return;
-  const x = held ? player.x + player.w / 2 + player.facing * 24 * art.heroScale : orb.x;
-  const y = held ? player.y + player.h - 13 * art.heroScale : orb.y;
+  if (held && orbs.selected === 'heavy') return; // put away while the other is in hand
+  const { x, y } = held ? orb.hand() : orb;
 
-  drawGlow(x, y, held ? (vault.opened() ? 115 : 90) : lightRadius(), true);
+  drawGlow(x, y, held ? (vault.opened() ? 115 : 90) : lightRadius(), true,
+           held ? 0.35 : 0.35 - 0.17 * vault.brightened()); // gold is softened out in the world
   if (orb.state === 'resting') {
-    ctx.strokeStyle = orbColour('halo', 0.25);
+    ctx.strokeStyle = orbColour('halo', 0.25 - 0.08 * vault.brightened());
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.arc(x, y, lightRadius(), 0, Math.PI * 2);
     ctx.stroke();
   }
   const r = held ? 6 : orb.r;
-  if (vault.brightened()) drawGlow(x, y, r * 4 + 3 * Math.sin(clock * 2.4), true); // a stronger heart
+  if (held && vault.brightened()) drawGlow(x, y, r * 4 + 3 * Math.sin(clock * 2.4), true); // a stronger heart
   art.orb(ctx, x, y, r, clock);
+  const since = clock - orb.reformedAt; // just back together: a flash and a ring
+  if (held && since >= 0 && since < 0.45) {
+    const k = since / 0.45;
+    drawGlow(x, y, 20 + 70 * k, true, 0.9 * (1 - k));
+    ctx.strokeStyle = orbColour('shine', 1 - k);
+    ctx.lineWidth = 3 * (1 - k) + 0.5;
+    ctx.beginPath();
+    ctx.arc(x, y, 8 + 52 * k, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   vault.wave(ctx, x, y);
   if (held && slotAim) drawDrop(ctx, x, y - 19, 7, clock, 0); // ready to be given back
 }
@@ -566,15 +704,17 @@ function drawOrb() {
 let slotAim = null; // the door's hollow being aimed at, if any
 
 function drawAim() {
-  const aim = !menu.paused && input.aiming && orb.state === 'held' && !player.dead ? orb.preview() : null;
+  const weighty = orbs.selected === 'heavy';
+  const aim = !menu.paused && input.aiming && orbs.active().state === 'held' && !player.dead ? orbs.active().preview() : null;
   slotAim = aim && aim.slot !== undefined ? aim.slot : null;
+  objects.aimedAt = aim && [aim.point, ...aim.points]; // what a throw would pass
   // The ring replaces the system cursor; without a path the normal one is back.
   canvas.style.cursor = aim ? 'none' : menu.paused ? 'default' : 'crosshair';
   if (aim) {
     // Gold when it is a fragment that will fly.
-    ctx.fillStyle = slotAim === null ? 'rgba(217, 251, 255, 0.7)' : 'rgba(255, 214, 130, 0.95)';
+    ctx.fillStyle = weighty ? 'rgba(255, 170, 100, 0.85)' : slotAim === null ? 'rgba(217, 251, 255, 0.7)' : 'rgba(255, 214, 130, 0.95)';
     for (const p of aim.points) ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
-    drawAimPoint(aim.point, slotAim === null ? '#d9fbff' : '#ffd97a');
+    drawAimPoint(aim.point, weighty ? '#ffaa64' : slotAim === null ? '#d9fbff' : '#ffd97a');
   }
 }
 

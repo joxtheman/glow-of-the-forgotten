@@ -37,7 +37,7 @@ const input = (() => {
   canvasEl.addEventListener('pointerdown', (e) => {
     if ((e.pointerType === 'mouse' && !phoneTest) || e.button !== 0 || aimFinger !== null) return;
     e.preventDefault();
-    if (orb.state !== 'held') { // this finger only recalls; lifting it won't throw
+    if (orbs.active().state !== 'held') { // this finger only recalls; lifting it won't throw
       recallPressed = true;
       return;
     }

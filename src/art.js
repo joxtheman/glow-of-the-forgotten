@@ -186,6 +186,7 @@ const art = (() => {
   // ---------- Background, far to near ----------
   skyColors = t.sky;
   sky = layer(W, H, (g) => { // just the moon; the sky itself is filled each frame
+    if (t.library) return; // no moon down here
     glow(g, 690, 120, 130, '190, 215, 220', 0.18);
     circle(g, 690, 120, 52, 'rgba(160, 190, 200, 0.28)');
     circle(g, 690, 120, 38, 'rgba(180, 208, 214, 0.3)');
@@ -193,6 +194,24 @@ const art = (() => {
 
   // Distant ruins: flat, pale silhouettes.
   far = layer(WIDE + END * 0.2, H, (g) => {
+    if (t.library) { // walls of shelves, lost in the water
+      for (let x = -20, i = 0; x < g.canvas.width / res; i++) {
+        const w = 90 + noise(i) * 70, top = 40 + noise(i + 40) * 170;
+        g.fillStyle = t.far;
+        g.fillRect(x, top, w, H - top);
+        g.fillStyle = t.window;
+        for (let y = top + 10; y < H; y += 34) {
+          for (let bx = x + 7, n = 0; bx < x + w - 12; n++) {
+            const bw = 5 + noise(i * 31 + n + y) * 7;
+            const bh = 16 + noise(n * 7 + y) * 10;
+            if (noise(n + y * 3 + i) > 0.18) g.fillRect(bx, y + 26 - bh, bw, bh);
+            bx += bw + 2;
+          }
+        }
+        x += w + 16 + noise(i + 7) * 60;
+      }
+      return;
+    }
     for (let x = -20, i = 0; x < (g.canvas.width / res); i++) {
       const w = 55 + noise(i) * 70;
       const top = 150 + noise(i + 40) * 190;
@@ -218,6 +237,28 @@ const art = (() => {
       shape(g, [[x, H], [x + 4, top], [x + w - 4, top], [x + w, H]], stone, line);
       shape(g, [[x - 8, top], [x - 6, top - 22], [x + w + 6, top - 24], [x + w + 8, top]], stone, line);
     };
+    if (t.library) { // leaning bookcases, stacks of books and brass rails
+      for (let x = 40, i = 0; x < g.canvas.width / res; i++) {
+        const w = 70 + noise(i + 3) * 40, h = 190 + noise(i + 9) * 190;
+        g.save();
+        g.translate(x + w / 2, H);
+        g.rotate((noise(i + 5) - 0.5) * 0.22);
+        shape(g, [[-w / 2, 0], [-w / 2, -h], [w / 2, -h], [w / 2, 0]], stone, line);
+        for (let y = -h + 12; y < -20; y += 38) {
+          for (let bx = -w / 2 + 7, n = 0; bx < w / 2 - 12; n++) {
+            const bh = 20 + noise(n + i * 11 - y) * 9;
+            g.fillStyle = ['#1d4a48', '#2b3f4c', '#3a3540', '#24503c'][Math.floor(noise(n * 3 + i - y) * 4) % 4];
+            g.fillRect(bx, y + 28 - bh, 7, bh);
+            bx += 9;
+          }
+          g.fillStyle = 'rgba(201, 162, 92, 0.45)';
+          g.fillRect(-w / 2 + 3, y + 28, w - 6, 3);
+        }
+        g.restore();
+        x += w + 190 + noise(i + 13) * 180;
+      }
+      return;
+    }
     for (let offset = 0; offset < (g.canvas.width / res); offset += SCENE) {
     g.save();
     g.translate(offset, 0);
@@ -250,7 +291,7 @@ const art = (() => {
 
   // Lanterns hang on the middle layer and repeat with it.
   lanterns.length = 0;
-  for (let offset = 0; offset < WIDE + END * 0.45; offset += SCENE) {
+  for (let offset = 0; !t.library && offset < WIDE + END * 0.45; offset += SCENE) {
     for (const [x, y] of [[190, 150], [640, 235], [880, 232], [1190, 200]]) lanterns.push([x + offset, y]);
   }
 
@@ -402,6 +443,166 @@ const art = (() => {
     repaint: () => load(paintedSolids),
 
     enemies(ctx, time) {
+      for (const f of enemies.fish) {
+        const water = objects.tides.find((w) => f.x > w.x && f.x < w.x + w.w)?.surface ?? level.height;
+        if (f.stirring) { // rings and bubbles where it is about to come up
+          ctx.strokeStyle = 'rgba(220, 255, 250, 0.8)';
+          ctx.lineWidth = 1.5;
+          for (let i = 0; i < 2; i++) {
+            const k = (time * 2 + i * 0.5) % 1;
+            ctx.beginPath();
+            ctx.ellipse(f.x, water, 6 + k * 20, 2 + k * 4, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          for (let i = 0; i < 3; i++) circle(ctx, f.x - 8 + i * 8, water - 4 - ((time * 40 + i * 9) % 16), 2, '#d9fbff');
+        }
+        if (!f.up) continue;
+        const dazed = f.dazed > 0, y = f.y, x = f.x;
+        const head = f.rising && !dazed ? -1 : 1; // nose up on the way up
+        if (!dazed) glow(ctx, x, y, 30, '255, 130, 110', 0.35);
+        shape(ctx, [[x - 11, y - head * 17], [x, y - head * 8], [x + 11, y - head * 17], [x, y - head * 13]], '#c2574a', INK);
+        ctx.beginPath();
+        ctx.ellipse(x, y + head * 2, 10, 17, 0, 0, Math.PI * 2);
+        ctx.fillStyle = dazed ? '#5a6480' : '#3d6f74';
+        ctx.fill();
+        ctx.strokeStyle = dazed ? '#b9d8e0' : '#a5f0dc';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        for (const side of [-1, 1]) {
+          if (dazed) {
+            ctx.fillStyle = INK;
+            ctx.fillRect(x + side * 4 - 2.5, y + head * 9, 5, 2);
+          } else circle(ctx, x + side * 4, y + head * 9, 2.6, '#ffd27a', INK, 1);
+        }
+        shape(ctx, [[x - 6, y + head * 15], [x - 3, y + head * 21], [x, y + head * 16], [x + 3, y + head * 21], [x + 6, y + head * 15]], '#eafffa', INK);
+      }
+
+      for (const l of enemies.lurkers) {
+        const x = l.x + LURKER_W / 2, y = l.y + LURKER_H;
+        const creep = l.lit ? 0 : Math.sin(time * 14) * 3;
+        shape(ctx, [[x - 15, y], [x - 12, y - 24], [x - 6, y - 34], [x + 6, y - 34], [x + 12, y - 24], [x + 15, y],
+                    [x + 6 + creep, y - 5], [x, y], [x - 6 - creep, y - 5]], l.lit ? '#8b8794' : '#15101f', l.lit ? INK : '#7a5ab0');
+        if (l.lit) { // stone: cracked, eyes shut
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(x - 4, y - 32); ctx.lineTo(x + 1, y - 20); ctx.lineTo(x - 5, y - 9);
+          ctx.moveTo(x - 8, y - 24); ctx.lineTo(x - 3, y - 24);
+          ctx.moveTo(x + 3, y - 24); ctx.lineTo(x + 8, y - 24);
+          ctx.stroke();
+        }
+      }
+
+      for (const r of enemies.rams) {
+        if (r.state === 'dead') { // the pieces
+          if (r.t < 0.2) glow(ctx, r.x + RAM_W / 2, r.floor - 14, 34 + r.t * 220, '255, 236, 200', 0.9 * (1 - r.t / 0.2));
+          if (r.t < 2) {
+            ctx.globalAlpha = Math.min(1, (2 - r.t) / 0.6);
+            for (const b of r.bits) {
+              const drop = Math.max(0, r.floor - 3 - b.y);
+              const lands = (-b.vy + Math.sqrt(b.vy * b.vy + 2800 * drop)) / 1400;
+              const t = Math.min(r.t, lands);
+              const bx = b.x + b.vx * t, by = b.y + b.vy * t + 700 * t * t, a = b.turn + b.spin * t;
+              if (b.kind === 'wool') circle(ctx, bx, by, b.size, '#e8eef8', INK, 1.2);
+              else {
+                const corner = (turn, far) => [bx + Math.cos(a + turn) * b.size * far, by + Math.sin(a + turn) * b.size * far];
+                shape(ctx, [corner(0, 1.5), corner(2.2, 1), corner(4.1, 0.9)], b.kind === 'horn' ? '#ffd27a' : '#3d4a6b', INK, 1.2);
+              }
+            }
+            ctx.globalAlpha = 1;
+          }
+          continue;
+        }
+        const dazed = r.dazed > 0, x = r.x + RAM_W / 2, y = r.y + RAM_H;
+        const d = r.dir, angry = !dazed && (r.state === 'wind' || r.state === 'charge');
+        const shake = r.state === 'wind' && !dazed ? Math.sin(time * 60) * 1.5 : 0;
+        if (angry) glow(ctx, x, y - 14, 38, '255, 110, 90', 0.45);
+        const gait = r.state === 'charge' ? time * 30 : r.state === 'walk' && !dazed ? time * 7 : 0;
+        for (let n = 0; n < 4; n++) {
+          const lx = x - 14 + n * 9 + Math.sin(gait + n * 1.8) * 3;
+          shape(ctx, [[x - 12 + n * 8, y - 9], [lx, y]], null, INK, 4);
+        }
+        ctx.beginPath();
+        ctx.ellipse(x + shake, y - 16, 19, 12, 0, 0, Math.PI * 2);
+        ctx.fillStyle = dazed ? '#8d97b5' : '#e8eef8';
+        ctx.fill();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        const hx = x + d * 17 + shake, hy = y - (angry ? 13 : 19);
+        circle(ctx, hx, hy, 8, dazed ? '#5a6480' : '#3d4a6b', INK, 1.5);
+        ctx.strokeStyle = '#ffd27a'; // the curled horn
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(hx - d * 2, hy - 4, 7, d > 0 ? Math.PI : 0, d > 0 ? Math.PI * 2.6 : -Math.PI * 1.6, d < 0);
+        ctx.stroke();
+        if (dazed) {
+          for (let n = 0; n < Math.ceil(r.dazed / 2); n++) {
+            const a = time * 5 + n * 2.1;
+            circle(ctx, x + Math.cos(a) * 18, y - 36 + Math.sin(a) * 4, 2.2, '#d9fbff');
+          }
+        } else circle(ctx, hx + d * 3, hy - 1, 1.8, angry ? '#ff5a4a' : '#e6fdff');
+      }
+
+      for (const s of enemies.spiders) {
+        const dazed = s.dazed > 0;
+        const x = s.x + (s.state === 'warn' ? Math.sin(time * 70) * 2.5 : 0), y = s.y;
+        ctx.strokeStyle = 'rgba(220, 220, 240, 0.45)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(s.x, 0);
+        ctx.lineTo(x, y - 8);
+        ctx.stroke();
+        if (!dazed) glow(ctx, x, y, 28, '180, 110, 255', 0.4);
+        const curl = s.state === 'fall' ? -5 : Math.sin(time * (s.state === 'up' ? 12 : 3) + s.x) * 2;
+        for (const side of [-1, 1]) {
+          for (let i = 0; i < 4; i++) {
+            const lift = -7 + i * 5;
+            shape(ctx, [[x + side * 7, y + lift * 0.4], [x + side * 17, y + lift - 6 + (i % 2 ? curl : -curl)], [x + side * 20, y + lift + 4]], null, '#0f0b18', 2.5);
+          }
+        }
+        circle(ctx, x, y, 11, dazed ? '#5a6480' : '#2a1c3c', dazed ? '#b9d8e0' : '#b98cff', 1.5);
+        for (const side of [-1, 1]) {
+          if (dazed) {
+            ctx.fillStyle = INK;
+            ctx.fillRect(x + side * 4 - 2.5, y + 1, 5, 2);
+          } else {
+            circle(ctx, x + side * 4, y + 2, 2.6, s.state === 'wait' ? '#d9b8ff' : '#ff6a6a');
+            circle(ctx, x + side * 7, y - 3, 1.4, '#d9b8ff');
+          }
+        }
+      }
+
+      for (const h of enemies.hoppers) {
+        const dazed = h.dazed > 0;
+        const ground = h.floor - HOPPER_H;
+        const air = h.y < ground - 1;
+        const crouch = !dazed && !air && h.t > HOPPER_REST - 0.3 ? 4 : 0; // about to spring
+        const x = h.x + HOPPER_W / 2, y = h.y + HOPPER_H;
+        if (!dazed) glow(ctx, x, y - 12, 30, '255, 120, 60', 0.4);
+        for (const side of [-1, 1]) { // long hind legs
+          shape(ctx, [[x + side * 8, y - 8], [x + side * 19, y - (air ? 4 : 14 - crouch)], [x + side * (air ? 14 : 17), y + (air ? 7 : 0)]], null, INK, 4);
+        }
+        ctx.beginPath();
+        ctx.ellipse(x, y - 11 + crouch / 2, 15, 12 - crouch / 2, 0, 0, Math.PI * 2);
+        ctx.fillStyle = dazed ? '#5a6480' : '#4a2228';
+        ctx.fill();
+        ctx.strokeStyle = dazed ? '#b9d8e0' : '#ff9a5a';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        for (const side of [-1, 1]) {
+          if (dazed) {
+            ctx.fillStyle = INK;
+            ctx.fillRect(x + side * 6 - 3, y - 17, 6, 2);
+          } else circle(ctx, x + side * 6, y - 17 + crouch / 2, 3.2, '#ffd27a', INK, 1);
+        }
+        if (dazed) {
+          for (let i = 0; i < Math.ceil(h.dazed / 2); i++) {
+            const a = time * 5 + i * 2.1;
+            circle(ctx, x + Math.cos(a) * 16, y - 30 + Math.sin(a) * 4, 2.2, '#d9fbff');
+          }
+        }
+      }
       for (const b of enemies.magpies) {
         const flying = b.state !== 'perch' || Math.hypot(b.x - b.homeX, b.y - b.homeY) > 2;
         const shake = b.watch > 0.7 ? Math.sin(time * 40) * 1.5 : 0;
@@ -570,14 +771,370 @@ const art = (() => {
         }
       }
 
+      // Crystals: each sleeps with a small heart of light beating inside. The
+      // orb floods it, and the light drains away as its time runs out.
+      for (const c of objects.crystals) {
+        const on = c.left > 0;
+        const full = on ? c.left / CRYSTAL_TIME : 0;
+        const aimed = !on && (objects.aimedAt || []).some((p) => Math.hypot(p.x - c.x, p.y - c.y) < CRYSTAL_REACH);
+        const t = time + c.x * 0.013; // no two beat together
+        const beat = Math.pow(Math.max(0, Math.sin(t * 2.6)), 4) + 0.6 * Math.pow(Math.max(0, Math.sin(t * 2.6 - 0.9)), 4);
+        const warn = on && c.left < 1.5 && Math.sin(time * 16) > 0; // about to go out
+        const base = c.y + 12;
+        // shards: [offset, height, half width, lean], the tall one last
+        const shards = [[-15, 19, 5, -7], [14, 22, 5, 7], [-8, 29, 6, -3], [8, 26, 6, 3], [0, 40, 9, 0]];
+        const outline = ([dx, tall, wide, lean]) => [
+          [c.x + dx - wide, base], [c.x + dx - wide + lean * 0.7, base - tall * 0.7],
+          [c.x + dx + lean, base - tall], [c.x + dx + wide + lean * 0.7, base - tall * 0.7], [c.x + dx + wide, base]];
+
+        if (on) glow(ctx, c.x, c.y - 6, 58, '110, 255, 232', (warn ? 0.35 : 0.75) * Math.min(1, 0.35 + full));
+        else glow(ctx, c.x, c.y - 6, aimed ? 48 : 30, '110, 255, 232', aimed ? 0.55 : 0.16 + 0.24 * beat);
+
+        for (const shard of shards) {
+          const [dx, tall, , lean] = shard, edge = outline(shard);
+          shape(ctx, edge, aimed ? '#4f9ca2' : '#2f6670', null);
+          ctx.save();
+          ctx.beginPath();
+          edge.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+          ctx.clip();
+          if (on) { // the light stands in it like water in a glass
+            ctx.fillStyle = warn ? '#5fc7b8' : '#b6fff0';
+            ctx.fillRect(c.x - 34, base - 42 * full - 2, 68, 42 * full + 2);
+          }
+          ctx.fillStyle = 'rgba(6, 30, 48, 0.3)'; // the shaded face
+          ctx.fillRect(c.x + dx - 14 + lean * 0.5, base - tall - 2, 14, tall + 2);
+          ctx.restore();
+          shape(ctx, edge, null, INK, 1.5);
+          ctx.strokeStyle = on ? '#ffffff' : 'rgba(190, 255, 244, 0.6)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(c.x + dx + lean * 0.3, base - 2);
+          ctx.lineTo(c.x + dx + lean, base - tall + 1);
+          ctx.stroke();
+        }
+
+        if (!on) { // the sleeping heart
+          const r = 2.6 + beat * 2.4 + (aimed ? 1.5 : 0);
+          glow(ctx, c.x, c.y - 4, r * 4, '190, 255, 244', 0.55 + 0.45 * Math.min(1, beat));
+          circle(ctx, c.x, c.y - 4, r, '#eafffb');
+        }
+
+        // the rock that holds them
+        shape(ctx, [[c.x - 23, base - 2], [c.x - 9, base - 5], [c.x + 10, base - 4], [c.x + 23, base - 1],
+          [c.x + 13, base + 9], [c.x + 2, base + 13], [c.x - 12, base + 8]], '#3a3048', INK, 1.5);
+
+        // now and then a glint on a tip
+        const spark = (x, y, r) => shape(ctx, [[x, y - r], [x + 1.3, y - 1.3], [x + r, y], [x + 1.3, y + 1.3],
+          [x, y + r], [x - 1.3, y + 1.3], [x - r, y], [x - 1.3, y - 1.3]], '#ffffff', null);
+        const turn = Math.floor(t / 1.3), glint = Math.sin((t / 1.3 - turn) * Math.PI * 3);
+        if (glint > 0 && t / 1.3 - turn < 0.34) {
+          const [dx, tall, , lean] = shards[((turn % 5) + 5) % 5];
+          spark(c.x + dx + lean, base - tall, 2 + 5 * glint);
+        }
+
+        if (on) {
+          const since = CRYSTAL_TIME - c.left;
+          if (since < 0.55) { // waking: a ring and a burst of sparks
+            const k = since / 0.55;
+            circle(ctx, c.x, c.y - 8, 14 + k * 62, null, 'rgba(190, 255, 244, ' + (1 - k) + ')', 3 * (1 - k) + 0.5);
+            for (let n = 0; n < 9; n++) {
+              const a = n * 0.7 + 0.3, far = 18 + k * (42 + (n % 3) * 12);
+              spark(c.x + Math.cos(a) * far, c.y - 8 + Math.sin(a) * far, 5 * (1 - k));
+            }
+          }
+          for (let n = 0; n < 4; n++) { // motes rising while it burns
+            const rise = (time * 0.6 + n * 0.27) % 1;
+            circle(ctx, c.x + Math.sin(n * 2.4 + rise * 4) * 18, base - 18 - rise * 40, 1.8,
+              'rgba(200, 255, 244, ' + full * Math.sin(rise * Math.PI) + ')');
+          }
+        }
+      }
+
+      // Springs: a red plate on a coil.
+      for (const [x, y, w] of level.springs) {
+        ctx.strokeStyle = '#cfd6e6';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let n = 0; n <= 6; n++) ctx.lineTo(x + w / 2 + (n % 2 ? 14 : -14), y + 8 - n * 1.4);
+        ctx.stroke();
+        shape(ctx, [[x, y], [x + w, y], [x + w - 4, y - 6], [x + 4, y - 6]], '#d8563c', INK);
+        ctx.fillStyle = '#ffd27a';
+        ctx.fillRect(x + 8, y - 5, w - 16, 2);
+      }
+
+      // Ice: a thick slab of bright glass, unlike the dull snow beside it, with
+      // frozen drips, a sliding shine and glints. The golden light melts it
+      // down to a wet film that drips and steams.
+      level.ice.forEach(([x, y, w], n) => {
+        const strip = (objects.meltOf === level.ice && objects.melt[n]) || [];
+        const meltAt = (px) => { // smooth between one sliver and the next
+          const at = Math.max(0, Math.min(strip.length - 1, (px - x) / 12 - 0.5));
+          const i = Math.floor(at), a = strip[i] || 0, b = strip[i + 1] === undefined ? a : strip[i + 1];
+          return a + (b - a) * (at - i);
+        };
+        const top = (px) => y - 3 + meltAt(px) * 3;
+        const under = (px) => y + 13 - meltAt(px) * 10;
+        const slab = () => {
+          ctx.beginPath();
+          for (let px = x; px < x + w; px += 6) ctx.lineTo(px, top(px));
+          ctx.lineTo(x + w, top(x + w));
+          ctx.lineTo(x + w, under(x + w));
+          for (let px = x + w - 10; px > x + 6; px -= 22) { // drips
+            const long = (6 + ((px * 7) % 11)) * (1 - meltAt(px));
+            ctx.lineTo(px, under(px));
+            ctx.lineTo(px - 5, under(px - 5) + long);
+            ctx.lineTo(px - 10, under(px - 10));
+          }
+          ctx.lineTo(x, under(x));
+          ctx.closePath();
+        };
+        const glass = ctx.createLinearGradient(0, y - 3, 0, y + 24);
+        glass.addColorStop(0, '#e9ffff');
+        glass.addColorStop(0.22, '#63e6ff');
+        glass.addColorStop(1, '#1673c8');
+        glow(ctx, x + w / 2, y + 4, 26, '90, 220, 255', 0.25);
+        slab();
+        ctx.fillStyle = glass;
+        ctx.fill();
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.save();
+        slab();
+        ctx.clip();
+        for (let px = x + 8; px < x + w; px += 46) { // streaks in the glass
+          shape(ctx, [[px, y + 13], [px + 11, y - 3], [px + 18, y - 3], [px + 7, y + 13]], 'rgba(255, 255, 255, 0.45)');
+        }
+        const shine = x + ((time * 140 + x) % (w + 120)) - 60; // a gleam running along it
+        shape(ctx, [[shine, y + 16], [shine + 16, y - 4], [shine + 34, y - 4], [shine + 18, y + 16]], 'rgba(255, 255, 255, 0.7)');
+        for (let px = x; px < x + w; px += 6) { // the water takes the gold
+          const m = meltAt(px + 3);
+          if (m <= 0) continue;
+          ctx.fillStyle = 'rgba(255, 184, 76, ' + m * 0.8 + ')';
+          ctx.fillRect(px, y - 4, 6, 30);
+        }
+        ctx.restore();
+        for (let px = x; px < x + w; px += 6) { // the bright edge, frost or water
+          const m = meltAt(px + 3);
+          ctx.fillStyle = m < 0.5 ? '#ffffff' : 'rgba(255, 236, 170, ' + (0.55 + 0.35 * Math.sin(time * 5 + px * 0.21)) + ')';
+          ctx.fillRect(px, top(px + 3), Math.min(6, x + w - px), 2);
+        }
+        for (let px = x + 24; px < x + w - 12; px += 57) { // four-pointed glints
+          const r = 6 * Math.max(0, Math.sin(time * 3 + px)) * (1 - meltAt(px));
+          if (r > 1) shape(ctx, [[px, y - 3 - r], [px + 1.5, y - 4.5], [px + r, y - 3], [px + 1.5, y - 1.5], [px, y - 3 + r], [px - 1.5, y - 1.5], [px - r, y - 3], [px - 1.5, y - 4.5]], '#ffffff');
+        }
+        for (let px = x + 7, k = 0; px < x + w - 4; px += 17, k++) {
+          const m = meltAt(px);
+          if (m < 0.15) continue;
+          // a drop swelling under the edge, then falling
+          const fall = (time * (1.1 + (k % 3) * 0.25) + k * 0.37) % 1;
+          const dy = under(px) + 2 + fall * fall * 34;
+          ctx.fillStyle = 'rgba(170, 232, 255, ' + m * (1 - fall * fall) + ')';
+          ctx.beginPath();
+          ctx.ellipse(px, dy, 2, 2.4 + fall * 2, 0, 0, Math.PI * 2);
+          ctx.fill();
+          // and steam curling off the top
+          if (k % 2) continue;
+          const rise = (time * 0.7 + k * 0.29) % 1;
+          ctx.fillStyle = 'rgba(255, 244, 222, ' + m * 0.4 * Math.sin(rise * Math.PI) + ')';
+          ctx.beginPath();
+          ctx.arc(px + Math.sin(rise * 6 + k) * 4, y - 5 - rise * 30, 2.5 + rise * 5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      });
+
+      // Icicles, hanging from a lip of frost; they shiver before they drop.
+      for (const i of objects.icicles) {
+        ctx.fillStyle = '#dff4ff';
+        ctx.fillRect(i.x - 13, i.y - 3, 26, 5);
+        if (i.state === 'gone') {
+          if (i.t < 0.18) glow(ctx, i.hit.x, i.hit.y, 26 + i.t * 190, '210, 244, 255', 0.9 * (1 - i.t / 0.18));
+          if (i.t < 1.4) {
+            const fade = Math.min(1, (1.4 - i.t) / 0.5);
+            for (const b of i.bits) {
+              // it flies until it lands, then lies where it fell
+              const drop = Math.max(0, i.floor - 2 - b.y);
+              const lands = (-b.vy + Math.sqrt(b.vy * b.vy + 3000 * drop)) / 1500;
+              const t = Math.min(i.t, lands);
+              const bx = b.x + b.vx * t, by = b.y + b.vy * t + 750 * t * t, a = b.turn + b.spin * t;
+              const corner = (turn, far) => [bx + Math.cos(a + turn) * b.size * far, by + Math.sin(a + turn) * b.size * far];
+              ctx.globalAlpha = fade;
+              shape(ctx, [corner(0, 1.3), corner(2.3, 0.8), corner(4.2, 0.7)], b.size > 5 ? '#bfe6fb' : '#f2fdff', b.size > 5 ? INK : null);
+              ctx.globalAlpha = 1;
+            }
+          }
+          continue;
+        }
+        const shake = i.state === 'crack' ? Math.sin(time * 70) * 2 : 0;
+        if (i.state !== 'hang') glow(ctx, i.x, i.top + 30, 30, '180, 230, 255', 0.5);
+        shape(ctx, [[i.x - 10 + shake, i.top], [i.x + 10 + shake, i.top], [i.x + shake, i.top + ICICLE_LEN]], '#bfe6fb', INK);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+        ctx.fillRect(i.x - 4 + shake, i.top + 4, 3, ICICLE_LEN * 0.45);
+      }
+
+      // Floats: planks lashed to barrels, riding the water.
+      for (const f of objects.floats) {
+        const [x, y, w, h] = f.rect;
+        for (const at of [0.22, 0.78]) {
+          circle(ctx, x + w * at, y + h - 2, 11, '#6b4a34', INK, 1.5);
+          circle(ctx, x + w * at, y + h - 2, 4, '#3a2a20');
+        }
+        shape(ctx, [[x, y], [x + w, y], [x + w - 3, y + 10], [x + 3, y + 10]], '#8a6a48', INK);
+        ctx.fillStyle = '#c9a06a';
+        ctx.fillRect(x + 2, y + 1, w - 4, 3);
+        ctx.fillStyle = INK;
+        for (let px = x + 22; px < x + w - 8; px += 22) ctx.fillRect(px, y + 3, 1.5, 7);
+      }
+
+      // Water: see-through, with a moving line of foam along the top.
+      for (const w of objects.tides) {
+        const ripple = (x) => w.surface + Math.sin(x * 0.05 + time * 3) * 2.5;
+        ctx.beginPath();
+        ctx.moveTo(w.x, level.height + 20);
+        for (let x = w.x; x < w.x + w.w; x += 16) ctx.lineTo(x, ripple(x));
+        ctx.lineTo(w.x + w.w, ripple(w.x + w.w));
+        ctx.lineTo(w.x + w.w, level.height + 20);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(46, 150, 170, 0.55)';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(w.x, ripple(w.x));
+        for (let x = w.x + 16; x < w.x + w.w; x += 16) ctx.lineTo(x, ripple(x));
+        ctx.lineTo(w.x + w.w, ripple(w.x + w.w));
+        ctx.strokeStyle = 'rgba(200, 250, 245, 0.75)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      // Lifts: a brass deck on a rail, with a cog that turns as it travels.
+      for (const m of objects.movers) {
+        const [x, y, w, h] = m.rect;
+        ctx.save();
+        ctx.setLineDash([3, 9]);
+        ctx.strokeStyle = 'rgba(232, 193, 112, 0.35)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(m.from[0] + w / 2, m.from[1] + h / 2);
+        ctx.lineTo(m.to[0] + w / 2, m.to[1] + h / 2);
+        ctx.stroke();
+        ctx.restore();
+        if (m.held) glow(ctx, x + w / 2, y + h / 2, w * 0.7, '255, 226, 150', 0.4);
+        const turn = m.t * 3;
+        for (let i = 0; i < 8; i++) {
+          const a = turn + i * Math.PI / 4;
+          circle(ctx, x + w / 2 + Math.cos(a) * 11, y + h + 2 + Math.sin(a) * 11, 3, '#8a6d3b');
+        }
+        circle(ctx, x + w / 2, y + h + 2, 10, '#a8854a', INK, 1.5);
+        circle(ctx, x + w / 2, y + h + 2, 3, INK);
+        shape(ctx, [[x, y], [x + w, y], [x + w - 7, y + h], [x + 7, y + h]], '#6b5640', INK);
+        ctx.fillStyle = m.held ? '#fff0bd' : '#e8c170';
+        ctx.fillRect(x + 2, y + 1, w - 4, 4);
+        for (const at of [0.14, 0.86]) circle(ctx, x + w * at, y + 10, 2.2, '#e8c170');
+      }
+
+      // Blades: a chain from a gear, and a toothed wheel that cuts.
+      for (const b of objects.blades) {
+        ctx.save();
+        ctx.setLineDash([7, 4]);
+        ctx.strokeStyle = '#8d86a0';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(b.x, b.y);
+        ctx.lineTo(b.bx, b.by);
+        ctx.stroke();
+        ctx.restore();
+        circle(ctx, b.x, b.y, 9, '#a8854a', INK, 1.5);
+        circle(ctx, b.x, b.y, 3, INK);
+        // red only for the one that no light will stop
+        glow(ctx, b.bx, b.by, b.iron ? 40 : 34, b.iron ? '255, 90, 90' : b.held ? '255, 226, 150' : '150, 190, 255', b.iron ? 0.5 : 0.3);
+        const spin = b.t * 7, teeth = [];
+        for (let i = 0; i < 20; i++) {
+          const a = spin + i * Math.PI / 10, r = i % 2 ? BLADE_R - 7 : BLADE_R + 1;
+          teeth.push([b.bx + Math.cos(a) * r, b.by + Math.sin(a) * r]);
+        }
+        shape(ctx, teeth, b.iron ? '#8a2f34' : b.held ? '#e8d9a8' : '#cfd6e6', INK);
+        circle(ctx, b.bx, b.by, 6, '#6b5640', INK, 1.5);
+      }
+
+      // Fire: an iron mouth in the floor, sparks to warn, then a pillar of flame.
+      for (const f of objects.flames) {
+        const mid = f.x + FLAME_W / 2;
+        if (f.burning) {
+          glow(ctx, mid, f.y - f.h * 0.4, f.h * 0.55, '255, 130, 50', 0.45);
+          [['#d8452c', 1], ['#ff8a35', 0.66], ['#ffe08a', 0.34]].forEach(([colour, k], layerAt) => {
+            const half = (FLAME_W / 2 - 3) * (0.35 + 0.65 * k), tall = f.h * (0.55 + 0.45 * k);
+            const sway = Math.sin(time * 13 + f.x + layerAt * 2) * 5;
+            ctx.beginPath();
+            ctx.moveTo(mid - half, f.y);
+            ctx.quadraticCurveTo(mid - half - 3 + sway, f.y - tall * 0.55, mid + sway, f.y - tall);
+            ctx.quadraticCurveTo(mid + half + 3 + sway, f.y - tall * 0.55, mid + half, f.y);
+            ctx.fillStyle = colour;
+            ctx.fill();
+          });
+        }
+        if (f.burning || f.warning) {
+          for (let i = 0; i < 5; i++) {
+            const up = (time * 1.8 + i * 0.21) % 1;
+            circle(ctx, mid + Math.sin(i * 7 + time * 6) * 11, f.y - 4 - up * (f.warning ? 34 : f.h), 2 * (1 - up) + 0.5, '#ffd08a');
+          }
+        }
+        if (f.warning) glow(ctx, mid, f.y - 6, 30, '255, 150, 60', 0.5 + 0.3 * Math.sin(time * 22));
+        shape(ctx, [[f.x - 4, f.y], [f.x, f.y - 7], [f.x + FLAME_W, f.y - 7], [f.x + FLAME_W + 4, f.y]], '#4a3b44', INK);
+        for (let i = 0; i < 4; i++) {
+          ctx.fillStyle = f.burning || f.warning ? '#ffb05a' : '#171014';
+          ctx.fillRect(f.x + 4 + i * 8, f.y - 6, 4, 4);
+        }
+      }
+
+      // Breaking ledges: cracked stone, shaking once stood on.
+      for (const c of objects.crumbles) {
+        const [x, y, w, h] = c.rect;
+        if (c.gone > 0) { // only where it will be again
+          ctx.save();
+          ctx.setLineDash([5, 6]);
+          ctx.strokeStyle = 'rgba(255, 178, 122, 0.3)';
+          ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+          if (c.gone > CRUMBLE_GONE - 0.7) { // the pieces falling
+            const fall = CRUMBLE_GONE - c.gone;
+            for (let i = 0; i < 5; i++) {
+              ctx.fillStyle = 'rgba(122, 90, 96, ' + (1 - fall / 0.7) + ')';
+              ctx.fillRect(x + 6 + i * 17, y + fall * fall * 380 + (i % 3) * 9, 11, 8);
+            }
+          }
+          ctx.restore();
+          continue;
+        }
+        const shake = c.since === null ? 0 : Math.sin(time * 60) * 2;
+        shape(ctx, [[x + shake, y], [x + w + shake, y], [x + w - 6 + shake, y + h], [x + 6 + shake, y + h]], '#7a5a60', INK);
+        ctx.fillStyle = c.since === null ? '#ffb27a' : '#ff6a4a';
+        ctx.fillRect(x + 2 + shake, y + 1, w - 4, 3);
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        for (const at of [0.25, 0.55, 0.8]) {
+          ctx.moveTo(x + w * at + shake, y + 2);
+          ctx.lineTo(x + w * at - 6 + shake, y + h * 0.6);
+          ctx.lineTo(x + w * at + 2 + shake, y + h - 1);
+        }
+        ctx.stroke();
+      }
+
       // Hidden platforms: moonlit stone when lit, a faint glint when not.
       for (const p of objects.hidden) {
         const [x, y, w, h] = p.rect;
         if (p.lit) {
-          glow(ctx, x + w / 2, y + h / 2, w * 0.7, '143, 227, 232', 0.3);
-          shape(ctx, [[x, y], [x + w, y], [x + w - 8, y + h], [x + 8, y + h]], '#4f8f9c', INK);
-          ctx.fillStyle = '#bff6f6';
+          const gold = p.left > 0; // only remembered now: it pales, and blinks before it goes
+          ctx.save();
+          if (gold) {
+            unseen(ctx, x, y, w, h, '255, 214, 130', time);
+            const blink = p.left < 0.6 && Math.floor(p.left * 10) % 2 ? 0.45 : 1;
+            ctx.globalAlpha *= (0.35 + 0.65 * Math.min(1, p.left / AFTERGLOW)) * blink;
+          }
+          glow(ctx, x + w / 2, y + h / 2, w * 0.7, gold ? '255, 214, 130' : '143, 227, 232', 0.3);
+          shape(ctx, [[x, y], [x + w, y], [x + w - 8, y + h], [x + 8, y + h]], gold ? '#a98a4c' : '#4f8f9c', INK);
+          ctx.fillStyle = gold ? '#ffe3a3' : '#bff6f6';
           ctx.fillRect(x + 2, y + 1, w - 4, 3);
+          ctx.restore();
         } else {
           unseen(ctx, x, y, w, h, '191, 246, 246', time);
         }
@@ -690,6 +1247,7 @@ const art = (() => {
       for (const s of objects.switches) {
         const [x, y, w, h] = s.rect;
         const i = objects.switches.indexOf(s);
+        if (level.lampSeals.includes(i)) continue; // drawn as a lamp (library.js)
         if (level.vents.some((v) => v.plates?.includes(i))) { // wakes a wind, not a door
           windPlate(ctx, s, time);
           continue;
@@ -771,14 +1329,15 @@ const art = (() => {
       if (grounded && !pose.grounded && pose.vy > 250) pose.landedAt = time;
       pose.grounded = grounded;
       pose.vy = vy;
-      if (pose.orbState === 'held' && orb.state !== 'held') {
-        const speed = Math.hypot(orb.vx, orb.vy) || 1;
+      const mine = orbs.active(); // whichever orb is in hand
+      if (pose.orbState === 'held' && mine.state !== 'held') {
+        const speed = Math.hypot(mine.vx, mine.vy) || 1;
         pose.thrownAt = time;
-        pose.aimX = orb.vx / speed;
-        pose.aimY = orb.vy / speed;
+        pose.aimX = mine.vx / speed;
+        pose.aimY = mine.vy / speed;
       }
-      if (pose.orbState === 'returning' && orb.state === 'held') pose.caughtAt = time;
-      pose.orbState = orb.state;
+      if (pose.orbState === 'returning' && mine.state === 'held') pose.caughtAt = time;
+      pose.orbState = mine.state;
       if (gate.threw && gate.threw !== pose.threw) { // a fragment leaves the same hand
         pose.threw = gate.threw;
         const speed = Math.hypot(gate.threw.vx, gate.threw.vy) || 1;
@@ -879,7 +1438,7 @@ const art = (() => {
       }
 
       // Arm: holds the orb, or swings free once it is thrown.
-      const held = orb.state === 'held';
+      const held = orbs.active().state === 'held';
       let handX = held ? 16 : 8 + stride * 5 - 14 * rise + 4 * fall;
       let handY = held ? -12 : -13 - 4 * rise - 17 * fall;
       if (thrown < 1) {

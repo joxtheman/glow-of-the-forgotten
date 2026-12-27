@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Orbbound prototype</title>
-  <link rel="stylesheet" href="style.css?v=147">
+  <link rel="stylesheet" href="style.css?v=221">
 </head>
 <body>
   <main>
@@ -38,11 +38,16 @@
       <button type="button" aria-label="Move right">▶</button>
     </div>
     <button id="touch-jump" type="button">Jump</button>
+    <button id="touch-swap" type="button" aria-label="Switch orb">⇄</button>
   </div>
 
   <div id="menu" class="screen">
     <div id="menu-home" class="card">
-      <div class="orb-mark" aria-hidden="true"></div>
+      <button id="show-relics" type="button" aria-label="Relics" title="Relics">
+        <span class="seats" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+        <span class="orb-mark" aria-hidden="true"></span>
+        <span class="label">Relics</span>
+      </button>
       <h1>Orbbound</h1>
       <p class="tagline">Your orb holds forgotten memories.<br>Throw it to open the way.</p>
       <button id="play" class="primary" type="button">Play</button>
@@ -71,26 +76,65 @@
       <div id="test-reset" hidden></div>
       <button id="levels-back" type="button">Back</button>
     </div>
-    <div id="menu-how" class="card" hidden>
+    <div id="menu-how" class="card panel" hidden>
       <h2>How to play</h2>
+      <div class="how">
+      <section>
+      <h3>Your goal</h3>
+      <p>Find the three memory fragments to open the door.</p>
+      <h3>Your orb</h3>
+      <ul>
+        <li>Stand on it where it rests.</li>
+        <li>Leave it to hold down a plate.</li>
+        <li>Its light reveals hidden platforms.</li>
+        <li>Throw it at a creature to daze it.</li>
+      </ul>
+      <h3>Checkpoints</h3>
+      <p>Pass a lamp to light it. You return there if you fall.</p>
+      </section>
+      <section>
+      <h3>Controls</h3>
       <table class="desktop-only">
         <tr><th>Move</th><td>A / D or ← / →</td></tr>
         <tr><th>Jump</th><td>Space, W or ↑ (hold to go higher)</td></tr>
         <tr><th>Throw</th><td>Aim with the mouse, left click</td></tr>
         <tr><th>Recall</th><td>Right click or E</td></tr>
+        <tr><th>Pause</th><td>Esc</td></tr>
+        <tr><th>Sound</th><td>M</td></tr>
+        <tr><th>Display</th><td>H hides or shows it</td></tr>
       </table>
       <table class="touch-only">
         <tr><th>Move</th><td>◀ ▶ buttons</td></tr>
         <tr><th>Jump</th><td>Jump button (hold to go higher)</td></tr>
         <tr><th>Throw</th><td>Drag on the game to aim, let go to throw, or just tap to throw at that spot</td></tr>
         <tr><th>Recall</th><td>Tap the game while the orb is away</td></tr>
+        <tr><th>Top buttons</th><td>Pause, sound, hide the display</td></tr>
       </table>
+      </section>
+      </div>
       <button id="back" type="button">Back</button>
     </div>
     <div id="menu-memories" class="card panel" hidden>
-      <h2>Memories</h2>
+      <div class="chapter">
+        <button id="memory-prev" type="button" aria-label="Previous chapter">‹</button>
+        <div>
+          <p id="memory-chapter"></p>
+          <h2 id="memory-chapter-name"></h2>
+        </div>
+        <button id="memory-next" type="button" aria-label="Next chapter">›</button>
+      </div>
       <div id="memories"></div>
       <button id="memories-back" type="button">Back</button>
+    </div>
+    <div id="menu-relics" class="card panel" hidden>
+      <h2>Relics</h2>
+      <div class="relic-body">
+        <div id="relic-ring"><canvas id="relic-canvas"></canvas></div>
+        <div class="relic-side">
+          <div id="relic-info"></div>
+          <button id="relics-back" type="button">Back</button>
+        </div>
+      </div>
     </div>
     <div id="menu-pause" class="card panel" hidden>
       <h2>Paused</h2>
@@ -118,6 +162,16 @@
     </div>
   </div>
 
+  <!-- The way into chapter two. -->
+  <div id="opening" hidden><canvas id="opening-canvas"></canvas></div>
+
+  <!-- The ceremony room, over everything but the turn-your-phone notice. -->
+  <div id="ceremony" hidden>
+    <canvas id="ceremony-canvas"></canvas>
+    <button id="ceremony-go" type="button" hidden></button>
+    <button id="ceremony-skip" type="button"></button>
+  </div>
+
   <div id="rotate" class="screen">
     <div class="card">
       <h2>Turn your phone sideways</h2>
@@ -127,22 +181,29 @@
 
   <!-- Plain scripts (no modules) so the file also opens by double-click. Order matters.
        Raise ?v= (here and on style.css) when releasing, so phones do not mix old and new files. -->
-  <script src="src/config.js?v=147"></script>
-  <script src="src/input.js?v=147"></script>
-  <script src="src/lang.js?v=147"></script>
-  <script src="src/level.js?v=147"></script>
-  <script src="src/player.js?v=147"></script>
-  <script src="src/debris.js?v=147"></script>
-  <script src="src/orb.js?v=147"></script>
-  <script src="src/objects.js?v=147"></script>
-  <script src="src/gate.js?v=147"></script>
-  <script src="src/vault.js?v=147"></script>
-  <script src="src/haul.js?v=147"></script>
-  <script src="src/enemies.js?v=147"></script>
-  <script src="src/art.js?v=147"></script>
-  <script src="src/sound.js?v=147"></script>
-  <script src="src/menu.js?v=147"></script>
-  <script src="src/hud.js?v=147"></script>
-  <script src="src/main.js?v=147"></script>
+  <script src="src/config.js?v=221"></script>
+  <script src="src/input.js?v=221"></script>
+  <script src="src/lang.js?v=221"></script>
+  <script src="src/level.js?v=221"></script>
+  <script src="src/orbroom.js?v=221"></script>
+  <script src="src/player.js?v=221"></script>
+  <script src="src/debris.js?v=221"></script>
+  <script src="src/orb.js?v=221"></script>
+  <script src="src/objects.js?v=221"></script>
+  <script src="src/gate.js?v=221"></script>
+  <script src="src/vault.js?v=221"></script>
+  <script src="src/haul.js?v=221"></script>
+  <script src="src/enemies.js?v=221"></script>
+  <script src="src/art.js?v=221"></script>
+  <script src="src/heavy.js?v=221"></script>
+  <script src="src/ink.js?v=221"></script>
+  <script src="src/library.js?v=221"></script>
+  <script src="src/sound.js?v=221"></script>
+  <script src="src/ceremony.js?v=221"></script>
+  <script src="src/opening.js?v=221"></script>
+  <script src="src/menu.js?v=221"></script>
+  <script src="src/hud.js?v=221"></script>
+  <script src="src/relics.js?v=221"></script>
+  <script src="src/main.js?v=221"></script>
 </body>
 </html>

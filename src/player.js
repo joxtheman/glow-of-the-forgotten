@@ -1,5 +1,7 @@
 const WIND_SPEED = 280; // how fast rising air carries the hero
 const WIND_PULL = 2600; // and how quickly it takes hold
+const ICE_ACCEL = 420; // slow to get going on ice
+const ICE_DECEL = 160; // and slower still to stop
 const FATAL_DROP = 330; // falling further than this, from the top of the jump, breaks you
 
 const player = {
@@ -24,9 +26,13 @@ const player = {
     this.coyote = this.buffer = this.dead = 0;
     this.grounded = false;
     this.footing = null; // nothing stood on yet
+    this.sprung = false;
     this.peak = Infinity; // the highest the feet have been since then
     objects.dropCarried(); // before the magpies, who may have one to take back
     orb.reset();
+    heavy.reset();
+    ink.reset();
+    library.reset();
     enemies.reset();
     objects.resetChimes();
   },
@@ -43,8 +49,9 @@ const player = {
   // one closest to where they fell, out of the level start and lit shrines.
   die() {
     this.dead = 1.3;
+    orb.reforms = 0; // a gathering orb waits for the hero instead
     // An orb that is out in the world breaks along with its hero.
-    if (orb.state !== 'held') {
+    if (orb.state !== 'held' && orb.state !== 'broken') {
       debris.breakOrb(orb.x, orb.y);
       orb.state = 'broken'; // no light, no weight, until the hero is back
       sound.play('orbBreak');
@@ -75,6 +82,7 @@ const player = {
     if (dir) this.facing = dir;
     let accel = config.airAccel;
     if (this.grounded) accel = dir ? config.groundAccel : config.groundDecel;
+    if (this.grounded && objects.onIce()) accel = dir ? ICE_ACCEL : ICE_DECEL;
     this.vx = approach(this.vx, dir * config.runSpeed, accel * dt);
 
     // Jump timers
@@ -93,7 +101,8 @@ const player = {
 
     let multiplier = 1;
     if (this.vy > 0) multiplier = config.fallGravity;
-    else if (!input.jumpHeld) multiplier = config.releaseGravity;
+    else if (!input.jumpHeld && !this.sprung) multiplier = config.releaseGravity;
+    if (this.vy >= 0) this.sprung = false; // a spring's throw is not cut short
     // Rising air overrules gravity while any part of the hero is in it.
     const inWind = level.vents.some((v) => objects.windOn(v) && playerOverlaps(v.rect));
     this.vy = inWind ? approach(this.vy, -WIND_SPEED, WIND_PULL * dt)
@@ -152,9 +161,10 @@ const player = {
     }
 
     // A resting orb is a step: solid only when you come down onto it.
-    if (dy > 0 && orb.state === 'resting') {
-      const top = orb.y - orb.r;
-      if (this.x < orb.x + orb.r && this.x + this.w > orb.x - orb.r &&
+    for (const step of [orb, heavy]) {
+      if (dy <= 0 || step.state !== 'resting') continue;
+      const top = step.y - step.r;
+      if (this.x < step.x + step.r && this.x + this.w > step.x - step.r &&
           feetBefore <= top + 0.01 && this.y + this.h >= top) {
         this.y = top - this.h;
         this.vy = 0;

@@ -11,7 +11,28 @@ const DOOR_FROM = 160;       // distance at which a free door starts to rise
 const DOOR_FULL = 20;        // distance at which it is fully raised
 const DOOR_RETREAT = 16;     // stepping back this far lets go of it
 
+const ICE_SLIVER = 12;   // ice melts in slivers this wide
+const ICE_MELTS_IN = 0.5;  // seconds to melt under the golden light
+const ICE_FREEZES_IN = 1.6; // seconds to freeze over again
+const AFTERGLOW = 2; // seconds the golden orb's light stays on a platform it has left
+
 const CHIME_R = 18;
+const FLAME_W = 36;
+const FLAME_WARNING = 0.6;  // seconds of sparks before the fire
+const CRUMBLE_HOLD = 0.55;  // how long a breaking ledge bears the hero
+const CRUMBLE_GONE = 3;     // and how long until it has grown back
+const MOVER_H = 18;
+const BLADE_R = 20;
+const BLADE_HOOD = 12; // the hood stands this far above the box, and is cut too
+const ICICLE_LEN = 52;
+const ICICLE_WARN = 0.4;    // it cracks before it lets go
+const ICICLE_GRAVITY = 1500;
+const ICICLE_SIGHT = 188;   // cracks this far ahead, so a run straight on meets it
+const ICICLE_BACK = 3;      // seconds until another has grown
+const CRYSTAL_REACH = 55;   // how near the orb must come to fill a crystal
+const CRYSTAL_TIME = 7;     // how long it stays lit
+const CRYSTAL_LIGHT = 190; // as far as its glow is seen to reach
+const SPRING_SPEED = 900;
 const CHIME_AIM = 14; // how far a throw may miss and still strike
 const BRIDGE_GROW = 0.5;   // seconds for a bridge to reach across, from its right end
 const BRIDGE_SHRINK = 0.8; // and to draw back to it, once the chime is silent
@@ -98,6 +119,12 @@ function drawDrop(ctx, x, y, r, time, seed = 0, { plain = false } = {}) {
 
 const objects = {
   switches: [], doors: [], hidden: [], chimes: [],
+  flames: [], crumbles: [], movers: [], blades: [], tides: [], floats: [], icicles: [],
+  shatters: 0,
+  crystals: [], wall: null,
+  bounces: 0, kindled: 0,
+  time: 0,            // since the hero last started, which the fires keep time by
+  bursts: 0, breaks: 0, stops: 0, // for the sound
   wasFlying: false, // so a throw that stops on a chime still strikes it
   memoryFound: false,
   revisit: false, // walked back into a level already finished
@@ -106,10 +133,11 @@ const objects = {
   load() {
     this.dropCarried(); // a level left behind keeps only what was saved
     this.switches = level.switches.map((rect, i) => ({ rect, pressed: false, still: level.stillSeals.includes(i) }));
-    this.doors = level.doors.map((d) => ({ rect: d.rect, switchIndex: d.switchIndex, open: false, fromBehind: false,
+    orbs.load();
+    this.doors = level.doors.map((d) => ({ rect: d.rect, switchIndex: d.switchIndex, also: d.also, open: false, fromBehind: false,
       block: [...d.rect], lift: 0, fall: 0, rising: false, slams: 0, slammedAt: -9,
       closest: Infinity, farthest: 0, retreating: false, byPlate: false }));
-    this.hidden = level.hidden.map((rect) => ({ rect, lit: false }));
+    this.hidden = level.hidden.map((rect) => ({ rect, lit: false, until: 0, left: 0 }));
     this.memoryFound = this.revisit = this.exitOpen = false;
     this.recalledAt = -Infinity; // when the last fragment of this level was found
     this.flights = []; // fragments on their way to the counter
@@ -124,6 +152,256 @@ const objects = {
     this.chimes = level.chimes.map((c) => ({ ...c, left: 0, strikes: 0, span: 0,
       deck: c.bridge && [c.bridge[0] + c.bridge[2], c.bridge[1], 0, c.bridge[3]] }));
     this.wasFlying = false;
+    for (const p of this.hidden) p.until = p.left = 0;
+    this.resetTraps();
+  },
+
+  // Fires start their round again and fallen ledges are back.
+  resetTraps() {
+    this.time = 0;
+    this.flames = level.flames.map((f) => ({ ...f, burning: false, warning: false }));
+    for (const c of this.crumbles) setSolid(c.rect, false);
+    this.crumbles = level.crumbles.map((rect) => ({ rect, since: null, gone: 0 }));
+    for (const c of this.crumbles) setSolid(c.rect, true);
+    for (const m of this.movers) setSolid(m.rect, false);
+    this.movers = level.movers.map((m) => ({ ...m, t: m.offset ?? 0, held: false,
+      rect: [m.from[0], m.from[1], m.w, MOVER_H] }));
+    for (const m of this.movers) {
+      this.placeMover(m);
+      setSolid(m.rect, true);
+    }
+    this.blades = level.blades.map((b) => ({ ...b, t: b.offset ?? 0, held: false }));
+    for (const b of this.blades) this.placeBlade(b);
+    for (const f of this.floats) setSolid(f.rect, false);
+    this.tides = level.tides.map((w) => ({ ...w, surface: this.surfaceAt(w, 0) }));
+    this.floats = level.floats.map((f) => ({ ...f, rect: [f.x, this.tides[f.tide].surface - 12, f.w, MOVER_H] }));
+    for (const f of this.floats) setSolid(f.rect, true);
+    this.crystals = level.crystals.map((c) => ({ ...c, left: 0 }));
+    this.wall = level.chase && { x: player.checkpoint.x - level.chase.behind, wait: level.chase.delay };
+    this.icicles = level.icicles.map((i) => ({ ...i, state: 'hang', t: 0, top: i.y, speed: 0 }));
+  },
+
+  // Only the golden orb, resting, is warm enough to melt ice.
+  warms(rect) {
+    return vault.opened() && orb.state === 'resting' && lightReaches(rect);
+  },
+
+  // How far each sliver of ice has melted, 0 to 1. Only for the eye: the grip
+  // comes the moment the light arrives.
+  updateIce() {
+    if (this.meltOf !== level.ice) {
+      this.meltOf = level.ice;
+      this.melt = level.ice.map(([, , w]) => new Array(Math.ceil(w / ICE_SLIVER)).fill(0));
+    }
+    level.ice.forEach(([x, y, w], n) => {
+      const strip = this.melt[n];
+      for (let i = 0; i < strip.length; i++) {
+        const px = x + Math.min(w - 1, i * ICE_SLIVER + ICE_SLIVER / 2);
+        strip[i] = this.warms([px, y, 1, 2]) ? Math.min(1, strip[i] + STEP / ICE_MELTS_IN)
+                                             : Math.max(0, strip[i] - STEP / ICE_FREEZES_IN);
+      }
+    });
+  },
+
+  // Is the hero standing on ice that has not been warmed?
+  onIce() {
+    const feet = player.y + player.h, middle = player.x + player.w / 2;
+    const ice = level.ice.some(([x, y, w]) => Math.abs(feet - y) < 2 && middle > x && middle < x + w);
+    return ice && !this.warms([middle - 1, feet, 2, 2]);
+  },
+
+  // Is a lit crystal shining on this point? No other light troubles the mine.
+  litAt(x, y) {
+    return this.crystals.some((c) => c.left > 0 && Math.hypot(c.x - x, c.y - y) < CRYSTAL_LIGHT);
+  },
+
+  updateMine() {
+    this.updateIce();
+    for (const c of this.crystals) {
+      c.left = Math.max(0, c.left - STEP);
+      if ((orb.state === 'flying' || orb.state === 'resting') && Math.hypot(orb.x - c.x, orb.y - c.y) < CRYSTAL_REACH) {
+        if (!c.left) this.kindled++;
+        c.left = CRYSTAL_TIME;
+      }
+    }
+    for (const [x, y, w] of level.springs) {
+      const feet = player.y + player.h;
+      if (!player.dead && player.vy >= 0 && feet >= y && feet <= y + 14 && player.x < x + w && player.x + player.w > x) {
+        player.vy = -SPRING_SPEED;
+        player.sprung = true;
+        player.grounded = false;
+        player.coyote = 0;
+        this.bounces++;
+      }
+    }
+    if (this.wall) {
+      if (this.wall.wait > 0) this.wall.wait -= STEP;
+      else this.wall.x = Math.min(level.chase.stop, this.wall.x + level.chase.speed * STEP);
+      if (!player.dead && player.x < this.wall.x) player.hurt();
+    }
+  },
+
+  // It bursts: every piece gets its own throw, and the drawing follows it.
+  shatterIcicle(i, push = 0) {
+    i.bits = [];
+    for (let n = 0; n < 18; n++) {
+      const down = Math.random(); // how far along the icicle it came from
+      i.bits.push({
+        x: i.x + (Math.random() - 0.5) * 18 * (1 - down),
+        y: i.top + down * ICICLE_LEN,
+        vx: (Math.random() - 0.5) * 280 + push,
+        vy: 60 - Math.random() * 340,
+        size: 3 + Math.random() * 6 * (1 - down * 0.5),
+        turn: Math.random() * 6, spin: (Math.random() - 0.5) * 18,
+      });
+    }
+    i.hit = { x: i.x, y: i.top + ICICLE_LEN * 0.5 };
+    i.state = 'gone';
+    i.t = 0;
+    if (Math.abs(i.x - player.x) < 520) this.shatters++;
+  },
+
+  updateIcicles() {
+    const middle = player.x + player.w / 2;
+    for (const i of this.icicles) {
+      const struck = orb.state === 'flying' && Math.abs(orb.x - i.x) < 20 && orb.y > i.top - 8 && orb.y < i.top + ICICLE_LEN + 8;
+      if (struck && i.state !== 'gone') {
+        this.shatterIcicle(i, orb.vx * 0.2);
+      } else if (i.state === 'hang') {
+        const under = !player.dead && Math.abs(middle - i.x) < ICICLE_SIGHT && player.y > i.y && player.y < i.floor;
+        if (under) {
+          i.state = 'crack';
+          i.t = 0;
+        }
+      } else if (i.state === 'crack') {
+        if ((i.t += STEP) >= ICICLE_WARN) {
+          i.state = 'fall';
+          i.speed = 120;
+        }
+      } else if (i.state === 'fall') {
+        i.speed += ICICLE_GRAVITY * STEP;
+        i.top += i.speed * STEP;
+        if (playerOverlaps([i.x - 6, i.top + 14, 12, ICICLE_LEN - 14])) player.hurt();
+        if (i.top + ICICLE_LEN >= i.floor) this.shatterIcicle(i);
+      } else if ((i.t += STEP) >= ICICLE_BACK) {
+        i.state = 'hang';
+        i.top = i.y;
+      }
+    }
+  },
+
+  // Low water, the flood, high water, the ebb.
+  surfaceAt({ low, high, rest, move, offset = 0 }, time) {
+    const at = (time + offset) % (2 * (rest + move));
+    let k = 0;
+    if (at > rest) k = Math.min(1, (at - rest) / move);
+    if (at > 2 * rest + move) k = 1 - (at - 2 * rest - move) / move;
+    return low + (high - low) * (0.5 - Math.cos(k * Math.PI) / 2);
+  },
+
+  updateTides() {
+    for (const w of this.tides) w.surface = this.surfaceAt(w, this.time);
+    for (const f of this.floats) {
+      const [x, y, w] = f.rect;
+      const riding = !player.dead && player.grounded && Math.abs(player.y + player.h - y) < 1.5 &&
+                     player.x < x + w && player.x + player.w > x;
+      f.rect[1] = this.tides[f.tide].surface - 12;
+      if (riding) player.y += f.rect[1] - y;
+    }
+    const middle = player.x + player.w / 2;
+    for (const w of this.tides) {
+      if (!player.dead && middle > w.x && middle < w.x + w.w && player.y + player.h > w.surface + 6) player.hurt();
+    }
+  },
+
+  // Out and back, with a rest at each end.
+  placeMover(m) {
+    const { time, pause } = m, at = m.t % (2 * (time + pause));
+    let k = 0;
+    if (at > pause) k = Math.min(1, (at - pause) / time);
+    if (at > 2 * pause + time) k = 1 - (at - 2 * pause - time) / time;
+    m.rect[0] = m.from[0] + (m.to[0] - m.from[0]) * k;
+    m.rect[1] = m.from[1] + (m.to[1] - m.from[1]) * k;
+  },
+
+  placeBlade(b) {
+    b.angle = b.swing * Math.sin((b.t / b.period) * Math.PI * 2);
+    b.bx = b.x + Math.sin(b.angle) * b.length;
+    b.by = b.y + Math.cos(b.angle) * b.length;
+  },
+
+  // Lifts and blades keep their own time, which a resting orb stops.
+  updateClockwork() {
+    const resting = orb.state === 'resting';
+    for (const m of this.movers) {
+      const [x, y, w, h] = m.rect;
+      const held = resting && touches(orb, x - 2, y - 2, w + 4, h + 4);
+      if (held && !m.held) this.stops++;
+      m.held = held;
+      if (held) continue;
+      const riding = !player.dead && player.grounded && Math.abs(player.y + player.h - y) < 1.5 &&
+                     player.x < x + w && player.x + player.w > x;
+      m.t += STEP;
+      this.placeMover(m);
+      if (riding) {
+        player.x += m.rect[0] - x;
+        player.y += m.rect[1] - y;
+      }
+    }
+    for (const b of this.blades) {
+      // and it cuts an orb to pieces
+      if (b.iron && ['flying', 'resting', 'returning'].includes(orb.state) &&
+          Math.hypot(orb.x - b.bx, orb.y - b.by) < BLADE_R + orb.r - 3) orb.shatter();
+      // Iron takes no notice of the light.
+      const held = !b.iron && resting && Math.hypot(orb.x - b.bx, orb.y - b.by) < BLADE_R + orb.r;
+      if (held && !b.held) this.stops++;
+      b.held = held;
+      if (!held) {
+        b.t += STEP;
+        this.placeBlade(b);
+      }
+      const nx = Math.max(player.x, Math.min(b.bx, player.x + player.w));
+      const ny = Math.max(player.y - BLADE_HOOD, Math.min(b.by, player.y + player.h));
+      // A held blade is only a weight: it takes a swing to cut.
+      if (!held && !player.dead && Math.hypot(b.bx - nx, b.by - ny) < BLADE_R - 2) player.hurt();
+    }
+  },
+
+  updateTraps() {
+    this.time += STEP;
+    const onScreen = (x) => Math.abs(x - player.x) < 520;
+    for (const f of this.flames) {
+      const at = (this.time + (f.offset ?? 0)) % f.period;
+      // A resting orb on its mouth smothers it.
+      const smothered = orb.state === 'resting' && touches(orb, f.x, f.y - 22, FLAME_W, 22);
+      const burning = !smothered && at < f.on;
+      if (burning && !f.burning && f.on < f.period && onScreen(f.x)) this.bursts++;
+      f.burning = burning;
+      f.warning = !smothered && !burning && at > f.period - FLAME_WARNING;
+      if (burning && playerOverlaps([f.x + 7, f.y - f.h + 12, FLAME_W - 14, f.h - 12])) player.hurt();
+    }
+    for (const c of this.crumbles) {
+      const [x, y, w] = c.rect;
+      if (c.gone > 0) {
+        c.gone -= STEP;
+        // Never grows back through the hero.
+        if (c.gone <= 0) {
+          if (playerOverlaps(c.rect)) c.gone = STEP;
+          else {
+            c.since = null;
+            setSolid(c.rect, true);
+          }
+        }
+      } else if (c.since === null) {
+        const stood = !player.dead && player.grounded && Math.abs(player.y + player.h - y) < 2 &&
+                      player.x < x + w && player.x + player.w > x;
+        if (stood) c.since = 0;
+      } else if ((c.since += STEP) >= CRUMBLE_HOLD) {
+        setSolid(c.rect, false);
+        c.gone = CRUMBLE_GONE;
+        this.breaks++;
+      }
+    }
   },
 
   updateChimes() {
@@ -210,6 +488,7 @@ const objects = {
   // For testing: hide them again, from one level on (those after it are locked
   // once more, so start empty too) or, with no index, in all.
   resetFragments(from = 0) {
+    if (from < 10) ceremony.forget(), opening.forget(); // the relic of a chapter being redone
     vault.forget(); // its key and chest lie in levels that are being shut or redone
     this.flights = [];
     this.carried = [];
@@ -333,7 +612,8 @@ const objects = {
     // A door a plate was holding up crushes whoever is under it when let go.
     // One that opened for a hero coming from behind waits for them to be clear.
     const under = playerOverlaps(door.rect);
-    const pressed = this.switches[door.switchIndex].pressed;
+    const pressed = this.switches[door.switchIndex].pressed &&
+      (door.also === undefined || this.switches[door.also].pressed); // some want two
     if (pressed) door.byPlate = true;
     else if (!door.lift || (near && !door.retreating && !under)) door.byPlate = false;
     const answers = near && !door.retreating && !(door.byPlate && under);
@@ -370,16 +650,28 @@ const objects = {
   },
 
   update() {
-    for (const s of this.switches) {
-      s.pressed = s.still
+    this.switches.forEach((s, i) => {
+      const weighed = heavy.state === 'resting' && touches(heavy, ...s.rect);
+      s.pressed = level.lampSeals.includes(i) // a reading lamp stays lit
+        ? library.lampLit(i, orb.state === 'resting' && touches(orb, ...s.rect))
+        : s.still
         ? enemies.mites.some((m) => m.dazed > 0 && rectsOverlap([m.x, m.y, MITE_W, MITE_H], s.rect))
-        : playerOverlaps(s.rect) || (orb.state === 'resting' && touches(orb, ...s.rect));
-    }
+        : level.heavyPlates.includes(i) ? weighed
+        : weighed || playerOverlaps(s.rect) || (orb.state === 'resting' && touches(orb, ...s.rect));
+    });
     for (const door of this.doors) this.moveDoor(door);
+    this.updateTraps();
+    this.updateClockwork();
+    this.updateTides();
+    this.updateIcicles();
+    this.updateMine();
     this.updateFragments();
     this.updateChimes();
     for (const p of this.hidden) {
-      p.lit = orb.state === 'resting' && lightReaches(p.rect);
+      const shone = orb.state === 'resting' && lightReaches(p.rect);
+      if (shone) p.until = vault.opened() ? clock + AFTERGLOW : 0;
+      p.left = shone ? 0 : Math.max(0, p.until - clock); // of the afterglow
+      p.lit = shone || p.left > 0;
       // Don't appear inside the hero; wait until they are clear.
       const solid = p.lit && (level.solids.includes(p.rect) || !playerOverlaps(p.rect));
       setSolid(p.rect, solid);

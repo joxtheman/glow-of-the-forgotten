@@ -20,6 +20,34 @@ const SHADE_R = 14;
 const SHADE_SPEED = 60;
 const SHADE_FADE = 0.6;   // seconds a banished shade takes to disappear
 const SHADE_AIM = 12;     // how far a throw may miss and still banish
+const HOPPER_W = 30, HOPPER_H = 24;
+const HOPPER_REST = 0.75;  // it gathers itself
+const HOPPER_LEAP = 0.75;  // and is in the air
+const HOPPER_REACH = 130;  // how far a leap carries it
+const HOPPER_RISE = 105;   // and how high: enough to be run under
+const HOPPER_DAZE = 5;
+const SPIDER_SIGHT = 140; // how near, sideways, before it drops
+const SPIDER_WARN = 0.12; // it twitches first
+const SPIDER_FALL = 1200; // faster than any run or jump: nobody gets by on foot
+const SPIDER_CLIMB = 110;
+const SPIDER_DAZE = 5;
+const FISH_LEAP = 1.1;  // seconds in the air
+const FISH_WARN = 0.6;  // the water stirs first
+const FISH_DEEP = 575;  // where it waits, out of sight
+const FISH_DAZE = 5;
+const RAM_W = 40, RAM_H = 28;
+const RAM_WALK = 40;
+const RAM_EDGE = 10;   // how far past its ground it still minds the hero
+const RAM_WIND = 0.55; // it paws the ground first
+const RAM_CHARGE = 330;
+const RAM_REST = 0.6;  // skidding, before it turns round
+const RAM_PAST = 40;   // the hero this far behind has got by it
+const RAM_DAZE = 5;
+const RAM_LURE = 60;    // spikes this close past its ground can be charged into
+const RAM_BEYOND = 200; // and it sees the hero this far past them
+const LURKER_W = 30, LURKER_H = 34;
+const LURKER_SPEED = 135;
+const LURKER_SIGHT = 340;
 const LAMP_LIGHT = 100;   // your lit checkpoint shrine is a safe spot
 
 const MOTH_R = 22;
@@ -64,6 +92,14 @@ const enemies = {
   shades: [],
   moths: [],
   magpies: [],
+  hoppers: [],
+  spiders: [],
+  drops: 0,
+  fish: [],
+  leaps: 0,
+  rams: [],
+  charges: 0,
+  lurkers: [],
   snatches: 0, // swoops so far, for the sound
   wasFlying: false, // so a throw that stops right on a shade still counts
 
@@ -76,6 +112,32 @@ const enemies = {
     this.shades = level.shades.map((s) => ({
       x: s.x, y: s.y, homeX: s.x, homeY: s.y, min: s.range[0], max: s.range[1], lit: false,
       gone: false, fade: 0,
+    }));
+    this.spiders = level.spiders.map((s) => ({ ...s, y: s.top, state: 'wait', t: 0, dazed: 0 }));
+    this.fish = level.fish.map((f) => ({ ...f, y: FISH_DEEP, t: f.offset ?? 0, up: false, rising: false, stirring: false, dazed: 0 }));
+    this.lurkers = level.lurkers.map((l) => ({ x: l.x, y: l.floor - LURKER_H, min: l.range[0], max: l.range[1], through: l.through, lit: false, facing: -1 }));
+    this.rams = level.rams.map((r) => {
+      const [min, max] = r.range;
+      // sees: where the hero is noticed. runs: how far a charge can carry it.
+      // Spikes just past either end stretch both, so it can be led into them.
+      let seesMin = min - RAM_EDGE, seesMax = max + RAM_EDGE, runsMin = min, runsMax = max;
+      for (const [x, y, w, h] of level.hazards) {
+        if (Math.abs(y + h - r.floor) > 4) continue;
+        if (x >= max - RAM_W && x - max <= RAM_LURE) {
+          seesMax = x + w + RAM_BEYOND;
+          runsMax = x + w;
+        }
+        if (x + w <= min + RAM_W && min - x - w <= RAM_LURE) {
+          seesMin = x - RAM_BEYOND;
+          runsMin = x;
+        }
+      }
+      return { x: r.x, y: r.floor - RAM_H, floor: r.floor, min, max, seesMin, seesMax, runsMin, runsMax,
+        dir: -1, state: 'walk', t: 0, dazed: 0 };
+    });
+    this.hoppers = level.hoppers.map((h) => ({
+      x: h.x, y: h.floor - HOPPER_H, floor: h.floor, min: h.range[0], max: h.range[1],
+      from: h.x, dir: -1, t: 0, dazed: 0,
     }));
     this.magpies = level.magpies.map((b) => ({
       x: b.x, y: b.y, homeX: b.x, homeY: b.y, sight: b.sight,
@@ -145,6 +207,201 @@ const enemies = {
     if (!sitting && playerOverlaps([b.x - 12, b.y - 10, 24, 20])) player.hurt();
   },
 
+  updateHopper(h, dt, thrown) {
+    const ground = h.floor - HOPPER_H;
+    if (thrown && h.dazed <= 0 && touches({ x: orb.x, y: orb.y, r: ORB_FLY_RADIUS + MITE_AIM }, h.x, h.y, HOPPER_W, HOPPER_H)) {
+      h.dazed = HOPPER_DAZE;
+      h.t = 0;
+    }
+    if (h.dazed > 0) { // knocked out of the air, and harmless
+      h.dazed = Math.max(0, h.dazed - dt);
+      h.y = Math.min(ground, h.y + 420 * dt);
+      h.from = h.x;
+      return;
+    }
+    h.t += dt;
+    if (h.t > HOPPER_REST) {
+      const k = Math.min(1, (h.t - HOPPER_REST) / HOPPER_LEAP);
+      h.x = h.from + h.dir * HOPPER_REACH * k;
+      h.y = ground - 4 * HOPPER_RISE * k * (1 - k);
+      if (k === 1) {
+        h.t = 0;
+        h.from = h.x;
+        const next = h.x + h.dir * HOPPER_REACH;
+        if (next < h.min || next > h.max - HOPPER_W) h.dir = -h.dir;
+      }
+    } else if (h.from + h.dir * HOPPER_REACH < h.min) h.dir = 1;
+    if (playerOverlaps([h.x + 3, h.y + 4, HOPPER_W - 6, HOPPER_H - 4])) player.hurt();
+  },
+
+  updateSpider(s, dt, thrown) {
+    if (thrown && s.dazed <= 0 && touches({ x: orb.x, y: orb.y, r: ORB_FLY_RADIUS + MITE_AIM }, s.x - 13, s.y - 12, 26, 24)) {
+      s.dazed = SPIDER_DAZE;
+      s.state = 'up';
+    }
+    if (s.dazed > 0) { // scurries home and sulks
+      s.dazed = Math.max(0, s.dazed - dt);
+      s.y = Math.max(s.top, s.y - 500 * dt);
+      s.state = 'wait';
+      s.t = 0;
+      return;
+    }
+    // While the hero is near it stays level with them, on the ground or in the
+    // air, so the only way by is to daze it.
+    const near = !player.dead && Math.abs(player.x + player.w / 2 - s.x) < SPIDER_SIGHT && player.y > s.top - 60;
+    if (s.state === 'wait') {
+      if (near) {
+        s.state = 'warn';
+        s.t = 0;
+      }
+    } else if (s.state === 'warn') {
+      if ((s.t += dt) >= SPIDER_WARN) {
+        s.state = 'fall';
+        this.drops++;
+      }
+    } else if (near) {
+      const to = Math.max(s.top, Math.min(s.bottom, player.y + player.h / 2));
+      s.y += Math.max(-SPIDER_FALL * dt, Math.min(SPIDER_FALL * dt, to - s.y));
+      s.state = s.y === to ? 'hang' : 'fall';
+    } else {
+      s.state = 'up';
+      s.y = Math.max(s.top, s.y - SPIDER_CLIMB * dt);
+      if (s.y === s.top) s.state = 'wait';
+    }
+    if (playerOverlaps([s.x - 10, s.y - 9, 20, 19])) player.hurt();
+  },
+
+  updateFish(f, dt, thrown) {
+    if (thrown && f.up && f.dazed <= 0 && touches({ x: orb.x, y: orb.y, r: ORB_FLY_RADIUS + MITE_AIM }, f.x - 13, f.y - 18, 26, 36)) {
+      f.dazed = FISH_DAZE;
+    }
+    f.t = (f.t + dt) % f.period;
+    if (f.dazed > 0) { // sinks, and stays down a while
+      f.dazed = Math.max(0, f.dazed - dt);
+      f.y = Math.min(FISH_DEEP, f.y + 420 * dt);
+      f.up = f.y < FISH_DEEP;
+      f.stirring = false;
+      return;
+    }
+    const k = f.t / FISH_LEAP;
+    const up = k < 1;
+    if (up && !f.up && Math.abs(f.x - player.x) < 520) this.leaps++;
+    f.up = up;
+    f.rising = k < 0.5;
+    f.y = up ? FISH_DEEP - (FISH_DEEP - f.top) * Math.sin(Math.PI * k) : FISH_DEEP;
+    f.stirring = !up && f.t > f.period - FISH_WARN;
+    if (up && playerOverlaps([f.x - 9, f.y - 14, 18, 28])) player.hurt();
+  },
+
+  // Spiked: it bursts into wool, hide and horn.
+  burstRam(r) {
+    r.state = 'dead';
+    r.t = 0;
+    r.dazed = 0;
+    r.bits = [];
+    for (let n = 0; n < 26; n++) {
+      const kind = n < 17 ? 'wool' : n < 21 ? 'horn' : 'hide';
+      r.bits.push({
+        kind,
+        x: r.x + Math.random() * RAM_W,
+        y: r.y + Math.random() * (RAM_H - 6),
+        vx: (Math.random() - 0.5) * 340 - r.dir * 40,
+        vy: -80 - Math.random() * 360,
+        size: kind === 'wool' ? 3.5 + Math.random() * 4.5 : 3 + Math.random() * 3,
+        turn: Math.random() * 6, spin: (Math.random() - 0.5) * 16,
+      });
+    }
+    objects.shatters++; // the sound of it
+  },
+
+  updateRam(r, dt, thrown) {
+    if (r.state === 'dead') {
+      r.t += dt;
+      return;
+    }
+    if (thrown && r.dazed <= 0 && touches({ x: orb.x, y: orb.y, r: ORB_FLY_RADIUS + MITE_AIM }, r.x, r.y, RAM_W, RAM_H)) {
+      r.dazed = RAM_DAZE;
+      r.state = 'walk';
+    }
+    if (r.dazed > 0) {
+      r.dazed = Math.max(0, r.dazed - dt);
+      return;
+    }
+    const step = (speed) => { // false once it has reached the end of its ground
+      r.x += r.dir * speed * dt;
+      const charging = speed === RAM_CHARGE;
+      const x = Math.max(charging ? r.runsMin : r.min, Math.min((charging ? r.runsMax : r.max) - RAM_W, r.x));
+      const free = x === r.x;
+      r.x = x;
+      return free;
+    };
+    const middle = player.x + player.w / 2, dx = middle - (r.x + RAM_W / 2);
+    // Anyone on its ground, jumping or not, is hunted until they leave it.
+    const feet = player.y + player.h;
+    const prey = !player.dead && middle > r.seesMin && middle < r.seesMax &&
+                 feet > r.floor - 160 && feet < r.floor + 30;
+    const takeAim = () => {
+      r.dir = Math.sign(dx) || r.dir;
+      r.state = 'wind';
+      r.t = 0;
+    };
+    r.t += dt;
+    if (r.state === 'walk') {
+      if (!step(RAM_WALK)) r.dir = -r.dir;
+      if (prey) takeAim();
+    } else if (!prey) { // the hero has got away
+      r.state = 'walk';
+    } else if (r.state === 'wind') {
+      r.dir = Math.sign(dx) || r.dir;
+      if (r.t >= RAM_WIND) {
+        r.state = 'charge';
+        this.charges++;
+      }
+    } else if (r.state === 'charge') {
+      // It runs on until it strikes, is dazed, is got past or runs out of ground.
+      const ran = step(RAM_CHARGE);
+      if (level.hazards.some(([x, y, w, h]) => Math.abs(y + h - r.floor) <= 4 &&
+          r.x + RAM_W - 8 > x && r.x + 8 < x + w)) {
+        this.burstRam(r);
+        return;
+      }
+      if (!ran || dx * r.dir < -RAM_PAST) {
+        r.state = 'rest';
+        r.t = 0;
+      }
+    } else if (r.t >= RAM_REST) takeAim();
+    if (playerOverlaps([r.x + 4, r.y + 5, RAM_W - 8, RAM_H - 5])) player.hurt();
+  },
+
+  // Born in the mine: the orb's light means nothing to it, and the orb breaks
+  // against its hide. Only a crystal's light turns it to stone.
+  updateLurker(l, dt, thrown) {
+    if (thrown && orb.state !== 'broken' && touches({ x: orb.x, y: orb.y, r: ORB_FLY_RADIUS }, l.x, l.y, LURKER_W, LURKER_H)) {
+      orb.shatter();
+    }
+    l.lit = objects.litAt(l.x + LURKER_W / 2, l.y + LURKER_H / 2);
+    if (l.lit || player.dead) return;
+    const middle = player.x + player.w / 2, dx = middle - (l.x + LURKER_W / 2);
+    // Once it has seen the hero it follows them to the end of its ground.
+    // One behind a door comes through while it stands open, and stays on the
+    // side it is on when it shuts.
+    let lo = l.min, hi = l.max, called = false;
+    if (l.through) {
+      const door = objects.doors[l.through.door];
+      const [at, , wide] = door.rect;
+      if (door.open) { lo = l.through.min; called = true; }
+      else if (l.x + LURKER_W / 2 < at + wide / 2) { lo = l.through.min; hi = at; }
+    }
+    const inside = middle > lo - 10 && middle < hi + 10;
+    const sees = called ? inside : Math.abs(dx) < LURKER_SIGHT;
+    l.roused = inside && (l.roused || sees);
+    if ((l.roused || sees) && Math.abs(dx) > 2) {
+      l.facing = Math.sign(dx);
+      l.x = Math.max(lo, Math.min(hi - LURKER_W, l.x + l.facing * LURKER_SPEED * dt));
+    }
+    if (playerOverlaps([l.x + 4, l.y + 5, LURKER_W - 8, LURKER_H - 5])) player.hurt();
+  },
+
   update(dt) {
     // In the air, or stopped on this very step: a throw that ends on a creature hits it.
     const thrown = orb.state === 'flying' || (this.wasFlying && orb.state === 'resting');
@@ -198,6 +455,11 @@ const enemies = {
     }
 
     for (const b of this.magpies) this.updateMagpie(b, dt, thrown);
+    for (const h of this.hoppers) this.updateHopper(h, dt, thrown);
+    for (const s of this.spiders) this.updateSpider(s, dt, thrown);
+    for (const f of this.fish) this.updateFish(f, dt, thrown);
+    for (const r of this.rams) this.updateRam(r, dt, thrown);
+    for (const l of this.lurkers) this.updateLurker(l, dt, thrown);
 
     // The hero is drawn taller and wider than the box that walks on floors, and
     // moths hurt whatever of the hero is seen to touch them.

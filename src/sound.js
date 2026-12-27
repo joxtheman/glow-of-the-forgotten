@@ -96,7 +96,84 @@ const sound = (() => {
     tone(c, d, 'triangle', note * 2, note * 2, 0.16, 0.6, 0.08);
   }
 
+  // A held voice that swells slowly and dies away, for the ceremony room.
+  function swell(ctx, dest, type, pitch, delay, length, level) {
+    const start = ctx.currentTime + delay;
+    const osc = ctx.createOscillator(), gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.value = pitch;
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.linearRampToValueAtTime(level, start + length * 0.4);
+    gain.gain.linearRampToValueAtTime(0.0001, start + length);
+    osc.connect(gain).connect(dest);
+    osc.start(start);
+    osc.stop(start + length);
+  }
+
   const effects = {
+    hall(c, d) { // deep voices under a high vault, and two drips
+      for (const [pitch, level] of [[98, 0.2], [146.8, 0.13], [147.6, 0.13], [196, 0.08], [293.7, 0.04]]) swell(c, d, 'sine', pitch, 0, 11, level);
+      swell(c, d, 'triangle', 392, 2, 8, 0.025);
+      tone(c, d, 'sine', 1900, 1200, 1.4, 0.3, 0.07);
+      tone(c, d, 'sine', 1600, 1000, 3.1, 0.3, 0.05);
+    },
+    forge(c, d) { // stone grinding, fire climbing
+      for (let i = 0; i < 14; i++) hiss(c, d, 120 + i * 22, 60 + i * 14, i * 0.38, 0.7, 0.5 + i * 0.035);
+      tone(c, d, 'sawtooth', 40, 120, 0, 5.6, 0.12);
+      tone(c, d, 'sine', 55, 220, 0.5, 5, 0.3);
+      for (let i = 0; i < 26; i++) tone(c, d, 'square', 300 + Math.random() * 900, 200, 1.5 + Math.random() * 4, 0.04, 0.06);
+      tone(c, d, 'sine', 400, 1600, 4.2, 1.5, 0.14);
+    },
+    birth(c, d) { // a blow like a great anvil, then a warm chord
+      tone(c, d, 'sine', 140, 30, 0, 1.6, 1);
+      hiss(c, d, 3000, 200, 0, 1, 0.8);
+      [196, 294, 392, 494, 587].forEach((note, i) => swell(c, d, 'sine', note, 0.1 + i * 0.12, 6, 0.14));
+      [1175, 1568, 2349].forEach((note, i) => tone(c, d, 'sine', note, note, 0.3 + i * 0.2, 2.2, 0.07));
+    },
+    // The relic circle: the beam sweeps round, then finds what it points at.
+    pickOrb(c, d) {
+      hiss(c, d, 500, 2400, 0, 0.4, 0.45);
+      tone(c, d, 'sine', 330, 660, 0, 0.4, 0.14);
+      [880, 1320, 1760].forEach((note, i) => tone(c, d, 'sine', note, note, 0.36 + i * 0.05, 0.8, 0.2 / (i + 1)));
+    },
+    pickHeavy(c, d) {
+      hiss(c, d, 300, 1200, 0, 0.4, 0.5);
+      tone(c, d, 'sawtooth', 70, 140, 0, 0.4, 0.09);
+      tone(c, d, 'sine', 130, 45, 0.36, 0.5, 0.7);
+      [196, 294, 392].forEach((note, i) => tone(c, d, 'sine', note, note, 0.38 + i * 0.04, 1.1, 0.18));
+    },
+    pickSealed(c, d) {
+      hiss(c, d, 400, 1500, 0, 0.4, 0.35);
+      tone(c, d, 'sine', 240, 360, 0, 0.4, 0.1);
+      hiss(c, d, 900, 200, 0.38, 0.12, 0.6); // a knock on shut stone
+      tone(c, d, 'square', 160, 80, 0.38, 0.1, 0.18);
+      tone(c, d, 'sine', 95, 60, 0.38, 0.35, 0.4);
+    },
+    swapHeavy(c, d) { // weight coming to hand
+      tone(c, d, 'sine', 320, 110, 0, 0.18, 0.4);
+      tone(c, d, 'triangle', 196, 196, 0.06, 0.3, 0.14);
+    },
+    swapLight(c, d) {
+      tone(c, d, 'sine', 520, 1040, 0, 0.16, 0.3);
+      tone(c, d, 'triangle', 1568, 1568, 0.07, 0.25, 0.09);
+    },
+    clack(c, d) { // light on a hard shell
+      tone(c, d, 'square', 900, 500, 0, 0.06, 0.25);
+      hiss(c, d, 3000, 1500, 0, 0.08, 0.35);
+    },
+    squelch(c, d) { // the shell gives, and the ink with it
+      hiss(c, d, 1800, 200, 0, 0.3, 0.9);
+      tone(c, d, 'sine', 260, 50, 0, 0.35, 0.6);
+      tone(c, d, 'square', 700, 180, 0, 0.1, 0.2);
+    },
+    thud(c, d) {
+      tone(c, d, 'sine', 110, 40, 0, 0.3, 0.9);
+      hiss(c, d, 700, 150, 0, 0.15, 0.6);
+    },
+    seated(c, d) {
+      fit(c, d, 392);
+      [587, 784, 988].forEach((note, i) => tone(c, d, 'sine', note, note, 0.35 + i * 0.12, 1.8, 0.16));
+    },
     jump(c, d) { // soft and short, as it is heard very often
       tone(c, d, 'sine', 240, 430, 0, 0.11, 0.22);
       hiss(c, d, 900, 1800, 0, 0.09, 0.18);
@@ -104,6 +181,43 @@ const sound = (() => {
     land(c, d) {
       tone(c, d, 'sine', 130, 55, 0, 0.1, 0.35);
       hiss(c, d, 500, 200, 0, 0.08, 0.35);
+    },
+    flame(c, d) { // a short roar
+      hiss(c, d, 260, 900, 0, 0.35, 0.4);
+      tone(c, d, 'sawtooth', 90, 60, 0, 0.25, 0.08);
+    },
+    crumble(c, d) {
+      hiss(c, d, 700, 150, 0, 0.4, 0.7);
+      tone(c, d, 'square', 120, 50, 0.02, 0.18, 0.18);
+    },
+    hold(c, d) { // clockwork catching
+      tone(c, d, 'square', 900, 600, 0, 0.05, 0.12);
+      tone(c, d, 'square', 500, 300, 0.07, 0.07, 0.1);
+      hiss(c, d, 2200, 900, 0, 0.12, 0.2);
+    },
+    drop(c, d) {
+      hiss(c, d, 1600, 500, 0, 0.22, 0.3);
+      tone(c, d, 'triangle', 620, 160, 0, 0.2, 0.12);
+    },
+    splash(c, d) {
+      hiss(c, d, 900, 2600, 0, 0.3, 0.35);
+      tone(c, d, 'sine', 240, 480, 0, 0.12, 0.1);
+    },
+    shatter(c, d) {
+      hiss(c, d, 3200, 1200, 0, 0.25, 0.4);
+      tone(c, d, 'triangle', 1500, 700, 0, 0.12, 0.08);
+      tone(c, d, 'triangle', 2100, 900, 0.04, 0.14, 0.06);
+    },
+    charge(c, d) {
+      tone(c, d, 'sawtooth', 110, 70, 0, 0.3, 0.14);
+      hiss(c, d, 500, 200, 0, 0.35, 0.3);
+    },
+    spring(c, d) {
+      tone(c, d, 'square', 180, 720, 0, 0.18, 0.12);
+    },
+    crystal(c, d) {
+      tone(c, d, 'sine', 880, 1320, 0, 0.3, 0.12);
+      tone(c, d, 'sine', 1320, 1760, 0.08, 0.35, 0.08);
     },
     reveal(c, d) { // shimmering notes as platforms appear
       [988, 1319, 1976].forEach((note, i) => tone(c, d, 'sine', note, note * 1.01, i * 0.06, 0.45, 0.16));
@@ -199,6 +313,11 @@ const sound = (() => {
       hiss(c, d, 700, 60, GATE_SWING, 0.9, 1);
       tone(c, d, 'triangle', 415, 392, GATE_SWING, 1.6, 0.08);
     },
+    reform(c, d) { // the orb whole again: three rising glass notes
+      tone(c, d, 'sine', 660, 660, 0, 0.35, 0.16);
+      tone(c, d, 'sine', 990, 990, 0.07, 0.35, 0.13);
+      tone(c, d, 'sine', 1320, 1320, 0.14, 0.6, 0.12);
+    },
     orbBreak(c, d) { // glass and light
       hiss(c, d, 4200, 1200, 0, 0.3, 0.45);
       [1760, 2350, 3100].forEach((note, i) => tone(c, d, 'sine', note, note * 0.55, i * 0.03, 0.5, 0.14));
@@ -211,13 +330,48 @@ const sound = (() => {
     },
   };
 
-  // ---------- Cave ambience ----------
+  // ---------- Ambience ----------
+  let beds = null, bellAt = 0, bellStep = 0;
+  // A slow tune of hollow bells, a few notes at a time, then a long wait.
+  const TUNE = [294, 349, 440, 0, 392, 349, 0, 0, 262, 294, 0, 440, 523, 440, 0, 0];
+  function libraryAir() {
+    if (!beds) return;
+    const here = !!level.theme.library;
+    if (here !== beds.library) {
+      beds.library = here;
+      beds.cave.setTargetAtTime(here ? 0 : 1, beds.ctx.currentTime, 1);
+      beds.deep.setTargetAtTime(here ? 1 : 0, beds.ctx.currentTime, 1);
+      bellAt = clock + 2;
+    }
+    if (!here || clock < bellAt) return;
+    bellAt = clock + 1.5;
+    const note = TUNE[bellStep++ % TUNE.length];
+    if (note) sound.play('hollow' + note);
+  }
   // A low drone and a faint breeze that loop forever, fading in gently.
   function startAmbience(ctx, dest) {
     const bed = ctx.createGain();
     bed.gain.setValueAtTime(0.0001, ctx.currentTime);
     bed.gain.exponentialRampToValueAtTime(3, ctx.currentTime + 3); // overall ambience loudness
-    bed.connect(dest);
+    // Two beds, one heard at a time: the cave, and the drowned library.
+    const cave = ctx.createGain(), deep = ctx.createGain();
+    deep.gain.value = 0;
+    cave.connect(dest);
+    deep.connect(dest);
+    bed.connect(cave);
+    beds = { ctx, cave: cave.gain, deep: deep.gain, library: false };
+    // Deep water: a low chord that swells and falls away.
+    for (const [pitch, loud, rate] of [[73.4, 0.2, 0.05], [73.9, 0.2, 0.08], [110.2, 0.12, 0.11], [174.6, 0.06, 0.07]]) {
+      const osc = ctx.createOscillator(), gain = ctx.createGain(), swell = ctx.createOscillator(), depth = ctx.createGain();
+      osc.frequency.value = pitch;
+      gain.gain.value = loud;
+      swell.frequency.value = rate;
+      depth.gain.value = loud * 0.6;
+      swell.connect(depth).connect(gain.gain);
+      osc.connect(gain).connect(deep);
+      osc.start();
+      swell.start();
+    }
 
     // Slightly detuned pairs beat slowly against each other.
     // The higher ones keep the drone audible on small speakers.
@@ -253,8 +407,38 @@ const sound = (() => {
   }
 
   // What the game looked like last step, to notice changes.
-  let was = { orb: 'held', plates: [], dead: false, memory: false, vy: 0, grounded: true, lit: 0, dazed: 0, gone: 0, slams: 0, strikes: 0, ringing: 0, winds: 9, snatches: 0 };
+  let was = { orb: 'held', plates: [], dead: false, memory: false, vy: 0, grounded: true, lit: 0, dazed: 0, gone: 0, slams: 0, strikes: 0, ringing: 0, winds: 9, snatches: 0, bursts: 0, breaks: 0, stops: 0, drops: 0, leaps: 0, shatters: 0, charges: 0, bounces: 0, kindled: 0 };
   let grindWait = 0; // steps until the next heave of a moving door
+
+  // Ten bells for the ten runes, climbing.
+  [262, 294, 330, 392, 440, 523, 587, 659, 784, 880].forEach((note, i) => {
+    effects['rune' + i] = (c, d) => {
+      tone(c, d, 'sine', note, note, 0, 1.6, 0.26);
+      tone(c, d, 'sine', note * 2.01, note * 2, 0, 0.8, 0.09);
+      tone(c, d, 'triangle', note * 3, note * 3, 0, 0.35, 0.04);
+    };
+  });
+
+  for (const note of TUNE.filter(Boolean)) {
+    effects['hollow' + note] = (c, d) => {
+      tone(c, d, 'sine', note, note * 0.997, 0, 3.2, 0.17);
+      tone(c, d, 'sine', note * 2.76, note * 2.76, 0, 0.7, 0.035); // the hollow ring of it
+      tone(c, d, 'sine', note / 2, note / 2, 0, 2.4, 0.07);
+    };
+  }
+  Object.assign(effects, {
+    topple(c, d) { // old wood giving way
+      tone(c, d, 'sawtooth', 130, 55, 0, 0.6, 0.18);
+      hiss(c, d, 900, 250, 0, 0.6, 0.5);
+    },
+    page(c, d) {
+      hiss(c, d, 4200, 1400, 0, 0.16, 0.3);
+    },
+    kindle(c, d) {
+      tone(c, d, 'sine', 392, 784, 0, 0.5, 0.25);
+      tone(c, d, 'triangle', 1175, 1175, 0.15, 0.8, 0.1);
+    },
+  });
 
   return {
     effects,
@@ -265,7 +449,24 @@ const sound = (() => {
       if (audio && !muted) effects[name](audio, out);
     },
 
+    // For a scene told outside the game: 'cave', 'library', 'hush', or null to
+    // give the ambience back to the level.
+    mood(name) {
+      if (!beds) return;
+      beds.library = null; // so the level sets it again
+      const [cave, deep] = name === 'cave' ? [1, 0] : name === 'library' ? [0, 1] : name === 'hush' ? [0, 0]
+        : level.theme.library ? [0, 1] : [1, 0];
+      beds.cave.setTargetAtTime(cave, beds.ctx.currentTime, 0.6);
+      beds.deep.setTargetAtTime(deep, beds.ctx.currentTime, 0.6);
+    },
+
+    bell(n) {
+      const note = TUNE[n % TUNE.length];
+      if (note) this.play('hollow' + note);
+    },
+
     update() {
+      libraryAir();
       const now = {
         orb: orb.state,
         plates: objects.switches.map((s) => s.pressed),
@@ -274,7 +475,16 @@ const sound = (() => {
         vy: player.vy,
         grounded: player.grounded,
         lit: objects.hidden.filter((p) => p.lit).length,
-        dazed: enemies.mites.filter((m) => m.dazed > 0).length,
+        dazed: enemies.mites.concat(enemies.hoppers, enemies.spiders, enemies.fish, enemies.rams).filter((m) => m.dazed > 0).length,
+        bursts: objects.bursts,
+        stops: objects.stops,
+        drops: enemies.drops,
+        leaps: enemies.leaps,
+        shatters: objects.shatters,
+        charges: enemies.charges,
+        bounces: objects.bounces,
+        kindled: objects.kindled,
+        breaks: objects.breaks,
         gone: enemies.shades.filter((s) => s.gone).length,
         slams: objects.doors.reduce((sum, d) => sum + d.slams, 0),
         strikes: objects.chimes.reduce((sum, c) => sum + c.strikes, 0),
@@ -287,6 +497,15 @@ const sound = (() => {
       // Only real drops make a thud, not every small step.
       if (now.grounded && !was.grounded && was.vy > 250) this.play('land');
       if (now.dazed > was.dazed) this.play('daze');
+      if (now.bursts > was.bursts) this.play('flame');
+      if (now.stops > was.stops) this.play('hold');
+      if (now.drops > was.drops) this.play('drop');
+      if (now.leaps > was.leaps) this.play('splash');
+      if (now.shatters > was.shatters) this.play('shatter');
+      if (now.charges > was.charges) this.play('charge');
+      if (now.bounces > was.bounces) this.play('spring');
+      if (now.kindled > was.kindled) this.play('crystal');
+      if (now.breaks > was.breaks) this.play('crumble');
       if (now.slams > was.slams) this.play('slam');
       if (now.strikes > was.strikes) this.play('chime');
       if (now.winds > was.winds) this.play('gust');
@@ -302,6 +521,7 @@ const sound = (() => {
       if (now.lit < was.lit) this.play('vanish');
       if (was.orb === 'held' && now.orb === 'flying') this.play('throw');
       if (was.orb === 'returning' && now.orb === 'held') this.play('catch');
+      if (was.orb === 'broken' && now.orb === 'held' && !was.dead && !now.dead) this.play('reform');
       now.plates.forEach((pressed, i) => {
         if (pressed !== !!was.plates[i]) this.play(pressed ? 'plateDown' : 'plateUp');
       });
