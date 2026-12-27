@@ -292,15 +292,25 @@ function messageFade(age) {
 
 function leaveLevel() {
   // Leaving chapter one for the first time leads through the ceremony room.
-  const forged = level.index === 9 && !ceremony.earned();
+  // Later it is a room passed through on the way (ceremony.js).
+  const through = level.index === 9 && !level.testRoom;
+  const forged = through && !ceremony.earned();
   startLevel(level.testRoom ? level.index : (level.index + 1) % LEVELS.length); // the last one leads round to the first; the test room to itself
   if (forged) ceremony.open({ keep: true, then: () => showTitle(true) }); // then the opening of chapter two (opening.js)
+  else if (through) ceremony.visit('left');
   else showTitle(true);
 }
 
 // Arrive at the far end of the level before, as it was when the hero left it.
 function returnToPreviousLevel() {
-  startLevel(level.index - 1);
+  if (level.index === 10 && ceremony.earned()) { // the Relic Room lies between
+    startLevel(level.index);
+    ceremony.visit('right');
+  } else arriveAtEnd(level.index - 1);
+}
+
+function arriveAtEnd(index) {
+  startLevel(index);
   objects.memoryFound = objects.revisit = true;
   gate.openNow();
   sinceFound = MESSAGE_SECONDS; // nothing to read out again

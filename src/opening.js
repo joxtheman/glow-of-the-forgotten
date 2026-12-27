@@ -21,6 +21,10 @@ const opening = (() => {
   try { seen ||= !!localStorage.getItem(SAVE); } catch {}
   if (asked.has('scene')) seen = false;
 
+  let shown = false; // seen to its end once, so the menu offers it again
+  try { shown = !!localStorage.getItem(SAVE); } catch {}
+  let replaying = false;
+
   let shot = null, since = 0, time = 0, last = 0, noteAt = 0, note = 0, cued = false;
 
   const clamp = (v) => Math.max(0, Math.min(1, v));
@@ -46,14 +50,6 @@ const opening = (() => {
     g.addColorStop(1, bottom);
     c.fillStyle = g;
     c.fillRect(-20, -20, W + 40, H + 40);
-  }
-  function hero(c, x, y, turn = 0, scale = 1.5) {
-    c.save();
-    c.translate(x, y);
-    c.rotate(turn);
-    c.scale(scale, scale);
-    drawBadgeHero(c);
-    c.restore();
   }
   function lightOrb(c, x, y, r) {
     glow(c, x, y, r * 6, '160, 230, 240', 0.45);
@@ -101,8 +97,7 @@ const opening = (() => {
     c.fillRect(640, 372, 70, 68);
     c.fillRect(624, 358, 102, 16);
     const pull = ease((since - 0.6) / 3.5);
-    hero(c, 440 + pull * 8, 398 + pull * 16, pull * 0.35);
-    drawEmberOrb(c, 470 + pull * 10, mix(404, 430, pull), 11, time);
+    drawFigure(c, 440 + pull * 8, 440, { time, scale: 1.7, turn: pull * 0.3, drop: pull * 9 });
     const crack = ease((since - 2.4) / 2.6);
     c.strokeStyle = '#ff9a50';
     c.lineWidth = 2.5;
@@ -144,8 +139,7 @@ const opening = (() => {
     for (let i = 8; i > 0; i--) disc(c, 500 + away * 150 - i * away * 7, mix(300, 40, away) + i * away * 16, 9 - i * 0.8, `rgba(160, 230, 240, ${0.3 - i * 0.03})`);
     lightOrb(c, 500 + away * 150, mix(300, 40, away), mix(10, 4, away));
     const y = mix(270, 330, ease(since / 5.5)) + Math.sin(time * 3) * 5;
-    hero(c, 440, y, 0.5 + Math.sin(time * 1.3) * 0.25, 1.8);
-    drawEmberOrb(c, 468, y + 42, 12, time);
+    drawFigure(c, 440, y + 40, { time, scale: 1.9, turn: 0.5 + Math.sin(time * 1.3) * 0.25, vy: 420, grounded: false });
   }
 
   // 3: only ember light, and shelves taller than houses sliding past.
@@ -167,8 +161,7 @@ const opening = (() => {
       leaf(c, noise(i + 2) * W, y, 12 + noise(i + 6) * 14, time * (0.6 + noise(i)) + i, 0.4);
     }
     glow(c, 480, 270, 180, '255, 140, 60', 0.25);
-    hero(c, 470, 262 + Math.sin(time * 2) * 6, 0.25);
-    drawEmberOrb(c, 500, 292 + Math.sin(time * 2) * 6, 11, time);
+    drawFigure(c, 470, 302 + Math.sin(time * 2) * 6, { time, scale: 1.7, turn: 0.2, vy: 120, grounded: false });
   }
 
   function bench(c, x, y, s) {
@@ -205,8 +198,7 @@ const opening = (() => {
     }
     const walk = 90 + since * 26; // you, passing among them
     glow(c, walk + 30, 420, 110, '255, 140, 60', 0.22);
-    hero(c, walk, 398 + Math.abs(Math.sin(time * 5)) * -3);
-    drawEmberOrb(c, walk + 30, 420, 11, time);
+    drawFigure(c, walk, 440, { time, scale: 1.7, vx: 120 });
   }
 
   // 5: one bench, closest to the great lamp.
@@ -270,8 +262,7 @@ const opening = (() => {
       if (dust < 1) disc(c, 260 + (i - 7) * 14 * (0.3 + dust), 436 - Math.sin(dust * 2.6) * noise(i) * 34, 4 * (1 - dust), 'rgba(160, 190, 180, 0.6)');
     }
     glow(c, 260, 410, 150, '255, 140, 60', 0.22);
-    hero(c, 250, 398);
-    drawEmberOrb(c, 280, 420, 11, time);
+    drawFigure(c, 250, 440, { time, scale: 1.7 });
     const stir = ease((since - 1.4) / 2.5);
     c.fillStyle = '#12082a';
     for (let i = 0; i < 7; i++) {
@@ -393,8 +384,10 @@ const opening = (() => {
   }
 
   function start() {
-    seen = true;
-    try { localStorage.setItem(SAVE, '1'); } catch {}
+    if (!replaying) {
+      seen = true;
+      try { localStorage.setItem(SAVE, '1'); } catch {}
+    }
     $('opening').hidden = false;
     document.activeElement?.blur();
     input.clear();
@@ -409,6 +402,8 @@ const opening = (() => {
     $('opening').hidden = true;
     sound.mood(null);
     input.clear();
+    if (replaying) return void (replaying = false); // the menu is still there beneath
+    shown = true;
     showTitle(true); // and Level 11 begins
   }
 
@@ -426,6 +421,10 @@ const opening = (() => {
     requestAnimationFrame(watch);
   });
   window.addEventListener('keydown', (e) => {
+    if (shot !== null && replaying && e.code === 'Escape') {
+      e.stopImmediatePropagation();
+      return close();
+    }
     if (shot === null || !['Space', 'Enter'].includes(e.code)) return;
     e.preventDefault();
     if (!e.repeat) next();
@@ -433,8 +432,14 @@ const opening = (() => {
 
   return {
     get active() { return shot !== null; },
+    watched: () => shown,
+    replay() {
+      if (shot !== null) return;
+      replaying = true;
+      start();
+    },
     forget() {
-      seen = false;
+      seen = shown = false;
       try { localStorage.removeItem(SAVE); } catch {}
     },
   };

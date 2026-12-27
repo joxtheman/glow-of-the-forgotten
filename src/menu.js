@@ -65,6 +65,9 @@ const menu = (() => {
       tiles.push(tile);
     }
     $('levels').replaceChildren(...tiles);
+    // Chapter one's extras, each once it has been earned in play.
+    $('relic-room').hidden = !(chapter === 0 && ceremony.earned());
+    $('trailer').hidden = !(chapter === 0 && opening.watched());
     drawHaul();
     drawTestRow();
   }
@@ -270,7 +273,21 @@ const menu = (() => {
     $('go-title').textContent = t('Go to level {n}?', { n: index + 1 });
     show('menu-go');
   }
-  onClick('go', () => begin(goingTo));
+  // Into the Relic Room, from the level map.
+  function enterRoom() {
+    finished = false;
+    objects.dropCarried();
+    play();
+    ceremony.visit('menu');
+  }
+  onClick('trailer', () => opening.replay());
+  onClick('relic-room', () => {
+    if (levelsFrom === 'menu-home') return enterRoom();
+    goingTo = 'room';
+    $('go-title').textContent = t('Go to the Relic Room?');
+    show('menu-go');
+  });
+  onClick('go', () => (goingTo === 'room' ? enterRoom() : begin(goingTo)));
   onClick('go-back', () => show('menu-levels')); // on the same page of the map
   onClick('stay', () => show('menu-pause'));
   onClick('leave', () => {
@@ -309,6 +326,7 @@ const menu = (() => {
   return {
     complete,
     refresh,
+    home: () => show('menu-home'),
     get paused() { return open || ceremony.active || opening.active || (isTouch() && portrait.matches); },
     get touch() { return isTouch(); },
   };

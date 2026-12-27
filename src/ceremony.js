@@ -1,37 +1,87 @@
-// The ceremony room, entered on leaving the last level of chapter one. The ten
+// The Relic Room, entered on leaving the last level of chapter one. The ten
 // runes gather over an old pedestal, the hero wakes it, and what it forges flies
-// into the second seat of the relic circle.
+// into the second seat of the relic circle. That happens once. After it the room
+// stays, to be walked into: Level 10 lies to its left, Level 11 to its right.
 
-// The second relic: a dark, weighty orb with fire in it, bound in iron.
+// The second relic: dense and deep, a fire shut inside dark glass.
 function drawEmberOrb(c, x, y, r, time) {
   const pulse = 0.5 + 0.5 * Math.sin(time * 2.2);
-  const disc = (radius, fill) => {
+  const disc = (px, py, radius, fill) => {
     c.fillStyle = fill;
     c.beginPath();
-    c.arc(x, y, radius, 0, Math.PI * 2);
+    c.arc(px, py, radius, 0, Math.PI * 2);
     c.fill();
   };
-  const halo = c.createRadialGradient(x, y, 0, x, y, r * 2.8);
-  halo.addColorStop(0, `rgba(255, 128, 52, ${0.55 + 0.2 * pulse})`);
-  halo.addColorStop(1, 'rgba(255, 128, 52, 0)');
-  disc(r * 2.8, halo);
-  const body = c.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
-  body.addColorStop(0, '#ffe2b8');
-  body.addColorStop(0.4, '#f07a30');
-  body.addColorStop(1, '#6e1f1c');
-  disc(r, body);
-  c.strokeStyle = '#2a161c'; // the iron round it
-  c.lineWidth = Math.max(1, r * 0.17);
-  for (const [tilt, flat] of [[0.45, 0.32], [-0.9, 0.22]]) {
-    c.beginPath();
-    c.ellipse(x, y, r, r * flat, tilt, 0, Math.PI * 2);
-    c.stroke();
-  }
-  c.strokeStyle = `rgba(255, 190, 120, ${0.7 + 0.3 * pulse})`;
-  c.lineWidth = Math.max(1, r * 0.08);
+  const fade = (px, py, from, to, stops) => {
+    const g = c.createRadialGradient(px, py, from, x, y, to);
+    for (const [at, colour] of stops) g.addColorStop(at, colour);
+    return g;
+  };
+  disc(x, y, r * 2.6, fade(x, y, r * 0.6, r * 2.6, [
+    [0, `rgba(255, 120, 70, ${0.42 + 0.16 * pulse})`], [0.45, 'rgba(190, 50, 90, 0.16)'], [1, 'rgba(120, 30, 90, 0)']]));
+  disc(x, y, r, fade(x - r * 0.15, y + r * 0.1, r * 0.05, r, [
+    [0, '#fff1c9'], [0.22, '#ffb23f'], [0.5, '#e4532a'], [0.78, '#8c1d3c'], [1, '#32082a']]));
+  // the fire turning slowly inside
+  c.save();
   c.beginPath();
   c.arc(x, y, r, 0, Math.PI * 2);
+  c.clip();
+  for (let i = 0; i < 3; i++) {
+    const a = time * 0.7 + i * 2.1;
+    const px = x + Math.cos(a) * r * 0.42, py = y + Math.sin(a) * r * 0.34;
+    const g = c.createRadialGradient(px, py, 0, px, py, r * 0.55);
+    g.addColorStop(0, `rgba(255, 214, 120, ${0.3 + 0.15 * pulse})`);
+    g.addColorStop(1, 'rgba(255, 214, 120, 0)');
+    disc(px, py, r * 0.55, g);
+  }
+  c.restore();
+  c.lineWidth = Math.max(0.8, r * 0.09); // light caught on the glass
+  c.strokeStyle = `rgba(255, 196, 140, ${0.65 + 0.25 * pulse})`;
+  c.beginPath();
+  c.arc(x, y, r * 0.95, Math.PI * 0.12, Math.PI * 0.82);
   c.stroke();
+  c.fillStyle = 'rgba(255, 252, 240, 0.9)';
+  c.beginPath();
+  c.ellipse(x - r * 0.4, y - r * 0.45, r * 0.24, r * 0.14, -0.7, 0, Math.PI * 2);
+  c.fill();
+  if (r < 6.5) return;
+  for (let i = 0; i < 3; i++) { // embers that cannot leave it
+    const a = time * (0.9 + i * 0.25) + i * 2.4;
+    disc(x + Math.cos(a) * r * 1.45, y + Math.sin(a) * r * 1.15, Math.max(0.8, r * 0.09), '#ffd08a');
+  }
+}
+
+// The hero exactly as in the levels, for the scenes told outside them: feet at
+// (x, feet), an orb in the hand. The player is lent out for one drawing.
+function drawFigure(c, x, feet, { time = 0, scale = 1, turn = 0, facing = 1, vx = 0, vy = 0, grounded = true, held = 'heavy', drop = 0 } = {}) {
+  const keep = { x: player.x, y: player.y, vx: player.vx, vy: player.vy, facing: player.facing, grounded: player.grounded, dead: player.dead };
+  const chosen = orbs.selected, state = orb.state;
+  Object.assign(player, { x: -player.w / 2, y: -player.h, vx, vy, facing, grounded, dead: 0 });
+  orbs.selected = 'light';
+  orb.state = 'held';
+  c.save();
+  c.translate(x, feet - 22 * scale); // it turns about its middle
+  c.rotate(turn);
+  c.translate(0, 22 * scale);
+  c.scale(scale, scale);
+  art.hero(c, clock + time);
+  const hand = orb.hand();
+  if (held === 'heavy') drawEmberOrb(c, hand.x, hand.y + drop, 7, time);
+  else {
+    const g = c.createRadialGradient(hand.x, hand.y, 0, hand.x, hand.y, 40);
+    g.addColorStop(0, 'rgba(160, 230, 240, 0.45)');
+    g.addColorStop(1, 'rgba(160, 230, 240, 0)');
+    c.fillStyle = g;
+    c.fillRect(hand.x - 40, hand.y - 40, 80, 80);
+    c.fillStyle = orbColour('body');
+    c.beginPath();
+    c.arc(hand.x, hand.y, 7, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.restore();
+  Object.assign(player, keep);
+  orbs.selected = chosen;
+  orb.state = state;
 }
 
 const ceremony = (() => {
@@ -45,6 +95,7 @@ const ceremony = (() => {
   let had = false;
   try { had = !!JSON.parse(localStorage.getItem(SAVE))?.two; } catch {}
 
+  let keeping = false; // whether this visit earns the relic
   let phase = null, since = 0, time = 0, last = 0, done = null, heard = 0;
 
   const clamp = (v) => Math.max(0, Math.min(1, v));
@@ -233,16 +284,6 @@ const ceremony = (() => {
     }
   }
 
-  function hero(c, x, lift = 0) {
-    c.save();
-    c.translate(x, FLOOR - 28 * 1.5 - lift);
-    c.scale(1.5, 1.5);
-    drawBadgeHero(c);
-    c.restore();
-    disc(c, x + 27, FLOOR - 24 - lift, 7, orbColour('body'));
-    glow(c, x + 27, FLOOR - 24 - lift, 46, '160, 230, 240', 0.4);
-  }
-
   function seatOfRune(i, turn) {
     const a = -Math.PI / 2 + (i / 10) * Math.PI * 2 + turn;
     return [MID + Math.cos(a) * RING_R, RING_Y + Math.sin(a) * RING_R, a];
@@ -305,7 +346,7 @@ const ceremony = (() => {
     const near = at('forge') ? ease(since / 0.8) : at('birth') ? 1 : 0;
     const x = mix(-60, 300, walk) + near * 66;
     const step = (at('enter') && since < 3.6) || (at('forge') && since < 0.8);
-    hero(c, x, step ? Math.abs(Math.sin(time * 9)) * 4 : 0);
+    drawFigure(c, x, FLOOR - (step ? Math.abs(Math.sin(time * 9)) * 4 : 0), { time, scale: 1.3, held: 'light', vx: step ? 200 : 0 });
 
     if (at('runes') || at('wait') || (at('forge') && gather < 1)) {
       for (let i = 0; i < 10; i++) {
@@ -433,6 +474,102 @@ const ceremony = (() => {
     }
   }
 
+  // ---------- The room afterwards ----------
+  // The hero walks here as in any level. `span` is how much of the room shows,
+  // which on a wide screen is more than the middle of it.
+  const walker = { x: 0, y: FLOOR, vx: 0, vy: 0, facing: 1 };
+  let span = [0, W];
+  const START = { left: [110, 1], right: [850, -1], menu: [290, 1] };
+
+  function visit(from) {
+    const running = !!phase;
+    [walker.x, walker.facing] = START[from];
+    Object.assign(walker, { y: FLOOR, vx: 0, vy: 0 });
+    phase = 'visit';
+    since = 0;
+    $('ceremony-go').hidden = true;
+    $('ceremony-skip').hidden = true;
+    $('ceremony').hidden = false;
+    document.body.classList.add('relic-visit'); // the walking buttons stay up
+    document.activeElement?.blur();
+    input.clear();
+    sound.mood('cave');
+    sound.play('hall');
+    last = performance.now();
+    if (!running) requestAnimationFrame(frame);
+  }
+
+  function leaveRoom() {
+    document.body.classList.remove('relic-visit');
+    sound.mood(null);
+    close();
+  }
+
+  function walk(step) {
+    const dir = input.direction;
+    walker.vx = dir * config.runSpeed;
+    if (dir) walker.facing = dir;
+    walker.x += walker.vx * step;
+    const gravity = (2 * config.jumpHeight) / (config.timeToApex ** 2);
+    if (input.consumeJump() && walker.y >= FLOOR) walker.vy = -gravity * config.timeToApex;
+    walker.vy += gravity * step;
+    walker.y = Math.min(FLOOR, walker.y + walker.vy * step);
+    if (walker.y >= FLOOR) walker.vy = 0;
+    if (walker.x < span[0]) {
+      leaveRoom();
+      arriveAtEnd(9);
+    } else if (walker.x > span[1]) {
+      leaveRoom();
+      startLevel(10);
+      showTitle(true);
+    }
+  }
+
+  function wayOut(c, x, side, label) {
+    const at = x + Math.sin(time * 4) * 6 * side, y = 300;
+    c.fillStyle = '#ffe3a3';
+    c.strokeStyle = '#111a2e';
+    c.lineWidth = 4;
+    c.lineJoin = 'round';
+    path(c, [[at + 22 * side, y], [at - 2 * side, y - 22], [at - 2 * side, y - 9], [at - 22 * side, y - 9],
+      [at - 22 * side, y + 9], [at - 2 * side, y + 9], [at - 2 * side, y + 22]]);
+    c.stroke();
+    c.fill();
+    c.font = '18px Georgia, serif';
+    c.textAlign = 'center';
+    c.strokeText(label, x, y + 48);
+    c.fillText(label, x, y + 48);
+  }
+
+  function visiting(c) {
+    hall(c, 1);
+    brazier(c, 190, 1);
+    brazier(c, 770, 1);
+    const turn = Math.sin(time * 0.4) * 0.08;
+    circleOfLight(c, 1, turn);
+    pedestal(c, 1, 1);
+    for (let i = 0; i < 10; i++) {
+      const [x, y] = seatOfRune(i, turn);
+      const py = y + Math.sin(time * 2 + i) * 3;
+      glow(c, x, py, 40, '150, 200, 255', 0.3);
+      drawRune(c, x, py, 17, i);
+    }
+    for (let i = 0; i < 46; i++) { // sparks rising off the fire
+      const p = (time * (0.25 + (i % 5) * 0.07) + i * 0.137) % 1;
+      disc(c, MID + Math.sin(i * 2.7) * (20 + p * 120), BOWL + 20 - p * 260, 1 + (i % 3) * 0.6,
+        `rgba(255, ${150 + (i % 4) * 25}, 80, ${Math.sin(p * Math.PI)})`);
+    }
+    for (let i = 0; i < 30; i++) { // dust in the light
+      const p = (time * 0.025 + i * 0.211) % 1;
+      disc(c, MID + Math.sin(i * 1.9 + time * 0.2) * (30 + (i * 23) % 120), p * FLOOR, 1.2,
+        `rgba(200, 215, 255, ${0.5 * Math.sin(p * Math.PI)})`);
+    }
+    words(c, t('Relic Room'), 30, 26, '#ffe3a3', since * 1.5);
+    wayOut(c, span[0] + 62, -1, t('Level {n}', { n: 10 }));
+    wayOut(c, span[1] - 62, 1, t('Level {n}', { n: 11 }));
+    drawFigure(c, walker.x, walker.y, { time, scale: 1.3, held: 'light', facing: walker.facing, vx: walker.vx, vy: walker.vy, grounded: walker.y >= FLOOR });
+  }
+
   // ---------- Running it ----------
   function enter(name) {
     phase = name;
@@ -468,7 +605,10 @@ const ceremony = (() => {
   function next() {
     if ($('ceremony-go').hidden) return;
     if (phase === 'ready') enter('enter');
-    else if (phase === 'wait') enter('forge');
+    else if (phase === 'wait') {
+      if (keeping) earn(); // the offering is made
+      enter('forge');
+    }
     else if (phase === 'birth') enter('seat');
     else if (phase === 'seat') close();
   }
@@ -479,7 +619,8 @@ const ceremony = (() => {
     last = now;
     since += step;
     time += step;
-    tick();
+    if (phase === 'visit') walk(step);
+    else tick();
     if (!phase) return;
     const canvas = $('ceremony-canvas'), dpr = window.devicePixelRatio || 1;
     const wide = Math.round(canvas.clientWidth * dpr), tall = Math.round(canvas.clientHeight * dpr);
@@ -490,7 +631,9 @@ const ceremony = (() => {
     c.fillStyle = '#04050c';
     c.fillRect(0, 0, wide, tall);
     c.setTransform(k, 0, 0, k, (wide - W * k) / 2, (tall - H * k) / 2);
+    span = [(W - wide / k) / 2, (W + wide / k) / 2];
     if (phase === 'seat') seating(c);
+    else if (phase === 'visit') visiting(c);
     else room(c);
     requestAnimationFrame(frame);
   }
@@ -504,12 +647,14 @@ const ceremony = (() => {
     then?.();
   }
 
-  // `keep` earns the relic; without it the room is only being looked at.
+  function earn() {
+    had = true;
+    try { localStorage.setItem(SAVE, JSON.stringify({ two: true })); } catch {}
+  }
+
+  // `keep` lets the offering earn the relic; without it the room is only being looked at.
   function open({ then, keep = false, ready = false } = {}) {
-    if (keep) {
-      had = true;
-      try { localStorage.setItem(SAVE, JSON.stringify({ two: true })); } catch {}
-    }
+    keeping = keep;
     done = then ?? null;
     const running = !!phase;
     $('ceremony').hidden = false;
@@ -522,6 +667,14 @@ const ceremony = (() => {
   $('ceremony-go').addEventListener('click', (e) => { e.currentTarget.blur(); next(); });
   $('ceremony-skip').addEventListener('click', (e) => { e.currentTarget.blur(); enter('seat'); });
   window.addEventListener('keydown', (e) => {
+    if (phase === 'visit') { // Esc goes to the main menu; the rest is walking
+      if (e.code === 'Escape' && !e.repeat) {
+        e.stopImmediatePropagation();
+        leaveRoom();
+        menu.home();
+      }
+      return;
+    }
     if (!phase || e.repeat || !['Space', 'Enter', 'KeyE'].includes(e.code)) return;
     e.preventDefault();
     next();
@@ -531,6 +684,7 @@ const ceremony = (() => {
 
   return {
     open,
+    visit,
     get active() { return !!phase; },
     earned: () => had,
     forget() {

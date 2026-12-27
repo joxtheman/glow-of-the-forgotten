@@ -50,7 +50,7 @@ button {
 .card table { margin: 0 auto; text-align: left; border-spacing: 12px 2px; }
 .card th { color: #8fe3e8; font-weight: 600; }
 .card ul { text-align: left; margin: 10px 0 0; }
-#rotate { display: none; z-index: 6; background: #0a0e1c; }
+#rotate { display: none; z-index: 7; background: #0a0e1c; }
 
 /* Touch screens */
 #touch, .touch-only { display: none; }
@@ -351,6 +351,13 @@ body.touch #open-menu span { width: 3px; height: 10px; }
 body.two-orbs #touch #touch-swap { display: block; }
 
 /* The opening of chapter two, over everything but the turn-your-phone notice. */
-#opening { position: fixed; inset: 0; z-index: 5; background: #02060a; cursor: pointer; touch-action: none; }
+#opening { position: fixed; inset: 0; z-index: 6; background: #02060a; cursor: pointer; touch-action: none; }
 #opening[hidden] { display: none; }
 #opening-canvas, body.touch #opening-canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; aspect-ratio: auto; background: none; box-shadow: none; }
+
+/* The Relic Room: its door on the level map, and the walking buttons over it. */
+#chapter-extras { display: flex; justify-content: center; gap: 10px; margin: 6px 0 8px; }
+.card #chapter-extras button { margin: 0; padding: 7px 26px; width: auto; border: 1px solid #ffd682; color: #ffe3a3; }
+.card #chapter-extras button[hidden] { display: none; }
+body.relic-visit #touch button { z-index: 6; }
+body.relic-visit #touch #touch-swap { display: none; }
