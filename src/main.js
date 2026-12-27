@@ -464,7 +464,8 @@ function drawFlight(f, t, toX, toY) {
 // two corners on a computer; together on a phone or tablet, in one line with
 // the buttons that take its corners.
 const HUD_FADE = 120; // how far up the dark reaches, at the least
-let hudWidth = 340;   // of the row on a phone, as last drawn
+let hudWidth = 340;   // of the row on a phone
+let hudNatural = 340; // and at its usual size, as measured
 let hudFit = 1;       // how much larger or smaller than usual it is all drawn
 let hudAir = 0;       // extra room between its four parts, where there is some
 
@@ -482,7 +483,7 @@ function touchRow() {
   const from = next.right - (next.width - 60) / 2 - box.left;
   const to = jump.left + (jump.width - 60) / 2 - box.left;
   const middle = next.top + 54 - box.top;
-  const natural = (hudWidth - 4 * hudAir) / hudFit, margin = 10;
+  const natural = hudNatural, margin = 10;
   const usual = (window.innerHeight >= 600 ? 1 : 0.75) / zoom;
   const fitting = (room) => Math.min(usual, (room - 2 * margin) / (natural * zoom));
   let centre = box.width / 2;
@@ -520,7 +521,12 @@ function drawHud() {
   const end = haul.draw(drawFragments(left, middle) + 16 * hudFit + hudAir, middle);
   // On a phone the orb badge closes the row, taking its full width.
   const right = menu.touch ? end + (2 + BADGE_REACH * 2 * 0.95) * hudFit : view.width - 14;
-  if (menu.touch) hudWidth = right - left;
+  // Text does not grow quite evenly with its size, so a row sized from its last
+  // measure could flip between two sizes for ever. Small shrinking is ignored.
+  if (menu.touch) {
+    const measured = (right - left - 4 * hudAir) / hudFit;
+    if (measured > hudNatural || measured < hudNatural - 14) hudNatural = measured;
+  }
   ctx.save();
   ctx.globalAlpha = hudShown;
   drawOrbSlots(right, middle, clock);
