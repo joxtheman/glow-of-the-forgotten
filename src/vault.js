@@ -1,6 +1,6 @@
 // One sealed chest and its key to a chapter. Opening one upgrades that
 // chapter's orb for good, and gives back one more piece of the story: the
-// first widens the light, the second lets the Heavy Orb be thrown farther.
+// first widens the light, the second lets the Heavy Orb be thrown farther, and harder.
 const VAULT_CHEST = { level: 0, x: 2320, y: 440 }; // at the foot of the first tower
 const VAULT_KEY = { level: 3, x: 4800, y: 88 };    // at the very top of the last wind
 // Chapter two's chest waits in Level 11 for now. Its key is not placed yet:
@@ -52,7 +52,7 @@ const vault = {
     { chest: VAULT_CHEST, key: VAULT_KEY, has: 'key', is: 'open', found: 'A small key. A sealed chest waits on the first road.',
       story: VAULT_STORY, gain: 'Your light now reaches farther, and lingers.' },
     { chest: VAULT_CHEST_2, key: VAULT_KEY_2, has: 'heavyKey', is: 'heavyOpen',
-      story: VAULT_STORY_2, gain: 'Your Heavy Orb now flies farther.' },
+      story: VAULT_STORY_2, gain: 'Your Heavy Orb now flies farther and breaks through every floor.' },
   ],
 
   here(what) {
@@ -90,6 +90,30 @@ const vault = {
   // For testing: the chest is sealed again and its key lost.
   forget() {
     vaultSaved = {};
+    this.keep();
+    this.load();
+  },
+
+  // For testing: both keys taken and both chests open, their upgrades with them.
+  // With `before`, only what a hero arriving at that level could have found.
+  unlock(before) {
+    for (const v of this.all) {
+      if (before === undefined || (v.key.x !== undefined && v.key.level < before)) vaultSaved[v.has] = vaultSaved[v.is] = true;
+    }
+    this.keep();
+    this.load();
+  },
+
+  // For testing, chapter by chapter (n from 0): 'none', the 'key' alone with
+  // its chest still locked, or 'open' with the upgrade that comes of it.
+  state(n) {
+    const v = this.all[n];
+    return vaultSaved[v.is] ? 'open' : vaultSaved[v.has] ? 'key' : 'none';
+  },
+  set(n, state) {
+    const v = this.all[n];
+    vaultSaved[v.has] = state !== 'none';
+    vaultSaved[v.is] = state === 'open';
     this.keep();
     this.load();
   },

@@ -48,7 +48,7 @@
       { x: 1290, y: 215, text: 'The broad one needs weight.' },
       { x: 1760, y: 250, text: 'Do not touch the ink.' },
       { x: 1760, y: 275, text: 'What can your light show you?' },
-      { x: 2320, y: 260, text: 'Light slides off its shell.' },
+      { x: 2320, y: 260, text: 'Light breaks against its shell.' },
       { x: 2320, y: 285, text: 'Drop something heavy on it.' },
       { x: 2860, y: 300, text: 'Done.' },
     ],

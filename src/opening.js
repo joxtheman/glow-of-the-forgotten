@@ -438,6 +438,11 @@ const opening = (() => {
       replaying = true;
       start();
     },
+    // For testing: taken as already watched.
+    unlock() {
+      seen = shown = true;
+      try { localStorage.setItem(SAVE, '1'); } catch {}
+    },
     forget() {
       seen = shown = false;
       try { localStorage.removeItem(SAVE); } catch {}

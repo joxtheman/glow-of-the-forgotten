@@ -1,6 +1,7 @@
 // The Heavy Orb, and switching between it and the light one. It falls in a short
 // arc, stays where it lands, is a step there, holds any plate (the broad ones
-// only it can), and breaks weak floors. Its own light shows nothing.
+// only it can), and breaks weak floors: one to a throw, or, once chapter
+// two's chest is opened, every one on the way down. Its own light shows nothing.
 const HEAVY_GRAVITY = 2200;
 const HEAVY_RANGE = 250;  // how far off it can be aimed
 const HEAVY_SPEED = 800;  // strongest possible throw
@@ -13,6 +14,8 @@ const heavy = {
   x: 0, y: 0, vx: 0, vy: 0,
   r: ORB_FLY_RADIUS,
   broken: [], // weak floors gone until the hero is back at a checkpoint
+  spent: false, // this throw has broken its floor
+  throws: 0, // so that one throw strikes a thing only once
   landedAt: -9,
 
   reset() {
@@ -52,10 +55,15 @@ const heavy = {
     const velocity = this.aim();
     if (!velocity) return null;
     const ghost = { r: ORB_FLY_RADIUS, ...orb.origin(), ...velocity };
-    const points = [];
+    const points = [], through = []; // the floors the upgraded orb will break
     for (let i = 1; i <= 360; i++) {
-      const { floor } = heavyStep(ghost, STEP);
+      const { floor, speed } = heavyStep(ghost, STEP, through);
       if (i % 6 === 0) points.push({ x: ghost.x, y: ghost.y });
+      if (floor && vault.heavyOpened() && level.weak.includes(floor) && (through.length || speed > HEAVY_SMASH)) {
+        through.push(floor);
+        ghost.vy = speed * 0.5;
+        continue;
+      }
       if (floor || ghost.y > level.height) break;
     }
     return { point: { x: ghost.x, y: ghost.y }, points };
@@ -75,7 +83,8 @@ const heavy = {
       const velocity = throwPressed && this.aim();
       if (velocity) {
         player.facing = Math.sign(velocity.vx) || player.facing;
-        Object.assign(this, orb.origin(), velocity, { state: 'flying' });
+        Object.assign(this, orb.origin(), velocity, { state: 'flying', spent: false });
+        this.throws++;
         sound.play('throw');
       }
       return;
@@ -83,7 +92,12 @@ const heavy = {
     if (recallPressed) this.recall();
     if (this.state === 'flying') {
       const { floor, speed } = heavyStep(this, dt);
-      if (floor && level.weak.includes(floor) && speed > HEAVY_SMASH) this.smash(floor, speed);
+      // The first floor takes a hard fall to break. Past that the plain orb has
+      // nothing left, and the upgraded one does not slow for any.
+      const harder = vault.heavyOpened();
+      const breaks = floor && level.weak.includes(floor) &&
+                     (this.spent ? harder : speed > HEAVY_SMASH);
+      if (breaks) this.smash(floor, speed);
       else if (floor) this.land();
       if (this.y > level.height + 60) this.state = 'returning';
     } else if (this.state === 'returning') {
@@ -102,6 +116,7 @@ const heavy = {
   smash(rect, speed) {
     setSolid(rect, false);
     this.broken.push(rect);
+    this.spent = true;
     this.vy = speed * 0.5; // it goes on through
     const [x, y, w, h] = rect;
     debris.burst(x, y, w, h);
@@ -169,19 +184,21 @@ const heavy = {
 };
 
 // One step of its flight: no bounce and no roll. `floor` is what it came down on.
-function heavyStep(body, dt) {
+// `gone` lists solids to pass through, as though already broken.
+function heavyStep(body, dt, gone = []) {
   let floor = null, speed = 0;
   body.vy += HEAVY_GRAVITY * dt;
   body.x += body.vx * dt;
-  for (const [sx, sy, sw, sh] of level.solids) {
-    if (!touches(body, sx, sy, sw, sh)) continue;
+  for (const rect of level.solids) {
+    const [sx, sy, sw, sh] = rect;
+    if (gone.includes(rect) || !touches(body, sx, sy, sw, sh)) continue;
     body.x = body.vx > 0 ? sx - body.r : sx + sw + body.r;
     body.vx = 0;
   }
   body.y += body.vy * dt;
   for (const rect of level.solids) {
     const [sx, sy, sw, sh] = rect;
-    if (!touches(body, sx, sy, sw, sh)) continue;
+    if (gone.includes(rect) || !touches(body, sx, sy, sw, sh)) continue;
     if (body.vy > 0) {
       body.y = sy - body.r;
       floor = rect;

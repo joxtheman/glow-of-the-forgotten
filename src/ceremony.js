@@ -635,6 +635,7 @@ const ceremony = (() => {
     backdrop,
     get active() { return !!phase; },
     earned: () => had,
+    unlock: earn, // for testing: the Heavy Orb without the offering
     forget() {
       had = false;
       try { localStorage.removeItem(SAVE); } catch {}

@@ -35,6 +35,7 @@ const FISH_LEAP = 1.1;  // seconds in the air
 const FISH_WARN = 0.6;  // the water stirs first
 const FISH_DEEP = 575;  // where it waits, out of sight
 const FISH_DAZE = 5;
+const HEAVY_DAZE = 2;    // the plain Heavy Orb's knock: they are soon up again
 const RAM_W = 40, RAM_H = 28;
 const RAM_WALK = 40;
 const RAM_EDGE = 10;   // how far past its ground it still minds the hero
@@ -402,7 +403,31 @@ const enemies = {
     if (playerOverlaps([l.x + 4, l.y + 5, LURKER_W - 8, LURKER_H - 5])) player.hurt();
   },
 
+  // The Heavy Orb, falling or just landed, knocks senseless whatever has a head
+  // to knock. Shades, moths and lurkers answer only to light.
+  knock() {
+    if (heavy.state !== 'flying' && !(heavy.state === 'resting' && heavy.landedAt === clock)) return;
+    const hit = (x, y, w, h) => touches(heavy, x, y, w, h);
+    const daze = (foe) => {
+      if (foe.dazed > 0) return false; // once is enough, until it is up again
+      foe.dazed = HEAVY_DAZE;
+      return true;
+    };
+    for (const m of this.mites) if (hit(m.x, m.y, MITE_W, MITE_H)) daze(m);
+    for (const h of this.hoppers) if (hit(h.x, h.y, HOPPER_W, HOPPER_H) && daze(h)) h.t = 0;
+    for (const s of this.spiders) if (hit(s.x - 13, s.y - 12, 26, 24) && daze(s)) s.state = 'up';
+    for (const f of this.fish) if (f.up && hit(f.x - 13, f.y - 18, 26, 36)) daze(f);
+    for (const r of this.rams) if (r.state !== 'dead' && hit(r.x, r.y, RAM_W, RAM_H) && daze(r)) r.state = 'walk';
+    for (const b of this.magpies) {
+      if (!hit(b.x - 12, b.y - 10, 24, 20) || !daze(b)) continue;
+      b.watch = 0;
+      b.state = 'perch';
+      b.loose ??= { x: b.x + b.facing * 24, y: b.y + 4, vy: -160, landed: false };
+    }
+  },
+
   update(dt) {
+    this.knock();
     // In the air, or stopped on this very step: a throw that ends on a creature hits it.
     const thrown = orb.state === 'flying' || (this.wasFlying && orb.state === 'resting');
     this.wasFlying = orb.state === 'flying';

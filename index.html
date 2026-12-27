@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Orbbound prototype</title>
-  <link rel="stylesheet" href="style.css?v=258">
+  <link rel="stylesheet" href="style.css?v=280">
 </head>
 <body>
   <main>
@@ -76,6 +76,7 @@
         <button id="show-how" type="button">How to play</button>
         <button id="show-memories" type="button">Memories</button>
       </div>
+      <button id="show-test" type="button">Test tools</button>
       <div id="langs" role="group" aria-label="Language / Jezik">
         <button type="button" data-lang="en" lang="en">English</button>
         <button type="button" data-lang="sr" lang="sr-Latn">Srpski</button>
@@ -97,8 +98,20 @@
         <button id="relic-room" type="button" hidden>Relic Room</button>
         <button id="trailer" type="button" hidden>Story</button>
       </div>
-      <div id="test-reset" hidden></div>
       <button id="levels-back" type="button">Back</button>
+    </div>
+    <form id="menu-lock" class="card panel" hidden>
+      <h2>Test tools</h2>
+      <input id="lock-word" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Password" placeholder="Password">
+      <p id="lock-wrong" role="status"></p>
+      <button type="submit">Open</button>
+      <button id="lock-back" type="button">Back</button>
+    </form>
+    <div id="menu-test" class="card panel" hidden>
+      <h2>Test tools</h2>
+      <div id="test-reset" hidden></div>
+      <p id="test-done" role="status"></p>
+      <button id="test-back" type="button">Back</button>
     </div>
     <div id="menu-how" class="card panel" hidden>
       <h2>How to play</h2>
@@ -226,30 +239,30 @@
 
   <!-- Plain scripts (no modules) so the file also opens by double-click. Order matters.
        Raise ?v= (here and on style.css) when releasing, so phones do not mix old and new files. -->
-  <script src="src/config.js?v=258"></script>
-  <script src="src/input.js?v=258"></script>
-  <script src="src/lang.js?v=258"></script>
-  <script src="src/level.js?v=258"></script>
-  <script src="src/orbroom.js?v=258"></script>
-  <script src="src/player.js?v=258"></script>
-  <script src="src/debris.js?v=258"></script>
-  <script src="src/orb.js?v=258"></script>
-  <script src="src/objects.js?v=258"></script>
-  <script src="src/gate.js?v=258"></script>
-  <script src="src/vault.js?v=258"></script>
-  <script src="src/haul.js?v=258"></script>
-  <script src="src/enemies.js?v=258"></script>
-  <script src="src/art.js?v=258"></script>
-  <script src="src/heavy.js?v=258"></script>
-  <script src="src/ink.js?v=258"></script>
-  <script src="src/library.js?v=258"></script>
-  <script src="src/sound.js?v=258"></script>
-  <script src="src/ceremony.js?v=258"></script>
-  <script src="src/opening.js?v=258"></script>
-  <script src="src/menu.js?v=258"></script>
-  <script src="src/hud.js?v=258"></script>
-  <script src="src/relics.js?v=258"></script>
-  <script src="src/main.js?v=258"></script>
-  <script src="src/backdrop.js?v=258"></script>
+  <script src="src/config.js?v=280"></script>
+  <script src="src/input.js?v=280"></script>
+  <script src="src/lang.js?v=280"></script>
+  <script src="src/level.js?v=280"></script>
+  <script src="src/orbroom.js?v=280"></script>
+  <script src="src/player.js?v=280"></script>
+  <script src="src/debris.js?v=280"></script>
+  <script src="src/orb.js?v=280"></script>
+  <script src="src/objects.js?v=280"></script>
+  <script src="src/gate.js?v=280"></script>
+  <script src="src/vault.js?v=280"></script>
+  <script src="src/haul.js?v=280"></script>
+  <script src="src/enemies.js?v=280"></script>
+  <script src="src/art.js?v=280"></script>
+  <script src="src/heavy.js?v=280"></script>
+  <script src="src/ink.js?v=280"></script>
+  <script src="src/library.js?v=280"></script>
+  <script src="src/sound.js?v=280"></script>
+  <script src="src/ceremony.js?v=280"></script>
+  <script src="src/opening.js?v=280"></script>
+  <script src="src/menu.js?v=280"></script>
+  <script src="src/hud.js?v=280"></script>
+  <script src="src/relics.js?v=280"></script>
+  <script src="src/main.js?v=280"></script>
+  <script src="src/backdrop.js?v=280"></script>
 </body>
 </html>

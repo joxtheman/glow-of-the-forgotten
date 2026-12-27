@@ -1,13 +1,15 @@
 // Black water, and the Inkling that crawls beside it.
 // level.ink holds pools as [x, surface, width]: touching one breaks the hero,
 // the Heavy Orb sinks in it, and the light orb must not fall in.
-// level.inklings crawl under a book-cover shell that light slides off. Only the
-// Heavy Orb, dropped on one, cracks it.
+// level.inklings crawl under a book-cover shell the light orb breaks against. The
+// Heavy Orb, dropped on one, dazes it for a moment; upgraded, it smashes it.
 const INKLING_W = 42, INKLING_H = 24;
 const INKLING_CREEP = 45;  // speed on its round
 const INKLING_HUNT = 110;  // and after the hero
-const INKLING_SIGHT = 240;
+const INKLING_SIGHT = 420;
+const INKLING_NOTICE = 220;  // how far past its own ground it already minds the hero
 const INK_SINK = 0.7;      // seconds the Heavy Orb goes down before it comes back
+const INKLING_DAZE = 2;    // seconds the plain Heavy Orb leaves one senseless
 
 const ink = {
   list: [],
@@ -20,7 +22,7 @@ const ink = {
 
   // Every Inkling whole again, at the start and after a death.
   reset() {
-    this.list = level.inklings.map((i) => ({ ...i, y: i.floor - INKLING_H, dir: -1, dead: false, diedAt: -9, clackedAt: -9 }));
+    this.list = level.inklings.map((i) => ({ ...i, y: i.floor - INKLING_H, dir: -1, dead: false, dazed: 0, diedAt: -9, clackedAt: -9 }));
     this.sinking = null;
   },
 
@@ -61,35 +63,41 @@ const ink = {
 
   crawl(i, dt) {
     const middle = i.x + INKLING_W / 2, hero = player.x + player.w / 2;
-    const sees = !player.dead && hero > i.range[0] - 30 && hero < i.range[1] + 30 &&
-                 Math.abs(hero - middle) < INKLING_SIGHT && Math.abs(player.y + player.h - i.floor) < 100;
+    // The light orb breaks against its shell, thrown at it or left in its way.
+    if (!orbs.lost && (orb.state === 'flying' || orb.state === 'resting') &&
+        touches({ x: orb.x, y: orb.y, r: orb.state === 'flying' ? ORB_FLY_RADIUS : orb.r }, i.x, i.y, INKLING_W, INKLING_H)) {
+      i.clackedAt = clock;
+      sound.play('clack');
+      orb.shatter();
+    }
+    const sees = !player.dead && hero > i.range[0] - INKLING_NOTICE && hero < i.range[1] + INKLING_NOTICE &&
+                 Math.abs(hero - middle) < INKLING_SIGHT && Math.abs(player.y + player.h - i.floor) < 150;
     if (sees && Math.abs(hero - middle) > 6) i.dir = Math.sign(hero - middle);
     i.hunting = sees;
+    if (i.dazed > 0) { // flat on its front, and harmless
+      i.dazed = Math.max(0, i.dazed - dt);
+      i.hunting = false;
+      return;
+    }
     // A fallen Heavy Orb is in its way.
     if (heavy.state === 'resting' && touches(heavy, i.x, i.y, INKLING_W, INKLING_H) && clock !== heavy.landedAt) {
       i.dir = heavy.x > middle ? -1 : 1;
     }
     i.x += i.dir * (sees ? INKLING_HUNT : INKLING_CREEP) * dt;
-    if (i.x < i.range[0]) { i.x = i.range[0]; i.dir = 1; }
-    if (i.x > i.range[1] - INKLING_W) { i.x = i.range[1] - INKLING_W; i.dir = -1; }
+    // Hunting, it waits at the end of its ground, still facing the hero.
+    if (i.x < i.range[0]) { i.x = i.range[0]; if (!sees) i.dir = 1; }
+    if (i.x > i.range[1] - INKLING_W) { i.x = i.range[1] - INKLING_W; if (!sees) i.dir = -1; }
 
     // Dropped on from above, by a throw that is still falling or has just landed.
     const struck = (heavy.state === 'flying' && heavy.vy > 150) || (heavy.state === 'resting' && heavy.landedAt === clock);
     if (struck && touches(heavy, i.x, i.y, INKLING_W, INKLING_H)) {
-      i.dead = true;
-      i.diedAt = clock;
       sound.play('squelch');
-      debris.burst(i.x, i.y, INKLING_W, INKLING_H);
+      if (vault.heavyOpened()) {
+        i.dead = true;
+        i.diedAt = clock;
+        debris.burst(i.x, i.y, INKLING_W, INKLING_H);
+      } else i.dazed = INKLING_DAZE;
       return;
-    }
-    // A thrown light orb slides off the shell.
-    if (orb.state === 'flying' && touches({ x: orb.x, y: orb.y, r: ORB_FLY_RADIUS }, i.x, i.y, INKLING_W, INKLING_H)) {
-      orb.goal = null;
-      orb.vx *= -0.3;
-      orb.vy = -220;
-      orb.y = i.y - ORB_FLY_RADIUS;
-      i.clackedAt = clock;
-      sound.play('clack');
     }
     if (playerOverlaps([i.x + 4, i.y + 4, INKLING_W - 8, INKLING_H - 4])) player.hurt();
   },
@@ -153,7 +161,7 @@ const ink = {
       }
       return;
     }
-    const step = Math.sin(time * (i.hunting ? 18 : 9) + i.range[0]);
+    const step = i.dazed > 0 ? 0 : Math.sin(time * (i.hunting ? 18 : 9) + i.range[0]);
     c.save();
     c.translate(x, y);
     c.scale(i.dir, 1);
@@ -169,7 +177,7 @@ const ink = {
     c.beginPath(); // its head, peering out
     c.arc(18, -10 + step, 8, 0, Math.PI * 2);
     c.fill();
-    c.fillStyle = i.hunting ? '#ffb0c0' : '#d9e8ff';
+    c.fillStyle = i.dazed > 0 ? '#5a6480' : i.hunting ? '#ffb0c0' : '#d9e8ff';
     for (const [ex, er] of [[17, 2.2], [23, 1.8]]) {
       c.beginPath();
       c.arc(ex, -12 + step, er, 0, Math.PI * 2);
@@ -205,6 +213,15 @@ const ink = {
       c.beginPath();
       c.arc(-4, -10, 24, Math.PI * 1.15, Math.PI * 1.85);
       c.stroke();
+    }
+    if (i.dazed > 0) { // stars going round its head
+      c.fillStyle = '#ffe3a3';
+      for (let n = 0; n < 3; n++) {
+        const a = time * 5 + (n * Math.PI * 2) / 3;
+        c.beginPath();
+        c.arc(14 + Math.cos(a) * 15, -26 + Math.sin(a) * 4, 2.5, 0, Math.PI * 2);
+        c.fill();
+      }
     }
     c.restore();
   },

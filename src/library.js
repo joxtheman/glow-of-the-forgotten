@@ -1,12 +1,19 @@
 // The Drowned Library's own set pieces, and the air of the place.
-// level.shelves: tall bookcases that the Heavy Orb knocks over into bridges.
+// level.shelves: tall bookcases that the Heavy Orb knocks over into bridges. It
+//   takes two blows, the first only rocking it; upgraded, one is enough.
 // level.pages: [x, y, width] leaves afloat that sink underfoot, unless the
-//   light of a resting orb dries them.
+//   light of a resting orb dries them. Dry or wet, none can bear the Heavy
+//   Orb: page and orb go down together.
 // level.lampSeals: switches that are reading lamps: once lit, lit for good.
 // level.books: shelves overhead that drop a book in their turn.
 const SHELF_W = 36, SHELF_FALL = 0.7;
+const SHELF_DEEP = 20;    // how thick it lies, its top level with the floor
+const SHELF_LEAN = 0.045; // how far one blow leaves it tipped
+const SHELF_RUMBLE = 0.8; // and how long it shudders
 const PAGE_HOLDS = 0.2;  // seconds a wet page bears the hero
 const PAGE_BACK = 2;     // and how long it stays under
+const PAGE_DROWN = 0.9;  // seconds to take the Heavy Orb down with it,
+const PAGE_DEPTH = 64;   // far enough for the ink to close over both
 const BOOK_WARN = 0.7, BOOK_W = 34, BOOK_H = 22, BOOK_GRAVITY = 1300;
 
 const library = {
@@ -19,29 +26,33 @@ const library = {
     this.shelves = level.shelves.map((s) => {
       const stands = [s.x, s.floor - s.height, SHELF_W, s.height];
       level.solids.push(stands);
-      return { ...s, stands, lies: [s.x, s.floor, s.height, 14], at: null, down: false };
+      return { ...s, stands, lies: [s.x, s.floor, s.height, SHELF_DEEP], at: null, down: false,
+        hits: 0, hitBy: -1, hitAt: -9 };
     });
     this.pages = level.pages.map(([x, y, w]) => {
       const rect = [x, y, w, 10];
       level.solids.push(rect);
-      return { rect, stood: 0, sunk: 0, dry: false };
+      return { rect, stood: 0, sunk: 0, dry: false, heavy: false, load: null };
     });
     this.books = level.books.map((b) => ({ ...b, y: b.top, shaking: false, falling: false }));
     this.lit = [];
   },
 
-  // After a death: whatever lies beyond the checkpoint is as it was.
+  // After a death every bookcase stands again and every page is afloat, even
+  // those behind the checkpoint: dying is never a way past them.
   reset() {
-    const safe = player.checkpoint?.x ?? 0;
     for (const s of this.shelves) {
-      if (s.x < safe) continue;
       s.at = null;
       s.down = false;
+      s.hits = 0;
+      s.hitBy = s.hitAt = -9;
       setSolid(s.lies, false);
       setSolid(s.stands, true);
     }
     for (const p of this.pages) {
       p.stood = p.sunk = 0;
+      p.heavy = false;
+      p.load = null;
       setSolid(p.rect, true);
     }
   },
@@ -52,14 +63,25 @@ const library = {
       if (s.at === null) {
         const [x, y, w, h] = s.stands, r = heavy.r + 3;
         if (heavy.state !== 'flying' || heavy.x + r < x || heavy.x - r > x + w || heavy.y + r < y || heavy.y - r > y + h) continue;
-        s.at = clock;
+        if (s.hitBy === heavy.throws) continue; // still the same blow
+        s.hitBy = heavy.throws;
         heavy.vx = -60;
+        if (++s.hits < 2 && !vault.heavyOpened()) {
+          s.hitAt = clock;
+          heavy.vx = heavy.x < s.x + SHELF_W / 2 ? -140 : 140; // thrown back off it
+          sound.play('slam');
+          sound.play('rattle');
+          debris.burst(s.x, s.floor - s.height, SHELF_W, 10);
+          continue;
+        }
+        s.at = clock;
         sound.play('topple');
       } else if (clock - s.at >= SHELF_FALL) {
         s.down = true;
         setSolid(s.stands, false);
         setSolid(s.lies, true);
         debris.burst(s.x + SHELF_W, s.floor - 8, s.height - SHELF_W, 8);
+        s.hitAt = -9;
         sound.play('slam');
       }
     }
@@ -67,9 +89,19 @@ const library = {
     for (const p of this.pages) {
       const [x, y, w] = p.rect;
       p.dry = orb.state === 'resting' && lightReaches(p.rect);
+      if (!p.sunk && heavy.state === 'resting' && Math.abs(heavy.y + heavy.r - y) < 1 &&
+          heavy.x + heavy.r > x && heavy.x - heavy.r < x + w) {
+        p.sunk = clock;
+        p.heavy = true;
+        p.load = { landedAt: heavy.landedAt, y: heavy.y, splashed: false };
+        setSolid(p.rect, false);
+        sound.play('page');
+      }
+      if (p.load) this.drown(p);
       if (p.sunk) {
         if (clock - p.sunk > PAGE_BACK && !playerOverlaps(p.rect)) {
           p.sunk = p.stood = 0;
+          p.heavy = false;
           setSolid(p.rect, true);
         }
         continue;
@@ -96,6 +128,23 @@ const library = {
     }
   },
 
+  // The Heavy Orb riding its page down, unless it is called back on the way.
+  drown(p) {
+    const load = p.load;
+    if (heavy.state !== 'resting' || heavy.landedAt !== load.landedAt) return void (p.load = null);
+    const k = Math.min(1, (clock - p.sunk) / PAGE_DROWN);
+    heavy.y = load.y + PAGE_DEPTH * k * k;
+    const pool = level.ink.find(([x, , w]) => heavy.x > x && heavy.x < x + w);
+    if (pool && !load.splashed && heavy.y + heavy.r > pool[1]) {
+      load.splashed = true;
+      ink.splash(heavy.x, pool[1]);
+    }
+    if (k === 1) {
+      p.load = null;
+      heavy.recall(); // and it finds its way back to the hand
+    }
+  },
+
   lampLit(i, touched) {
     if (touched && !this.lit.includes(i)) {
       this.lit.push(i);
@@ -112,20 +161,44 @@ const library = {
   },
 
   drawShelf(c, s) {
+    if (s.down) return this.drawFallen(c, s);
+    const k = s.at === null ? 0 : Math.min(1, (clock - s.at) / SHELF_FALL);
+    const lean = s.hits && !vault.heavyOpened() ? SHELF_LEAN : 0;
+    const shake = Math.max(0, 1 - (clock - s.hitAt) / SHELF_RUMBLE);
+    // It turns about its far foot, settling as it goes into where it will lie.
+    const down = k * k, wide = SHELF_W - (SHELF_W - SHELF_DEEP) * down;
     c.save();
-    // It turns about its foot on the far side, and lies where it lands.
-    if (s.down) {
-      c.translate(s.x, s.floor + 14);
-      c.rotate(Math.PI / 2);
-      c.translate(0, -s.height);
-      this.drawCase(c, 0, 0, 14, s.height, false);
-    } else {
-      const k = s.at === null ? 0 : Math.min(1, (clock - s.at) / SHELF_FALL);
-      c.translate(s.x + SHELF_W, s.floor);
-      c.rotate((Math.PI / 2) * k * k);
-      this.drawCase(c, -SHELF_W, -s.height, SHELF_W, s.height, true);
-    }
+    c.translate(s.x + SHELF_W * (1 - down) + Math.sin(clock * 70) * 3 * shake, s.floor + SHELF_DEEP * down);
+    c.rotate((lean + Math.sin(clock * 34) * 0.05 * shake) * (1 - down) + (Math.PI / 2) * down);
+    this.drawCase(c, -wide, -s.height, wide, s.height, true);
     c.restore();
+  },
+
+  // Laid across the gap: a plank side to walk on, its shelves now uprights,
+  // with what books stayed in it heaped between them.
+  drawFallen(c, s) {
+    const [x, y, w, h] = s.lies;
+    c.fillStyle = '#3a2819';
+    c.fillRect(x, y, w, h);
+    const colours = ['#7a2f3c', '#2f6a66', '#8a6a2e', '#3c4a7a'];
+    for (let at = x + 6, n = 0; at + 26 < x + w; at += 29, n++) {
+      for (let i = 0; i < 2; i++) { // two books lying flat, never quite square
+        c.fillStyle = colours[(n + i * 2) % colours.length];
+        c.fillRect(at + 2 + ((n + i * 3) % 4), y + h - 8 - i * 5, 17 - ((n + i) % 3) * 2, 4);
+      }
+      c.fillStyle = '#7a5634';
+      c.fillRect(at + 23, y + 5, 4, h - 8);
+    }
+    c.fillStyle = '#6b4a2c';
+    c.fillRect(x, y, w, 6); // the side that is uppermost
+    c.fillRect(x, y + h - 3, w, 3);
+    c.fillRect(x, y, 6, h);
+    c.fillRect(x + w - 6, y, 6, h);
+    c.fillStyle = '#e0bd74';
+    c.fillRect(x, y, w, 2); // lit along the edge underfoot
+    c.strokeStyle = '#1b120c';
+    c.lineWidth = 2;
+    c.strokeRect(x + 1, y + 1, w - 2, h - 2);
   },
 
   drawCase(c, x, y, w, h, books) {
@@ -150,10 +223,11 @@ const library = {
 
   drawPage(c, p, time) {
     const [x, y, w] = p.rect;
-    const k = p.sunk ? Math.min(1, (clock - p.sunk) / 0.5) : 0;
+    const k = p.sunk ? Math.min(1, (clock - p.sunk) / (p.heavy ? PAGE_DROWN : 0.5)) : 0;
     if (k === 1) return;
-    const bob = Math.sin(time * 2 + x) * 1.5 + k * 24;
-    c.globalAlpha = 1 - k;
+    // Under the Heavy Orb it keeps beneath it all the way, for the ink to hide.
+    const bob = p.heavy ? PAGE_DEPTH * k * k : Math.sin(time * 2 + x) * 1.5 + k * 24;
+    c.globalAlpha = p.heavy ? 1 : 1 - k;
     if (p.dry) {
       c.shadowColor = '#ffd97a';
       c.shadowBlur = 16;

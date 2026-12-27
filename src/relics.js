@@ -73,7 +73,7 @@ const relics = (() => {
       text.append(make('strong', t('The Heavy Orb')), make('small', t('Forged from the memories of chapter one')), make('p', t('Its weight will matter in the chapters to come.')));
       card.append(make('span', '', 'upgrade-orb'), text);
       if (vault.heavyOpened()) {
-        text.append(make('strong', '◆ ' + t('Orb upgraded · Longer throw')), make('small', t('From the sealed chest')), make('p', t(VAULT_STORY_2)));
+        text.append(make('strong', '◆ ' + t('Orb upgraded · Longer, harder throw')), make('small', t('From the sealed chest')), make('p', t(VAULT_STORY_2)));
         pages.push([card]);
       } else pages.push([card, make('small', '◇ ' + t('Upgrade waiting'), 'waiting')]);
       if (chosen === 1) shown = 2;

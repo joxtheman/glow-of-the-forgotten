@@ -503,6 +503,19 @@ const objects = {
     this.storeFragments();
   },
 
+  // For testing: every fragment found, every door open and every ending read.
+  // `before` stops short: only the levels ahead of that one are finished.
+  unlockAll(before = LEVELS.length) {
+    this.flights = [];
+    this.carried = [];
+    LEVELS.slice(0, before).forEach((data, i) => {
+      if (data.fragments) fragmentsFound[i] = data.fragments.spots.map((_, spot) => spot);
+      this.keepDoor(i);
+      this.keepEnding(i);
+    });
+    this.storeFragments();
+  },
+
   // Fragments picked up since the last save: counted, but lost with the hero.
   carried: [], // { level, spot }
 

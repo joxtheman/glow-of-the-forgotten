@@ -13,7 +13,7 @@ const menu = (() => {
   if (new URLSearchParams(location.search).has('phone')) useTouch(); // phone.html
   const isTouch = () => document.body.classList.contains('touch');
 
-  const CARDS = ['menu-home', 'menu-levels', 'menu-how', 'menu-memories', 'menu-relics', 'menu-pause', 'menu-leave', 'menu-go', 'menu-done'];
+  const CARDS = ['menu-home', 'menu-levels', 'menu-lock', 'menu-test', 'menu-how', 'menu-memories', 'menu-relics', 'menu-pause', 'menu-leave', 'menu-go', 'menu-done'];
   let card = 'menu-home';
   let finished = false; // the current level has been completed
 
@@ -103,7 +103,7 @@ const menu = (() => {
     const row = $('test-reset');
     row.hidden = false;
     const label = document.createElement('span');
-    label.textContent = t('Test: reset fragments');
+    label.textContent = t('Reset fragments');
     const button = (text, index) => {
       const b = document.createElement('button');
       b.type = 'button';
@@ -113,12 +113,85 @@ const menu = (() => {
         lockAfter(index ?? 0);
         finished = false;
         refresh();
+        $('test-done').textContent = t('Reset.');
       });
       return b;
     };
-    row.replaceChildren(label,
-      ...LEVELS.map((_, i) => button(t('L{n}', { n: i + 1 }), i)),
-      button(t('All')));
+    // Everything as a finished game has it, to try any level with every power.
+    const all = document.createElement('button');
+    all.type = 'button';
+    all.id = 'test-unlock';
+    all.textContent = t('Unlock all');
+    all.addEventListener('click', () => {
+      objects.unlockAll();
+      vault.unlock();
+      ceremony.unlock();
+      opening.unlock();
+      unlocked = objects.furthest();
+      startLevel(level.relic ? level.back : level.index); // its door stands open now
+      finished = false;
+      refresh();
+      $('test-done').textContent = t('Everything is unlocked.');
+    });
+    // One level: the hero arrives there with everything before it done, and
+    // that level and those after it still to be played.
+    const arrive = (index) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.id = 'test-unlock-' + (index + 1);
+      b.textContent = t('L{n}', { n: index + 1 });
+      b.addEventListener('click', () => {
+        objects.resetFragments(index);
+        objects.closeDoors(index);
+        objects.forgetEndings(index);
+        objects.unlockAll(index);
+        vault.unlock(index);
+        if (index >= PER_CHAPTER) ceremony.unlock(); // past the offering
+        unlocked = objects.furthest();
+        startLevel(index);
+        finished = false;
+        refresh();
+        $('test-done').textContent = t('Level {n} is ready.', { n: index + 1 });
+      });
+      return b;
+    };
+    const heading = document.createElement('span');
+    heading.textContent = t('Unlock a level');
+    row.replaceChildren(all, heading, ...LEVELS.map((_, i) => arrive(i)),
+      label, ...LEVELS.map((_, i) => button(t('L{n}', { n: i + 1 }), i)),
+      button(t('All')), ...keyRows());
+  }
+
+  // Each chapter's key and chest: take the key, open the chest with it, or put
+  // both back, which takes the upgrade away again.
+  function keyRows() {
+    const heading = document.createElement('span');
+    heading.textContent = t('Keys and chests');
+    return [heading, ...vault.all.map((_, n) => {
+      const line = document.createElement('div');
+      line.className = 'test-keys';
+      const now = vault.state(n);
+      const status = document.createElement('small');
+      status.textContent = t({ none: 'Chapter {n}: no key', key: 'Chapter {n}: key, chest locked', open: 'Chapter {n}: chest open' }[now], { n: NUMERALS[n] });
+      const button = (id, text, to, off, done) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.id = 'test-' + id + '-' + (n + 1);
+        b.textContent = t(text);
+        b.disabled = off;
+        b.addEventListener('click', () => {
+          vault.set(n, to);
+          refresh();
+          $('test-done').textContent = t(done);
+        });
+        return b;
+      };
+      line.append(status,
+        button('key', 'Get key', 'key', now !== 'none', 'Key taken. The chest is still locked.'),
+        button('open', 'Open chest', 'open', now !== 'key', 'Chest opened. The upgrade is yours.'),
+        button('relock', 'Reset key', 'none', now === 'none', 'Key reset. The upgrade is gone.'));
+      return line;
+    })];
   }
 
   let levelsFrom = 'menu-home'; // where the level map was opened from
@@ -167,7 +240,7 @@ const menu = (() => {
       if (i === VAULT_CHEST_2.level && vault.heavyOpened()) {
         const card = make('div', '', 'upgrade ember');
         const words = make('div', '');
-        words.append(make('strong', t('Orb upgraded · Longer throw')), make('small', t('From the sealed chest')), make('p', t(VAULT_STORY_2)));
+        words.append(make('strong', t('Orb upgraded · Longer, harder throw')), make('small', t('From the sealed chest')), make('p', t(VAULT_STORY_2)));
         card.append(make('span', '', 'upgrade-orb'), words);
         entry.append(card);
       }
@@ -281,6 +354,40 @@ const menu = (() => {
   onClick('show-levels', () => openLevels('menu-home'));
   onClick('pause-levels', () => openLevels('menu-pause'));
   onClick('levels-back', () => show(levelsFrom));
+  // Test tools are behind a password, asked once until the page is loaded
+  // again. Only its fingerprint is here. This keeps players out, though not
+  // anyone who reads and changes the code.
+  const WORD = 2780208320;
+  const fingerprint = (text) => [...text].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261);
+  let unbarred = false;
+  const openTest = () => {
+    $('test-done').textContent = '';
+    show('menu-test');
+  };
+  onClick('show-test', () => {
+    if (unbarred) return openTest();
+    $('lock-word').value = $('lock-wrong').textContent = '';
+    $('lock-word').placeholder = t('Password');
+    show('menu-lock');
+    $('lock-word').focus();
+  });
+  onClick('lock-back', () => show('menu-home'));
+  $('menu-lock').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (fingerprint($('lock-word').value.trim()) === WORD) {
+      unbarred = true;
+      $('lock-word').blur();
+      return openTest();
+    }
+    $('lock-wrong').textContent = t('Wrong password.');
+    $('lock-word').select();
+  });
+  // What is typed here is only typed: M, Q and H do nothing to the game.
+  $('lock-word').addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.code === 'Escape') show('menu-home');
+  });
+  onClick('test-back', () => show('menu-home'));
   const turnPage = (step) => {
     chapter = Math.max(0, Math.min(CHAPTERS - 1, chapter + step));
     drawChapter();
@@ -357,6 +464,7 @@ const menu = (() => {
     else if (card === 'menu-memories') show(memoriesFrom);
     else if (card === 'menu-how') show('menu-home');
     else if (card === 'menu-levels') show(levelsFrom);
+    else if (card === 'menu-test' || card === 'menu-lock') show('menu-home');
   });
 
   // The hero walked out of the last level there is, so far.

@@ -484,3 +484,78 @@ body:has(#menu:not([hidden]) #menu-home:not([hidden])) #toolbar { z-index: 6; }
   /* Back stays within reach while the page is read. */
   .card#menu-how #back { position: sticky; bottom: 8px; background: #1a2140; box-shadow: 0 0 0 6px rgba(19, 26, 49, 0.92); }
 }
+
+/* The test button that opens everything, apart from the resets. */
+.card #test-reset #test-unlock { border-color: #e7c27c; color: #ffe3a3; font-weight: 600; }
+/* A finished game has the Relic Room and Story buttons as well: draw the map
+   close enough on short screens that Back is still on it. */
+@media (max-height: 430px) {
+  #menu-levels:has(#relic-room:not([hidden])) .tile { height: 60px; }
+  #menu-levels #chapter-extras { margin: 3px 0; }
+  .card #chapter-extras button { padding: 2px 22px; font-size: 14px; }
+  #menu-levels:has(#relic-room:not([hidden])) .door-note { display: none; }
+}
+@media (max-height: 430px) {
+  #menu-levels:has(#relic-room:not([hidden])) .tile { gap: 0; }
+  #menu-levels:has(#relic-room:not([hidden])) .tile b { font-size: 18px; }
+}
+
+/* Test tools: a panel of their own, Unlock all above the resets. */
+#menu-test { max-width: 420px; }
+#menu-test #test-reset { flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+#menu-test #test-reset span { display: block; width: 100%; margin-top: 10px; }
+.card #menu-test #test-reset button, .card#menu-test #test-reset button { min-width: 44px; padding: 6px 10px; font-size: 13px; }
+.card#menu-test #test-reset #test-unlock { width: 220px; padding: 9px; font-size: 16px; }
+#test-done { min-height: 20px; margin: 10px 0 0; color: #ffe3a3; }
+.card#menu-test #test-back { margin-top: 6px; }
+@media (max-height: 430px) {
+  #menu-test.card.panel { padding-top: 10px; padding-bottom: 10px; }
+  #menu-test #test-reset span { margin-top: 2px; }
+  #test-done { margin-top: 4px; }
+}
+
+/* Eleven levels to a line, for unlocking and for resetting. */
+#menu-test.card.panel { max-width: 580px; width: min(580px, 96vw); }
+#menu-test #test-reset { gap: 6px; }
+.card#menu-test #test-reset button { min-width: 40px; padding: 6px 8px; }
+@media (max-height: 430px) {
+  #menu-test.card.panel { padding-top: 6px; padding-bottom: 6px; }
+  #menu-test.card.panel h2 { font-size: 20px; }
+  #menu-test.card.panel > h2::after { display: none; }
+  .card#menu-test #test-reset button { min-width: 36px; padding: 4px 6px; }
+  .card#menu-test #test-reset #test-unlock { padding: 5px; font-size: 15px; }
+  #menu-test #test-reset span { margin-top: 0; }
+  .card#menu-test #test-back { margin-top: 2px; padding: 5px; }
+}
+
+/* Test tools, centred under the main menu row and the same size as its buttons. */
+.card#menu-home #show-test { width: 125px; margin: 10px auto 0; font-size: 15px; }
+@media (max-height: 430px) { .card#menu-home { padding-bottom: 46px; } }
+
+/* A chapter's key and chest to a line: what it has, then what can be done. */
+#menu-test #test-reset .test-keys { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; width: 100%; }
+.test-keys small { min-width: 180px; text-align: right; font-size: 12px; color: #c4d3e2; }
+.card#menu-test #test-reset .test-keys button:disabled:hover { transform: none; box-shadow: none; }
+@media (max-height: 430px) {
+  #menu-test.card.panel { max-height: 98vh; padding-top: 2px; padding-bottom: 2px; }
+  #menu-test.card.panel h2 { margin: 0; font-size: 17px; }
+  #menu-test #test-reset { gap: 3px 6px; margin-top: 0; }
+  #menu-test #test-reset span { font-size: 11px; line-height: 1.2; }
+  #menu-test #test-reset .test-keys { gap: 4px; }
+  .test-keys small { font-size: 11px; }
+  .card#menu-test #test-reset button, .card#menu-test #test-reset #test-unlock { padding-top: 2px; padding-bottom: 2px; font-size: 12px; }
+  #test-done { min-height: 15px; margin: 1px 0 0; font-size: 12px; }
+  .card#menu-test #test-back { margin-top: 0; padding: 3px; font-size: 14px; }
+}
+
+/* The password in front of Test tools. */
+.card #lock-word, .card#menu-lock #lock-word { display: block; width: 220px; margin: 12px auto 0; padding: 9px 14px; border: 1px solid #8a7248; border-radius: 999px; background: #12172b; color: #f2e9d4; font: inherit; font-size: 16px; text-align: center; user-select: text; -webkit-user-select: text; touch-action: auto; }
+#lock-wrong { min-height: 18px; margin: 8px 0 0; font-size: 13px; color: #ffb0a0; }
+.card#menu-lock button { margin-top: 6px; }
+@media (max-height: 430px) {
+  .card#menu-lock h2 { margin: 0; }
+  .card#menu-lock #lock-word { margin-top: 6px; padding: 6px 14px; }
+  #lock-wrong { margin-top: 4px; }
+  .card#menu-lock button { margin-top: 4px; padding: 5px; }
+}
+#menu-lock.card.panel { width: min(340px, 92vw); }

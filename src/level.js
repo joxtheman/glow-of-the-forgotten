@@ -911,10 +911,10 @@ const LEVEL_11 = {
     { rect: [7400, 340, 30, 100], switchIndex: 4, also: 5 },
   ],
   inklings: [
-    { x: 4600, floor: 440, range: [4300, 4800] },
+    { x: 4600, floor: 440, range: [4240, 4880] },
     { x: 6300, floor: 440, range: [6200, 6370] },
     { x: 6610, floor: 440, range: [6470, 6690] },
-    { x: 7620, floor: 440, range: [7500, 7700] },
+    { x: 7620, floor: 440, range: [7460, 7700] },
   ],
   memory: {
     rect: [7700, 408, 20, 24],
@@ -937,9 +937,9 @@ const LEVEL_11 = {
     { x: 2780, y: 200, text: 'A reading lamp. It remembers your light.' },
     { x: 3230, y: 285, text: 'Wet pages sink. Your light dries them.' },
     { x: 5790, y: 180, text: 'That bookcase is taller than you. Is it steady?' },
-    { x: 4180, y: 260, text: 'Light slides off its shell.' },
+    { x: 4180, y: 260, text: 'Light breaks against its shell.' },
     { x: 4180, y: 285, text: 'Drop something heavy on it.' },
-    { x: 5000, y: 200, text: 'Two floors can fall as one.' },
+    { x: 5000, y: 200, text: 'Two floors, one beneath the other.' },
     { x: 6880, y: 230, text: 'Books fall in turn. Wait for yours.' },
   ],
 };
@@ -968,7 +968,9 @@ for (const data of LEVELS) {
 const level = {};
 // data is given only for a room that is not one of the numbered levels.
 function loadLevel(index, data = LEVELS[index]) {
-  Object.assign(level, { theme: {}, mites: [], shades: [], moths: [], chimes: [], vents: [], magpies: [], flames: [], crumbles: [], hoppers: [], movers: [], blades: [], spiders: [], tides: [], floats: [], fish: [], ice: [], icicles: [], rams: [], crystals: [], lurkers: [], springs: [], chase: null, dark: false, hiddenLamps: false, hidden: [], stillSeals: [], heavy: false, heavyPlates: [], weak: [], ink: [], inklings: [], shelves: [], pages: [], lampSeals: [], books: [], lostLight: null, testRoom: false, fragments: null, climb: null, deadlyFalls: false, relic: false }, data,
+  // Emptied first, so nothing of the level played before is ever left lying in this one.
+  for (const key in level) delete level[key];
+  Object.assign(level, { theme: {}, hazards: [], mites: [], shades: [], moths: [], chimes: [], vents: [], magpies: [], flames: [], crumbles: [], hoppers: [], movers: [], blades: [], spiders: [], tides: [], floats: [], fish: [], ice: [], icicles: [], rams: [], crystals: [], lurkers: [], springs: [], chase: null, dark: false, hiddenLamps: false, hidden: [], stillSeals: [], heavy: false, heavyPlates: [], weak: [], ink: [], inklings: [], shelves: [], pages: [], lampSeals: [], books: [], lostLight: null, testRoom: false, fragments: null, climb: null, deadlyFalls: false, relic: false }, data,
     { index, solids: [...data.solids] }); // doors add to solids, so copy it
 }
 loadLevel(0);
