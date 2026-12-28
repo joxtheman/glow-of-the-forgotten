@@ -114,12 +114,37 @@ function perched(floor, rect) {
   return !!step && Math.abs(step.y + step.r - floor) < 6 && touches(step, ...rect);
 }
 
+// A chime's bridge carries a hunter with `over` across while it is whole: this
+// is the ground open to it now. Left on the far side, it keeps to that.
+function across(c, at, lo, hi) {
+  if (!c.over) return [lo, hi];
+  const { deck, bridge: [bx, , bw] } = objects.chimes[c.over.chime];
+  if (deck[2] >= bw) return [lo, c.over.max];
+  return at >= bx + bw ? [bx + bw, c.over.max] : [lo, hi];
+}
+
+// And if the bridge draws away from under it, down it goes.
+function falls(c, at, dt) {
+  if (!c.falling) {
+    if (!c.over) return false;
+    const { deck, bridge: [bx] } = objects.chimes[c.over.chime];
+    if (at <= bx || at >= deck[0]) return false;
+    c.falling = true;
+    c.vy = 0;
+  }
+  if (c.y < level.height + 100) {
+    c.vy += 1300 * dt;
+    c.y += c.vy * dt;
+  }
+  return true;
+}
+
 // From Level 5 on a mite or hopper has `hunt`: the ground it will follow the
 // hero over. Once it has seen them it keeps after them until they leave it.
-function notices(c, at, floor, sight) {
+function notices(c, at, floor, sight, ground = c.hunt) {
   if (!c.hunt || player.dead) return false;
   const hero = player.x + player.w / 2;
-  return hero > c.hunt[0] - 20 && hero < c.hunt[1] + 20 &&
+  return hero > ground[0] - 20 && hero < ground[1] + 20 &&
          (c.hunting || Math.abs(hero - at) < sight) && inReach(floor);
 }
 
@@ -169,11 +194,11 @@ const enemies = {
         }
       }
       return { x: r.x, y: r.floor - RAM_H, floor: r.floor, min, max, seesMin, seesMax, runsMin, runsMax,
-        dir: -1, state: 'walk', t: 0, dazed: 0 };
+        dir: -1, state: 'walk', t: 0, dazed: 0, over: r.over, falling: false, vy: 0 };
     });
     this.hoppers = level.hoppers.map((h) => ({
       x: h.x, y: h.floor - HOPPER_H, floor: h.floor, min: h.range[0], max: h.range[1],
-      from: h.x, dir: -1, t: 0, dazed: 0, hunt: h.hunt, hunting: false, step: 0,
+      from: h.x, dir: -1, t: 0, dazed: 0, hunt: h.hunt, hunting: false, step: 0, over: h.over, falling: false, vy: 0,
     }));
     this.magpies = level.magpies.map((b) => ({
       x: b.x, y: b.y, homeX: b.x, homeY: b.y, sight: b.sight,
@@ -249,6 +274,7 @@ const enemies = {
       h.dazed = HOPPER_DAZE;
       h.t = 0;
     }
+    if ((!h.step || h.dazed > 0) && falls(h, h.x + HOPPER_W / 2, dt)) return;
     if (h.dazed > 0) { // knocked out of the air, and harmless
       h.dazed = Math.max(0, h.dazed - dt);
       h.y = Math.min(ground, h.y + 420 * dt);
@@ -258,20 +284,26 @@ const enemies = {
     }
     if (perched(h.floor, [h.x, h.y, HOPPER_W, HOPPER_H])) player.hurt();
     const at = h.x + HOPPER_W / 2;
-    h.hunting = notices(h, at, h.floor, HOPPER_SIGHT);
+    const open = h.hunt && across(h, at, ...h.hunt);
+    h.hunting = notices(h, at, h.floor, HOPPER_SIGHT, open);
     h.t += dt;
     if (h.t > HOPPER_REST) {
       if (!h.step) { // where this leap goes is settled as it leaves the ground
         if (h.hunting) { // onto the hero, or as near as one leap reaches
           const off = player.x + player.w / 2 - at;
           h.dir = Math.sign(off) || h.dir;
-          const [lo, hi] = h.hunt;
+          const [lo, hi] = open;
           const room = Math.max(0, h.dir > 0 ? hi - HOPPER_W - h.from : h.from - lo);
           h.step = h.dir * Math.min(HOPPER_REACH, Math.abs(off), room) || h.dir * 0.01;
         } else {
           if (h.from < h.min) h.dir = 1; // back to its own patch
           if (h.from > h.max - HOPPER_W) h.dir = -1;
           h.step = h.dir * HOPPER_REACH;
+          if (h.over) { // never a leap off the ground it has
+            const to = Math.max(open[0], Math.min(open[1] - HOPPER_W, h.from + h.step));
+            h.step = to - h.from;
+            if (!h.step) { h.dir = -h.dir; h.step = 0.01 * h.dir; }
+          }
         }
       }
       const k = Math.min(1, (h.t - HOPPER_REST) / HOPPER_LEAP);
@@ -377,14 +409,17 @@ const enemies = {
       r.dazed = RAM_DAZE;
       r.state = 'walk';
     }
+    if (falls(r, r.x + RAM_W / 2, dt)) return;
     if (r.dazed > 0) {
       r.dazed = Math.max(0, r.dazed - dt);
       return;
     }
+    const open = (lo, hi) => across(r, r.x + RAM_W / 2, lo, hi);
     const step = (speed) => { // false once it has reached the end of its ground
       r.x += r.dir * speed * dt;
       const charging = speed === RAM_CHARGE;
-      const x = Math.max(charging ? r.runsMin : r.min, Math.min((charging ? r.runsMax : r.max) - RAM_W, r.x));
+      const [lo, hi] = open(charging ? r.runsMin : r.min, charging ? r.runsMax : r.max);
+      const x = Math.max(lo, Math.min(hi - RAM_W, r.x));
       const free = x === r.x;
       r.x = x;
       return free;
@@ -393,7 +428,7 @@ const enemies = {
     // Anyone on its ground, jumping or not, is hunted until they leave it.
     const feet = player.y + player.h;
     const under = orbUnderfoot(), aloft = under && under.y + under.r < r.floor - 6;
-    const prey = !player.dead && !aloft && middle > r.seesMin && middle < r.seesMax &&
+    const prey = !player.dead && !aloft && middle > r.seesMin && middle < Math.max(r.seesMax, open(r.min, r.max)[1]) &&
                  feet > r.floor - 160 && feet < r.floor + 30;
     const takeAim = () => {
       r.dir = Math.sign(dx) || r.dir;
@@ -403,6 +438,8 @@ const enemies = {
     r.t += dt;
     if (r.state === 'walk') {
       if (!step(RAM_WALK)) r.dir = -r.dir;
+      // Over the bridge and with it still there, it makes for home.
+      if (r.over && r.x > r.max - RAM_W && open(r.min, r.max)[0] === r.min) r.dir = -1;
       if (prey) takeAim();
     } else if (!prey) { // the hero has got away
       r.state = 'walk';

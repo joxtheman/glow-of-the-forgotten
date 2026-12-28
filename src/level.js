@@ -415,7 +415,7 @@ const LEVEL_5 = {
   // Leapers: sit, then spring along their patch. They can be run under.
   hoppers: [
     { x: 2130, floor: 440, range: [1900, 2230], hunt: [1790, 2430] },
-    { x: 4300, floor: 440, range: [4250, 4640], hunt: [3600, 4780] }, // well off the lamp
+    { x: 4300, floor: 440, range: [4250, 4640], hunt: [3600, 4780], over: { chime: 0, max: 5300 } }, // well off the lamp
   ],
   shades: [{ x: 3050, y: 300, range: [2630, 3670] }], // lamp to lamp, in reach of a throw from the near side
   chimes: [{ x: 4940, y: 260, time: 2.6, bridge: [4780, 440, 300, 14] }],
@@ -668,7 +668,7 @@ const LEVEL_8 = {
   springs: [[1665, 432, 56], [3500, 432, 56], [5690, 432, 56], [7310, 432, 56]],
   crumbles: [[2780, 440, 90, 16], [2970, 440, 90, 16], [6900, 440, 90, 16], [7090, 440, 90, 16]],
   chimes: [{ x: 4860, y: 270, time: 3, bridge: [4660, 440, 400, 14] }],
-  rams: [{ x: 4400, floor: 440, range: [3965, 4640] }],
+  rams: [{ x: 4400, floor: 440, range: [3965, 4640], over: { chime: 0, max: 5760 } }],
   icicles: [{ x: 5370, y: 240, floor: 440 }, { x: 5500, y: 240, floor: 440 }],
   memory: {
     rect: [7500, 268, 20, 24],
