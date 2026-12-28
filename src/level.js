@@ -912,7 +912,7 @@ const LEVEL_11 = {
   ],
   inklings: [
     { x: 4600, floor: 440, range: [4240, 4880], hunt: [3990, 5150] }, // from stack to stack
-    { x: 6300, floor: 440, range: [6200, 6370] },
+    { x: 6300, floor: 440, range: [6200, 6370], across: { shelf: 0, min: 5450 } }, // over the fallen case
     { x: 6610, floor: 440, range: [6470, 6690] },
     { x: 7620, floor: 440, range: [7460, 7700], hunt: [7430, 7800], through: { door: 3, min: 6940 } },
   ],

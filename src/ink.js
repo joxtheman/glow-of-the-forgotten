@@ -84,6 +84,8 @@ const ink = {
 
   crawl(i, dt) {
     const middle = i.x + INKLING_W / 2, hero = player.x + player.w / 2;
+    // No perch on an orb lying on its ground saves the hero from it.
+    if (i.dazed <= 0 && perched(i.floor, [i.x, i.y, INKLING_W, INKLING_H])) player.hurt();
     // The light orb breaks against its shell, thrown at it or left in its way.
     if (!orbs.lost && (orb.state === 'flying' || orb.state === 'resting') &&
         touches({ x: orb.x, y: orb.y, r: orb.state === 'flying' ? ORB_FLY_RADIUS : orb.r }, i.x, i.y, INKLING_W, INKLING_H)) {
@@ -101,8 +103,14 @@ const ink = {
       if (door.open) { lo = i.through.min; called = true; }
       else if (middle < at + wide / 2) { lo = i.through.min; hi = at; }
     }
+    // A bookcase knocked down is a bridge to it as well, up to any shut door.
+    if (i.across && library.shelves[i.across.shelf].down) {
+      const [at, , wide] = objects.doors[2].rect, shut = !objects.doors[2].open;
+      lo = shut && middle > at + wide / 2 ? at + wide : i.across.min;
+      called = true;
+    }
     const sees = !player.dead && hero > lo - INKLING_NOTICE && hero < hi + INKLING_NOTICE &&
-                 (called || i.hunting || Math.abs(hero - middle) < INKLING_SIGHT) && Math.abs(player.y + player.h - i.floor) < 150;
+                 (called || i.hunting || Math.abs(hero - middle) < INKLING_SIGHT) && inReach(i.floor);
     if (sees && Math.abs(hero - middle) > 6) i.dir = Math.sign(hero - middle);
     else if (!sees && i.x < i.range[0]) i.dir = 1; // back to its own patch
     else if (!sees && i.x > i.range[1] - INKLING_W) i.dir = -1;
@@ -119,7 +127,10 @@ const ink = {
       if (!sees) i.dir = -toward;
       else blocked = i.dir === toward;
     }
-    if (!blocked) i.x += i.dir * (sees ? INKLING_HUNT : INKLING_CREEP) * dt;
+    // Right under the hero it stands still, not shuffling to and fro.
+    let go = (sees ? INKLING_HUNT : INKLING_CREEP) * dt;
+    if (sees) go = Math.min(go, Math.max(0, (hero - middle) * i.dir));
+    if (!blocked) i.x += i.dir * go;
     // Hunting, it waits at the end of its ground, still facing the hero.
     if (i.x < lo) { i.x = lo; if (!sees) i.dir = 1; }
     if (i.x > hi - INKLING_W) { i.x = hi - INKLING_W; if (!sees) i.dir = -1; }

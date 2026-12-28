@@ -90,13 +90,37 @@ function keepOut(s, x, y, radius) {
   s.lit = true;
 }
 
+// The resting orb the hero is standing on, if they are on one.
+function orbUnderfoot() {
+  if (player.dead || !player.grounded) return undefined;
+  const feet = player.y + player.h, middle = player.x + player.w / 2;
+  return [orb, heavy].find((s) => s.state === 'resting' && Math.abs(feet - (s.y - s.r)) < 1 &&
+    Math.abs(middle - s.x) < s.r + player.w / 2);
+}
+
+// Whether the hero is where a creature walking at this height could get at
+// them. Anyone below its ground, or up on an orb that hangs in the air over
+// it, is not, and it gives up the chase.
+function inReach(floor) {
+  const feet = player.y + player.h, step = orbUnderfoot();
+  if (step && step.y + step.r < floor - 6) return false;
+  return feet < floor + 30 && feet > floor - 150;
+}
+
+// An orb lying on the ground is no such refuge: standing on it, the hero is
+// caught by a creature that comes up against it.
+function perched(floor, rect) {
+  const step = orbUnderfoot();
+  return !!step && Math.abs(step.y + step.r - floor) < 6 && touches(step, ...rect);
+}
+
 // From Level 5 on a mite or hopper has `hunt`: the ground it will follow the
 // hero over. Once it has seen them it keeps after them until they leave it.
 function notices(c, at, floor, sight) {
   if (!c.hunt || player.dead) return false;
   const hero = player.x + player.w / 2;
   return hero > c.hunt[0] - 20 && hero < c.hunt[1] + 20 &&
-         (c.hunting || Math.abs(hero - at) < sight) && Math.abs(player.y + player.h - floor) < 150;
+         (c.hunting || Math.abs(hero - at) < sight) && inReach(floor);
 }
 
 const enemies = {
@@ -232,6 +256,7 @@ const enemies = {
       h.step = 0;
       return;
     }
+    if (perched(h.floor, [h.x, h.y, HOPPER_W, HOPPER_H])) player.hurt();
     const at = h.x + HOPPER_W / 2;
     h.hunting = notices(h, at, h.floor, HOPPER_SIGHT);
     h.t += dt;
@@ -367,7 +392,8 @@ const enemies = {
     const middle = player.x + player.w / 2, dx = middle - (r.x + RAM_W / 2);
     // Anyone on its ground, jumping or not, is hunted until they leave it.
     const feet = player.y + player.h;
-    const prey = !player.dead && middle > r.seesMin && middle < r.seesMax &&
+    const under = orbUnderfoot(), aloft = under && under.y + under.r < r.floor - 6;
+    const prey = !player.dead && !aloft && middle > r.seesMin && middle < r.seesMax &&
                  feet > r.floor - 160 && feet < r.floor + 30;
     const takeAim = () => {
       r.dir = Math.sign(dx) || r.dir;
@@ -422,11 +448,13 @@ const enemies = {
       else if (l.x + LURKER_W / 2 < at + wide / 2) { lo = l.through.min; hi = at; }
     }
     const inside = middle > lo - 10 && middle < hi + 10;
-    const sees = called ? inside : Math.abs(dx) < LURKER_SIGHT;
-    l.roused = inside && (l.roused || sees);
+    const floor = l.y + LURKER_H, near = inReach(floor);
+    const sees = near && (called ? inside : Math.abs(dx) < LURKER_SIGHT);
+    l.roused = near && inside && (l.roused || sees);
+    if (perched(floor, [l.x, l.y, LURKER_W, LURKER_H])) player.hurt();
     if ((l.roused || sees) && Math.abs(dx) > 2) {
       l.facing = Math.sign(dx);
-      l.x = Math.max(lo, Math.min(hi - LURKER_W, l.x + l.facing * LURKER_SPEED * dt));
+      l.x = Math.max(lo, Math.min(hi - LURKER_W, l.x + l.facing * Math.min(Math.abs(dx), LURKER_SPEED * dt)));
     }
     if (playerOverlaps([l.x + 4, l.y + 5, LURKER_W - 8, LURKER_H - 5])) player.hurt();
   },
@@ -478,8 +506,11 @@ const enemies = {
       const at = m.x + MITE_W / 2, off = player.x + player.w / 2 - at;
       m.hunting = notices(m, at, m.y + MITE_H, MITE_SIGHT);
       if (m.hunting && Math.abs(off) > 6) m.dir = Math.sign(off);
+      if (perched(m.y + MITE_H, rect)) player.hurt();
       if (orb.state === 'resting' && touches(orb, ...rect)) m.dir = at < orb.x ? -1 : 1;
-      m.x += m.dir * (m.hunting ? MITE_HUNT : MITE_SPEED) * dt;
+      let go = (m.hunting ? MITE_HUNT : MITE_SPEED) * dt;
+      if (m.hunting) go = Math.min(go, Math.max(0, off * m.dir));
+      m.x += m.dir * go;
       const [lo, hi] = m.hunt ?? [m.min, m.max];
       m.x = Math.max(lo, Math.min(hi - MITE_W, m.x));
       // Left alone it walks its own patch, and back to it after a chase.
