@@ -160,7 +160,7 @@ const LEVEL_2 = {
     { x: 2480, y: 290, text: 'Or throw the orb right at it.' },
     { x: 3660, y: 230, text: 'A dazed mite stays dazed' },
     { x: 3660, y: 255, text: 'after you call your orb back.' },
-    { x: 4830, y: 200, text: 'A mite will break a resting orb.' },
+    { x: 4830, y: 200, text: 'A mite that walks into your orb reels.' },
   ],
 };
 

@@ -107,7 +107,41 @@ function inReach(floor) {
   return feet < floor + 30 && feet > floor - 150;
 }
 
-// What a ground creature does on meeting a resting orb. A plain orb breaks
+// Ground creatures come in two kinds, and the kind says what an orb can do.
+// Soft ones (mite, hopper, ram) are dazed by it and never harm it. Hard ones,
+// with a shell or thick hide (turtle, mine creature), are never dazed by its
+// light, and harm it.
+const BUMP_DAZE = 3;   // seconds a soft creature reels from walking into an orb
+const TURN_BACK = 1.5; // and afterwards walks away from it, minding nobody
+
+// The resting orb a creature has come up against. Stood on, it is met as wide
+// as the hero's feet, so that the creature comes to the orb before them.
+function against(s, rect) {
+  if (s.state !== 'resting') return false;
+  if (s === heavy && heavy.landedAt === clock) return false; // that is the blow itself
+  const r = orbUnderfoot() === s ? player.w / 2 + 2 : s.r;
+  return touches({ x: s.x, y: s.y, r }, ...rect);
+}
+
+// True when a soft creature has just walked into an orb and gone down. An orb
+// the hero stands on shelters nobody: it reaches them instead.
+function reels(creature, rect, dt) {
+  creature.away = Math.max(0, creature.away - dt);
+  for (const s of [orb, heavy]) {
+    if (!against(s, rect)) continue;
+    if (orbUnderfoot() === s) {
+      player.hurt();
+      continue;
+    }
+    creature.dir = Math.sign(rect[0] + rect[2] / 2 - s.x) || 1;
+    if (creature.away > 0) continue; // only just up, and backing off
+    creature.dazed = BUMP_DAZE;
+    return true;
+  }
+  return false;
+}
+
+// What a hard one does on meeting a resting orb. A plain orb breaks
 // against it. An upgraded one holds the creature fast while it stands between
 // it and the hero, and is fouled by it: black and deadly in a moment. Once the
 // hero is over on its side the creature lets go, and the orb heals.
@@ -117,11 +151,7 @@ const ORB_SAFE = 0.3;   // gone black, it kills until it has healed this far
 
 function meets(creature, rect) {
   for (const s of [orb, heavy]) {
-    // Stood on, it is met as wide as the hero's feet, so that the creature
-    // comes to the orb before it comes to them.
-    const r = orbUnderfoot() === s ? player.w / 2 + 2 : s.r;
-    if (s.state !== 'resting' || !touches({ x: s.x, y: s.y, r }, ...rect)) continue;
-    if (s === heavy && heavy.landedAt === clock) continue; // that is the blow itself
+    if (!against(s, rect)) continue;
     if (!(s === orb ? vault.opened() : vault.heavyOpened())) {
       s.shatter();
       continue;
@@ -210,7 +240,7 @@ function falls(c, at, dt) {
 // From Level 5 on a mite or hopper has `hunt`: the ground it will follow the
 // hero over. Once it has seen them it keeps after them until they leave it.
 function notices(c, at, floor, sight, ground = c.hunt) {
-  if (!c.hunt || player.dead) return false;
+  if (!c.hunt || c.away > 0 || player.dead) return false;
   const hero = player.x + player.w / 2;
   return hero > ground[0] - 20 && hero < ground[1] + 20 &&
          (c.hunting || Math.abs(hero - at) < sight) && inReach(floor);
@@ -236,7 +266,7 @@ const enemies = {
   reset() {
     this.wasFlying = false;
     this.mites = level.mites.map((m) => ({
-      x: m.x, y: m.floor - MITE_H, min: m.range[0], max: m.range[1], hunt: m.hunt, hunting: false, dir: -1, dazed: 0,
+      x: m.x, y: m.floor - MITE_H, min: m.range[0], max: m.range[1], hunt: m.hunt, hunting: false, dir: -1, dazed: 0, away: 0,
     }));
     this.shades = level.shades.map((s) => ({
       x: s.x, y: s.y, homeX: s.x, homeY: s.y, min: s.range[0], max: s.range[1], lit: false,
@@ -262,11 +292,11 @@ const enemies = {
         }
       }
       return { x: r.x, y: r.floor - RAM_H, floor: r.floor, min, max, seesMin, seesMax, runsMin, runsMax,
-        dir: -1, state: 'walk', t: 0, dazed: 0, over: r.over, falling: false, vy: 0 };
+        dir: -1, state: 'walk', t: 0, dazed: 0, away: 0, over: r.over, falling: false, vy: 0 };
     });
     this.hoppers = level.hoppers.map((h) => ({
       x: h.x, y: h.floor - HOPPER_H, floor: h.floor, min: h.range[0], max: h.range[1],
-      from: h.x, dir: -1, t: 0, dazed: 0, hunt: h.hunt, hunting: false, step: 0, over: h.over, falling: false, vy: 0,
+      from: h.x, dir: -1, t: 0, dazed: 0, hunt: h.hunt, hunting: false, step: 0, away: 0, over: h.over, falling: false, vy: 0,
     }));
     this.magpies = level.magpies.map((b) => ({
       x: b.x, y: b.y, homeX: b.x, homeY: b.y, sight: b.sight,
@@ -345,13 +375,14 @@ const enemies = {
     if ((!h.step || h.dazed > 0) && falls(h, h.x + HOPPER_W / 2, dt)) return;
     if (h.dazed > 0) { // knocked out of the air, and harmless
       h.dazed = Math.max(0, h.dazed - dt);
+      h.away = TURN_BACK;
       h.y = Math.min(ground, h.y + 420 * dt);
       h.from = h.x;
       h.step = 0;
       return;
     }
-    if (stuck(h, [h.x, h.y, HOPPER_W, HOPPER_H], [h.x + 3, h.y + 4, HOPPER_W - 6, HOPPER_H - 4])) {
-      h.t = h.step = 0; // hanging on wherever it met the orb
+    if (reels(h, [h.x, h.y, HOPPER_W, HOPPER_H], dt)) {
+      h.t = h.step = 0;
       h.from = h.x;
       return;
     }
@@ -487,9 +518,10 @@ const enemies = {
     if (falls(r, r.x + RAM_W / 2, dt)) return;
     if (r.dazed > 0) {
       r.dazed = Math.max(0, r.dazed - dt);
+      r.away = TURN_BACK;
       return;
     }
-    if (stuck(r, [r.x, r.y, RAM_W, RAM_H], [r.x + 4, r.y + 5, RAM_W - 8, RAM_H - 5])) {
+    if (reels(r, [r.x, r.y, RAM_W, RAM_H], dt)) {
       r.state = 'walk';
       return;
     }
@@ -507,7 +539,7 @@ const enemies = {
     // Anyone on its ground, jumping or not, is hunted until they leave it.
     const feet = player.y + player.h;
     const under = orbUnderfoot(), aloft = under && under.y + under.r < r.floor - 6;
-    const prey = !player.dead && !aloft && middle > r.seesMin && middle < Math.max(r.seesMax, open(r.min, r.max)[1]) &&
+    const prey = !player.dead && !aloft && !(r.away > 0) && middle > r.seesMin && middle < Math.max(r.seesMax, open(r.min, r.max)[1]) &&
                  feet > r.floor - 160 && feet < r.floor + 30;
     const takeAim = () => {
       r.dir = Math.sign(dx) || r.dir;
@@ -617,12 +649,13 @@ const enemies = {
       }
       if (m.dazed > 0) {
         m.dazed = Math.max(0, m.dazed - dt);
+        m.away = TURN_BACK;
         continue;
       }
       const at = m.x + MITE_W / 2, off = player.x + player.w / 2 - at;
       m.hunting = notices(m, at, m.y + MITE_H, MITE_SIGHT);
       if (m.hunting && Math.abs(off) > 6) m.dir = Math.sign(off);
-      if (stuck(m, rect, [m.x + 3, m.y + 4, MITE_W - 6, MITE_H - 4])) continue;
+      if (reels(m, rect, dt)) continue;
       let go = (m.hunting ? MITE_HUNT : MITE_SPEED) * dt;
       if (m.hunting) go = Math.min(go, Math.max(0, off * m.dir));
       m.x += m.dir * go;
