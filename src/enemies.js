@@ -108,9 +108,9 @@ function inReach(floor) {
 }
 
 // Ground creatures come in two kinds, and the kind says what an orb can do.
-// Soft ones (mite, hopper, ram) are dazed by it and never harm it. Hard ones,
-// with a shell or thick hide (turtle, mine creature), are never dazed by its
-// light, and harm it.
+// Soft ones (mite, hopper) are dazed by it and never harm it. Hard ones, with
+// a shell, thick hide or horns (turtle, mine creature, ram), are never dazed
+// by its light, and harm it.
 const BUMP_DAZE = 3;   // seconds a soft creature reels from walking into an orb
 const TURN_BACK = 1.5; // and afterwards walks away from it, minding nobody
 
@@ -119,7 +119,7 @@ const TURN_BACK = 1.5; // and afterwards walks away from it, minding nobody
 function against(s, rect) {
   if (s.state !== 'resting') return false;
   if (s === heavy && heavy.landedAt === clock) return false; // that is the blow itself
-  const r = orbUnderfoot() === s ? player.w / 2 + 2 : s.r;
+  const r = orbUnderfoot() === s ? Math.max(s.r, player.w / 2 + 2) : s.r;
   return touches({ x: s.x, y: s.y, r }, ...rect);
 }
 
@@ -292,7 +292,7 @@ const enemies = {
         }
       }
       return { x: r.x, y: r.floor - RAM_H, floor: r.floor, min, max, seesMin, seesMax, runsMin, runsMax,
-        dir: -1, state: 'walk', t: 0, dazed: 0, away: 0, over: r.over, falling: false, vy: 0 };
+        dir: -1, state: 'walk', t: 0, dazed: 0, over: r.over, falling: false, vy: 0 };
     });
     this.hoppers = level.hoppers.map((h) => ({
       x: h.x, y: h.floor - HOPPER_H, floor: h.floor, min: h.range[0], max: h.range[1],
@@ -511,17 +511,16 @@ const enemies = {
       r.t += dt;
       return;
     }
-    if (thrown && r.dazed <= 0 && touches({ x: orb.x, y: orb.y, r: ORB_FLY_RADIUS + MITE_AIM }, r.x, r.y, RAM_W, RAM_H)) {
-      r.dazed = RAM_DAZE;
-      r.state = 'walk';
+    // Its horns burst a thrown light. Only the heavy orb dazes it.
+    if (orb.state === 'flying' && touches({ x: orb.x, y: orb.y, r: ORB_FLY_RADIUS }, r.x, r.y, RAM_W, RAM_H)) {
+      orb.shatter();
     }
     if (falls(r, r.x + RAM_W / 2, dt)) return;
     if (r.dazed > 0) {
       r.dazed = Math.max(0, r.dazed - dt);
-      r.away = TURN_BACK;
       return;
     }
-    if (reels(r, [r.x, r.y, RAM_W, RAM_H], dt)) {
+    if (stuck(r, [r.x, r.y, RAM_W, RAM_H], [r.x + 4, r.y + 5, RAM_W - 8, RAM_H - 5])) {
       r.state = 'walk';
       return;
     }
@@ -539,7 +538,7 @@ const enemies = {
     // Anyone on its ground, jumping or not, is hunted until they leave it.
     const feet = player.y + player.h;
     const under = orbUnderfoot(), aloft = under && under.y + under.r < r.floor - 6;
-    const prey = !player.dead && !aloft && !(r.away > 0) && middle > r.seesMin && middle < Math.max(r.seesMax, open(r.min, r.max)[1]) &&
+    const prey = !player.dead && !aloft && middle > r.seesMin && middle < Math.max(r.seesMax, open(r.min, r.max)[1]) &&
                  feet > r.floor - 160 && feet < r.floor + 30;
     const takeAim = () => {
       r.dir = Math.sign(dx) || r.dir;

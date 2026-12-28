@@ -624,6 +624,7 @@ const LEVEL_7 = {
     { x: 40, y: 325, text: 'Only a golden light is warm enough to melt it.' },
     { x: 700, y: 170, text: 'Listen for the crack above.' },
     { x: 2430, y: 250, text: 'It charges at what it sees.' },
+    { x: 2430, y: 275, text: 'Its horns break your light.' },
     { x: 3300, y: 180, text: 'Ring the bell, and rise on the wind.' },
     { x: 5370, y: 190, text: 'A high road, for a light that lingers.' },
   ],
