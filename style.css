@@ -481,8 +481,9 @@ body:has(#menu:not([hidden]) #menu-home:not([hidden])) #toolbar { z-index: 6; }
   #menu-how td { line-height: 1.25; }
   #menu-how section:last-child { flex-grow: 1.15; }
   #menu-how .pages { margin-top: 4px; }
-  /* Back stays within reach while the page is read. */
-  .card#menu-how #back { position: sticky; bottom: 8px; background: #1a2140; box-shadow: 0 0 0 6px rgba(19, 26, 49, 0.92); }
+  /* Back sits beside the title, where it covers nothing. */
+  #menu-how.card.panel { position: relative; }
+  .card#menu-how #back { position: absolute; top: 9px; right: 14px; width: auto; min-width: 0; min-height: 28px; margin: 0; padding: 3px 20px; font-size: 13px; }
 }
 
 /* The test button that opens everything, apart from the resets. */
