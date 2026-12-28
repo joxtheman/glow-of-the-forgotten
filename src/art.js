@@ -666,7 +666,8 @@ const art = (() => {
         const dazed = m.dazed > 0;
         ctx.save();
         ctx.translate(m.x + MITE_W / 2, m.y + MITE_H);
-        ctx.scale(m.dir, 1);
+        // Awake, its eye is on the hero whichever way it is walking.
+        ctx.scale(dazed ? m.dir : Math.sign(player.x + player.w / 2 - m.x - MITE_W / 2) || m.dir, 1);
         for (let i = -1; i <= 1; i++) { // legs, curled up while dazed
           const step = dazed ? 0 : Math.sin(time * 14 + i * 2) * 3;
           shape(ctx, [[i * 9 - 3, -7], [i * 9 + step, 0], [i * 9 + 3, -7]], INK);

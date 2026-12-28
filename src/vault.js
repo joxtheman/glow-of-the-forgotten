@@ -32,7 +32,8 @@ try { vaultSaved = JSON.parse(localStorage.getItem(VAULT_SAVE)) || {}; } catch {
 
 // How far a resting orb's light reaches.
 function lightRadius() {
-  return config.lightRadius + (vault.opened() ? VAULT_LIGHT : 0);
+  // Fouled, its light goes out with it.
+  return (config.lightRadius + (vault.opened() ? VAULT_LIGHT : 0)) * (1 - orb.rot);
 }
 
 const vault = {

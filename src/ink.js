@@ -2,7 +2,7 @@
 // level.ink holds pools as [x, surface, width]: touching one breaks the hero,
 // the Heavy Orb sinks in it, and the light orb must not fall in. Over a pool
 // the ink pulls at a floating orb: it still shines, but bears no weight.
-// level.inklings crawl under a book-cover shell the light orb breaks against. The
+// level.inklings crawl under a book-cover shell no thrown light gets through. The
 // Heavy Orb, dropped on one, dazes it for a moment; upgraded, it smashes it.
 const INKLING_W = 42, INKLING_H = 24;
 const INKLING_CREEP = 45;  // speed on its round
@@ -84,11 +84,9 @@ const ink = {
 
   crawl(i, dt) {
     const middle = i.x + INKLING_W / 2, hero = player.x + player.w / 2;
-    // No perch on an orb lying on its ground saves the hero from it.
-    if (i.dazed <= 0 && perched(i.floor, [i.x, i.y, INKLING_W, INKLING_H])) player.hurt();
-    // The light orb breaks against its shell, thrown at it or left in its way.
-    if (!orbs.lost && (orb.state === 'flying' || orb.state === 'resting') &&
-        touches({ x: orb.x, y: orb.y, r: orb.state === 'flying' ? ORB_FLY_RADIUS : orb.r }, i.x, i.y, INKLING_W, INKLING_H)) {
+    // The light orb thrown at its shell does not get through.
+    if (!orbs.lost && orb.state === 'flying' &&
+        touches({ x: orb.x, y: orb.y, r: ORB_FLY_RADIUS }, i.x, i.y, INKLING_W, INKLING_H)) {
       i.clackedAt = clock;
       sound.play('clack');
       orb.shatter();
@@ -120,17 +118,11 @@ const ink = {
       i.hunting = false;
       return;
     }
-    // A fallen Heavy Orb is in its way: hunting, it waits against it.
-    let blocked = false;
-    if (heavy.state === 'resting' && touches(heavy, i.x, i.y, INKLING_W, INKLING_H) && clock !== heavy.landedAt) {
-      const toward = Math.sign(heavy.x - middle) || 1;
-      if (!sees) i.dir = -toward;
-      else blocked = i.dir === toward;
-    }
+    if (stuck(i, [i.x, i.y, INKLING_W, INKLING_H], [i.x + 4, i.y + 4, INKLING_W - 8, INKLING_H - 4])) return;
     // Right under the hero it stands still, not shuffling to and fro.
     let go = (sees ? INKLING_HUNT : INKLING_CREEP) * dt;
     if (sees) go = Math.min(go, Math.max(0, (hero - middle) * i.dir));
-    if (!blocked) i.x += i.dir * go;
+    i.x += i.dir * go;
     // Hunting, it waits at the end of its ground, still facing the hero.
     if (i.x < lo) { i.x = lo; if (!sees) i.dir = 1; }
     if (i.x > hi - INKLING_W) { i.x = hi - INKLING_W; if (!sees) i.dir = -1; }

@@ -15,6 +15,11 @@ const heavy = {
   r: ORB_FLY_RADIUS,
   broken: [], // weak floors gone until the hero is back at a checkpoint
   spent: false, // this throw has broken its floor
+  rot: 0,
+  fouled: false,
+  black: false,
+  tainted: false,
+  reforms: 0,   // until a broken one is whole again
   throws: 0, // so that one throw strikes a thing only once
   landedAt: -9,
 
@@ -22,6 +27,8 @@ const heavy = {
     this.state = 'held';
     this.r = ORB_FLY_RADIUS;
     this.vx = this.vy = 0;
+    this.rot = 0;
+    this.black = this.tainted = false;
     for (const rect of this.broken) if (level.weak.includes(rect)) setSolid(rect, true);
     this.broken = [];
   },
@@ -69,6 +76,15 @@ const heavy = {
     return { point: { x: ghost.x, y: ghost.y }, points };
   },
 
+  // Plain, a creature walking into it breaks it; it is soon back in hand.
+  shatter() {
+    debris.breakOrb(this.x, this.y);
+    sound.play('orbBreak');
+    this.state = 'broken';
+    this.r = ORB_FLY_RADIUS;
+    this.reforms = ORB_REFORMS;
+  },
+
   recall() {
     this.state = 'returning';
     this.r = ORB_FLY_RADIUS;
@@ -79,6 +95,13 @@ const heavy = {
     const mine = orbs.selected === 'heavy';
     const throwPressed = mine && input.consumeThrow();
     const recallPressed = mine && input.consumeRecall();
+    if (this.state === 'broken') {
+      if ((this.reforms -= dt) <= 0) {
+        this.state = 'held';
+        sound.play('reform');
+      }
+      return;
+    }
     if (this.state === 'held') {
       const velocity = throwPressed && this.aim();
       if (velocity) {
@@ -89,7 +112,10 @@ const heavy = {
       }
       return;
     }
-    if (recallPressed) this.recall();
+    if (recallPressed) {
+      this.tainted = this.black;
+      this.recall();
+    }
     if (this.state === 'flying') {
       const { floor, speed } = heavyStep(this, dt);
       // The first floor takes a hard fall to break. Past that the plain orb has
@@ -104,6 +130,7 @@ const heavy = {
       const to = orb.origin();
       const far = Math.hypot(to.x - this.x, to.y - this.y), travel = HEAVY_RECALL * dt;
       if (far <= travel + 8) {
+        if (this.tainted) return player.hurt();
         this.state = 'held';
         sound.play('catch');
         return;
@@ -163,7 +190,7 @@ const heavy = {
       c.fillStyle = s.pressed ? '#ffb070' : '#b85a2c';
       c.fillRect(x, y + down, w, h - down);
     });
-    if (!level.heavy || player.dead) return;
+    if (!level.heavy || player.dead || this.state === 'broken') return;
     if (this.state === 'held') {
       if (orbs.selected !== 'heavy') return;
       const { x, y } = orb.hand();
@@ -171,6 +198,7 @@ const heavy = {
       return;
     }
     drawEmberOrb(c, this.x, this.y, this.r, time);
+    drawRot(c, this.x, this.y, this.r, this.rot, time);
     const since = clock - this.landedAt;
     if (this.state === 'resting' && since >= 0 && since < 0.35) { // the thud
       const k = since / 0.35;

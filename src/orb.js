@@ -13,6 +13,10 @@ const orb = {
   state: 'held',
   x: 0, y: 0, vx: 0, vy: 0,
   r: ORB_FLY_RADIUS,
+  rot: 0,  // how far creatures clinging to it have fouled it, 0 to 1
+  fouled: false,
+  black: false, // gone all the way, and deadly
+  tainted: false, // and called back before it was clean again
   heat: 0, // how far it has melted, 0 to 1; kept until it is back in hand
   fired: false, // whether fire is at it just now
   pooled: false, // and whether it lies on the fire's mouth
@@ -20,6 +24,8 @@ const orb = {
   reset() {
     this.state = 'held';
     this.heat = 0;
+    this.rot = 0;
+    this.black = this.tainted = false;
     this.r = ORB_FLY_RADIUS;
     this.vx = this.vy = 0;
   },
@@ -144,7 +150,11 @@ const orb = {
       }
       return;
     }
-    if (recallPressed) this.recall();
+    // Called back too soon, it comes home as black as it lay.
+    if (recallPressed) {
+      this.tainted = this.black;
+      this.recall();
+    }
 
     if (this.state === 'resting' && !orbs.lost) this.drawIn(dt);
 
@@ -159,7 +169,10 @@ const orb = {
       const to = this.origin();
       const dist = Math.hypot(to.x - this.x, to.y - this.y);
       const travel = config.recallSpeed * dt;
-      if (dist <= travel + 8) return this.reset();
+      if (dist <= travel + 8) {
+        if (this.tainted) return player.hurt();
+        return this.reset();
+      }
       this.x += ((to.x - this.x) / dist) * travel;
       this.y += ((to.y - this.y) / dist) * travel;
     }

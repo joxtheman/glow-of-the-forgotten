@@ -1,7 +1,8 @@
 // The medallion: the hero's silhouette and, in a ring around it, the slots for
 // orbs and tools, one to a chapter. One orb so far; nine slots wait, empty.
 // The eye button beside the sound one (or H) fades the whole display away and
-// back: headings, counters, arrows, and all but a trace of the buttons.
+// back: headings, counters, and all but a trace of the buttons. The arrows at
+// the ways out stay: they are part of the way.
 const HUD_SAVE = 'orbbound-hud';
 const HUD_FADE_TIME = 0.45;
 let hudHidden = false;

@@ -48,7 +48,11 @@ const i18n = (() => {
     'It drops fast and breaks cracked stone.': 'Brzo pada i lomi napukli kamen.',
     'A bookcase takes two hits to fall.': 'Polica s knjigama pada tek posle dva udarca.',
     'Dropped on most creatures, it dazes them.': 'Kad padne na većinu stvorenja, ošamuti ih.',
-    'It breaks against shells and thick hides.': 'Razbija se o oklop i debelu kožu.',
+    'Thrown at a shell or thick hide, it breaks.': 'Bačena na oklop ili debelu kožu, razbije se.',
+    'A creature that walks into it breaks it.': 'Stvorenje koje naleti na nju razbije je.',
+    'Creatures cling to it and foul it: black, it is deadly.': 'Stvorenja se lepe za nju i truju je: pocrnela, ubija.',
+    'Left alone, it heals.': 'Kad je puste, ozdravi.',
+    'Call it back while it is black and you die.': 'Pozoveš li je dok je crna, gineš.',
     'Both orbs can be out at once.': 'Obe kugle mogu biti bačene istovremeno.',
     'Switch orb': 'Promena kugle',
     'Q or the mouse wheel': 'Q ili točkić miša',
@@ -273,7 +277,7 @@ const i18n = (() => {
     'Or throw the orb right at it.': 'Ili baci kuglu pravo na nju.',
     'A dazed mite stays dazed': 'Ošamućena grinja ostaje ošamućena',
     'after you call your orb back.': 'i kada vratiš kuglu.',
-    'Mites turn back from a resting orb.': 'Grinje se vraćaju kad naiđu na kuglu koja miruje.',
+    'A mite will break a resting orb.': 'Grinja razbije kuglu koja miruje.',
 
     // Level 3
     'These gardens still ring.': 'Ovi vrtovi još uvek zvone.',

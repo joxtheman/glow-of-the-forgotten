@@ -37,6 +37,7 @@ function frame(now) {
     ink.update(STEP);
     library.update(STEP);
     enemies.update(STEP);
+    rotOrbs(STEP);
     objects.update();
     if (!level.relic) gate.update(STEP);
     vault.update();
@@ -213,15 +214,11 @@ function draw() {
   // The way onward is pointed out only while its door is on screen: not to a
   // hero who has walked away, or woken at a checkpoint after a fall.
   if (objects.exitOpen && !player.dead && gate.x < camera + view.width) {
-    ctx.globalAlpha = Math.max(0, Math.min(1, (gate.openFor - GATE_ARROW) / 0.5)) * hudShown;
+    ctx.globalAlpha = Math.max(0, Math.min(1, (gate.openFor - GATE_ARROW) / 0.5));
     drawArrow(time, 1);
     ctx.globalAlpha = 1;
   }
-  if (level.index > 0 && camera === 0 && !level.relic) {
-    ctx.globalAlpha = hudShown;
-    drawArrow(time, -1);
-    ctx.globalAlpha = 1;
-  }
+  if (level.index > 0 && camera === 0 && !level.relic) drawArrow(time, -1);
   drawLevelName();
 }
 
@@ -740,7 +737,7 @@ function drawOrb() {
   const { x, y } = held ? orb.hand() : orb;
 
   drawGlow(x, y, held ? (vault.opened() ? 115 : 90) : lightRadius(), true,
-           held ? 0.35 : 0.35 - 0.17 * vault.brightened()); // gold is softened out in the world
+           held ? 0.35 : (0.35 - 0.17 * vault.brightened()) * (1 - orb.rot)); // gold is softened out in the world
   if (orb.state === 'resting') {
     ctx.strokeStyle = orbColour('halo', 0.25 - 0.08 * vault.brightened());
     ctx.lineWidth = 1;
@@ -757,6 +754,7 @@ function drawOrb() {
   if (!held && orb.heat > 0) drawMelting(x, y, r, orb.heat);
   else art.orb(ctx, x, y, r, clock);
   ctx.globalAlpha = 1;
+  if (!held) drawRot(ctx, x, y, r, orb.rot, clock);
   const since = clock - orb.reformedAt; // just back together: a flash and a ring
   if (held && since >= 0 && since < 0.45) {
     const k = since / 0.45;

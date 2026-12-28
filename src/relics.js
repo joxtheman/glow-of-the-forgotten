@@ -71,10 +71,12 @@ const relics = (() => {
     if (!vault.opened()) orb.push(make('small', '◇ ' + t('Upgrade waiting'), 'waiting'));
     const always = ['Stand on it where it rests.', 'Leave it to hold down a plate.',
       'Its light reveals hidden platforms.', 'Throw it at a creature to daze it.',
-      'It breaks against shells and thick hides.'];
+      'Thrown at a shell or thick hide, it breaks.'];
+    const fouls = ['Creatures cling to it and foul it: black, it is deadly.', 'Left alone, it heals.', 'Call it back while it is black and you die.'];
     orb.push(vault.opened()
-      ? facts(always, ['Its light is wider.', 'Fire and ice no longer harm it.'])
-      : facts([...always, 'Fire melts it and ice breaks it.']));
+      ? facts(always, ['Its light is wider.', 'Fire and ice no longer harm it.', ...fouls])
+      : facts([...always, 'A creature that walks into it breaks it.',
+        'Fire melts it and ice breaks it.']));
     const sealed = [make('strong', t('Sealed')), make('p', t('Its time has not come yet.'))];
     // Both lie in the same place, one of them unseen, so the panel keeps the
     // height of the taller and never jumps from seat to seat.
@@ -90,10 +92,11 @@ const relics = (() => {
         pages.push([card]);
         pages[2].push(facts(['It drops fast and breaks cracked stone.', 'Dropped on most creatures, it dazes them.',
           'Both orbs can be out at once.'], ['It flies farther.', 'It breaks every cracked floor in its way, not just one.',
-          'One hit brings down a bookcase, not two.', 'It smashes shelled creatures instead of dazing them.']));
+          'One hit brings down a bookcase, not two.', 'It smashes shelled creatures instead of dazing them.', ...fouls]));
       } else pages.push([card, make('small', '◇ ' + t('Upgrade waiting'), 'waiting'),
         facts(['It drops fast and breaks cracked stone.', 'A bookcase takes two hits to fall.',
-          'Dropped on most creatures, it dazes them.', 'Both orbs can be out at once.'])]);
+          'Dropped on most creatures, it dazes them.', 'Both orbs can be out at once.',
+          'A creature that walks into it breaks it.'])]);
       if (chosen === 1) shown = 2;
     }
     $('relic-info').replaceChildren(...pages.map((words, i) => {

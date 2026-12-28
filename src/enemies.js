@@ -107,11 +107,79 @@ function inReach(floor) {
   return feet < floor + 30 && feet > floor - 150;
 }
 
-// An orb lying on the ground is no such refuge: standing on it, the hero is
-// caught by a creature that comes up against it.
-function perched(floor, rect) {
-  const step = orbUnderfoot();
-  return !!step && Math.abs(step.y + step.r - floor) < 6 && touches(step, ...rect);
+// What a ground creature does on meeting a resting orb. A plain orb breaks
+// against it. An upgraded one holds the creature fast while it stands between
+// it and the hero, and is fouled by it: black and deadly in a moment. Once the
+// hero is over on its side the creature lets go, and the orb heals.
+const ORB_ROTS_IN = 1;  // seconds stuck to before it kills
+const ORB_HEALS_IN = 1.5; // and seconds left alone to be clean again
+const ORB_SAFE = 0.3;   // gone black, it kills until it has healed this far
+
+function meets(creature, rect) {
+  for (const s of [orb, heavy]) {
+    // Stood on, it is met as wide as the hero's feet, so that the creature
+    // comes to the orb before it comes to them.
+    const r = orbUnderfoot() === s ? player.w / 2 + 2 : s.r;
+    if (s.state !== 'resting' || !touches({ x: s.x, y: s.y, r }, ...rect)) continue;
+    if (s === heavy && heavy.landedAt === clock) continue; // that is the blow itself
+    if (!(s === orb ? vault.opened() : vault.heavyOpened())) {
+      s.shatter();
+      continue;
+    }
+    // Nothing between them any more: it turns from the orb and goes.
+    const side = Math.sign(rect[0] + rect[2] / 2 - s.x) || 1;
+    if (!player.dead && orbUnderfoot() !== s && (player.x + player.w / 2 - s.x) * side > s.r + 4) {
+      creature.dir = side;
+      continue;
+    }
+    s.fouled = true;
+    return s;
+  }
+  return null;
+}
+
+// True while the creature is stuck to an orb. It can still hurt a hero who
+// walks into it, but not one standing on that orb: the rot sees to them.
+function stuck(creature, rect, body) {
+  const s = meets(creature, rect);
+  if (!s) return false;
+  if (orbUnderfoot() !== s && playerOverlaps(body)) player.hurt();
+  return true;
+}
+
+// The rot gathers while anything clings and drains away once nothing does.
+// Black all through, the orb breaks whoever touches it, or calls it back.
+function rotOrbs(dt) {
+  for (const s of [orb, heavy]) {
+    if (s.state === 'returning' && s.tainted) continue; // nothing heals in flight
+    s.tainted = false;
+    if (s.state !== 'resting') s.rot = 0;
+    else if (s.fouled) s.rot = Math.min(1, s.rot + dt / ORB_ROTS_IN);
+    else s.rot = Math.max(0, s.rot - dt / ORB_HEALS_IN);
+    if (s.rot >= 1) s.black = true;
+    else if (s.rot <= ORB_SAFE) s.black = false;
+    s.fouled = false;
+    if (s.black && !player.dead && (orbUnderfoot() === s || touches(s, player.x, player.y, player.w, player.h))) player.hurt();
+  }
+}
+
+// The black creeping over it, and the smoke it gives off.
+function drawRot(c, x, y, r, rot, time) {
+  if (!rot) return;
+  for (let n = 0; n < 9; n++) {
+    const p = (time * 0.55 + n * 0.111) % 1;
+    c.fillStyle = `rgba(20, 12, 30, ${0.6 * rot * (1 - p)})`;
+    c.beginPath();
+    c.arc(x + Math.sin(n * 2.4 + time * 1.3) * (r * 0.5 + 9 * p), y - r * 0.6 - p * 38, 2 + 5 * p, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.fillStyle = `rgba(8, 4, 12, ${0.95 * rot})`;
+  c.beginPath();
+  c.arc(x, y, r + 1.5, 0, Math.PI * 2);
+  c.fill();
+  c.strokeStyle = `rgba(150, 90, 190, ${rot})`;
+  c.lineWidth = 1.2;
+  c.stroke();
 }
 
 // A chime's bridge carries a hunter with `over` across while it is whole: this
@@ -282,7 +350,11 @@ const enemies = {
       h.step = 0;
       return;
     }
-    if (perched(h.floor, [h.x, h.y, HOPPER_W, HOPPER_H])) player.hurt();
+    if (stuck(h, [h.x, h.y, HOPPER_W, HOPPER_H], [h.x + 3, h.y + 4, HOPPER_W - 6, HOPPER_H - 4])) {
+      h.t = h.step = 0; // hanging on wherever it met the orb
+      h.from = h.x;
+      return;
+    }
     const at = h.x + HOPPER_W / 2;
     const open = h.hunt && across(h, at, ...h.hunt);
     h.hunting = notices(h, at, h.floor, HOPPER_SIGHT, open);
@@ -316,7 +388,10 @@ const enemies = {
         const next = h.x + h.dir * HOPPER_REACH;
         if (next < h.min || next > h.max - HOPPER_W) h.dir = -h.dir;
       }
-    } else if (h.from + h.dir * HOPPER_REACH < h.min) h.dir = 1;
+    } else {
+      h.y = Math.min(ground, h.y + 420 * dt); // let go in mid-air, it drops
+      if (h.from + h.dir * HOPPER_REACH < h.min) h.dir = 1;
+    }
     if (playerOverlaps([h.x + 3, h.y + 4, HOPPER_W - 6, HOPPER_H - 4])) player.hurt();
   },
 
@@ -414,6 +489,10 @@ const enemies = {
       r.dazed = Math.max(0, r.dazed - dt);
       return;
     }
+    if (stuck(r, [r.x, r.y, RAM_W, RAM_H], [r.x + 4, r.y + 5, RAM_W - 8, RAM_H - 5])) {
+      r.state = 'walk';
+      return;
+    }
     const open = (lo, hi) => across(r, r.x + RAM_W / 2, lo, hi);
     const step = (speed) => { // false once it has reached the end of its ground
       r.x += r.dir * speed * dt;
@@ -468,11 +547,12 @@ const enemies = {
   // Born in the mine: the orb's light means nothing to it, and the orb breaks
   // against its hide. Only a crystal's light turns it to stone.
   updateLurker(l, dt, thrown) {
-    if (thrown && orb.state !== 'broken' && touches({ x: orb.x, y: orb.y, r: ORB_FLY_RADIUS }, l.x, l.y, LURKER_W, LURKER_H)) {
+    if (thrown && orb.state !== 'broken' && orb.state === 'flying' && touches({ x: orb.x, y: orb.y, r: ORB_FLY_RADIUS }, l.x, l.y, LURKER_W, LURKER_H)) {
       orb.shatter();
     }
     l.lit = objects.litAt(l.x + LURKER_W / 2, l.y + LURKER_H / 2);
     if (l.lit || player.dead) return;
+    if (stuck(l, [l.x, l.y, LURKER_W, LURKER_H], [l.x + 4, l.y + 5, LURKER_W - 8, LURKER_H - 5])) return;
     const middle = player.x + player.w / 2, dx = middle - (l.x + LURKER_W / 2);
     // Once it has seen the hero it follows them to the end of its ground.
     // One behind a door comes through while it stands open, and stays on the
@@ -488,7 +568,6 @@ const enemies = {
     const floor = l.y + LURKER_H, near = inReach(floor);
     const sees = near && (called ? inside : Math.abs(dx) < LURKER_SIGHT);
     l.roused = near && inside && (l.roused || sees);
-    if (perched(floor, [l.x, l.y, LURKER_W, LURKER_H])) player.hurt();
     if ((l.roused || sees) && Math.abs(dx) > 2) {
       l.facing = Math.sign(dx);
       l.x = Math.max(lo, Math.min(hi - LURKER_W, l.x + l.facing * Math.min(Math.abs(dx), LURKER_SPEED * dt)));
@@ -543,8 +622,7 @@ const enemies = {
       const at = m.x + MITE_W / 2, off = player.x + player.w / 2 - at;
       m.hunting = notices(m, at, m.y + MITE_H, MITE_SIGHT);
       if (m.hunting && Math.abs(off) > 6) m.dir = Math.sign(off);
-      if (perched(m.y + MITE_H, rect)) player.hurt();
-      if (orb.state === 'resting' && touches(orb, ...rect)) m.dir = at < orb.x ? -1 : 1;
+      if (stuck(m, rect, [m.x + 3, m.y + 4, MITE_W - 6, MITE_H - 4])) continue;
       let go = (m.hunting ? MITE_HUNT : MITE_SPEED) * dt;
       if (m.hunting) go = Math.min(go, Math.max(0, off * m.dir));
       m.x += m.dir * go;
