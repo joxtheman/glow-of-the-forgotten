@@ -197,19 +197,22 @@ const haul = {
       places[kind] = icon;
       const halo = kind === 'rune' ? runeStone(level.index)[3] : '255, 214, 130';
       const seed = ['rune', 'key', 'chest'].indexOf(kind) + 1;
-      ctx.save();
-      ctx.globalAlpha = hudShown;
-      ctx.translate(x + width / 2, middle);
-      ctx.scale(1 + 0.3 * bump * bump, 1 + 0.3 * bump * bump);
-      const at = drawCounterPlate(k, width, { halo, full: had === total, time: clock, seed });
-      this.icon(ctx, kind, at.socket, 0, 11 * k, chapter * RUNES_PER_CHAPTER, { lit: had ? 1 : 0.55 });
-      drawPlateSparks(at.socket, k, halo, clock, seed);
-      ctx.font = `700 ${Math.round(18 * k)}px "Segoe UI", Roboto, system-ui, sans-serif`;
-      ctx.fillStyle = had === total ? '#ffe3a3' : had ? '#ffffff' : '#b9b4d6';
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'alphabetic';
-      ctx.fillText(text, at.text, Math.round(6 * k));
-      ctx.restore();
+      // Not drawn at all while hidden: Safari lets some of it show at no opacity.
+      if (hudShown) {
+        ctx.save();
+        ctx.globalAlpha = hudShown;
+        ctx.translate(x + width / 2, middle);
+        ctx.scale(1 + 0.3 * bump * bump, 1 + 0.3 * bump * bump);
+        const at = drawCounterPlate(k, width, { halo, full: had === total, time: clock, seed });
+        this.icon(ctx, kind, at.socket, 0, 11 * k, chapter * RUNES_PER_CHAPTER, { lit: had ? 1 : 0.55 });
+        drawPlateSparks(at.socket, k, halo, clock, seed);
+        ctx.font = `700 ${Math.round(18 * k)}px "Segoe UI", Roboto, system-ui, sans-serif`;
+        ctx.fillStyle = had === total ? '#ffe3a3' : had ? '#ffffff' : '#b9b4d6';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText(text, at.text, Math.round(6 * k));
+        ctx.restore();
+      }
       if (bump) {
         ctx.strokeStyle = `rgba(${halo}, ${bump * hudShown})`;
         ctx.lineWidth = 2;

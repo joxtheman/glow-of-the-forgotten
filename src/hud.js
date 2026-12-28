@@ -328,6 +328,8 @@ function drawFirstOrb(x, y, time) {
 // The ring's rightmost edge touches `right`. It is level with `middle`, or a
 // little higher where it would otherwise run off the bottom of the screen.
 function drawOrbSlots(right, middle, time) {
+  // Not drawn at all while hidden: Safari lets some of it show at no opacity.
+  if (!hudShown) return;
   const k = (menu.touch ? 0.95 : 0.8) * hudFit;
   ctx.save();
   ctx.translate(right - BADGE_REACH * k, Math.min(middle, view.top + view.height - (BADGE_REACH + 6) * k));

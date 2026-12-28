@@ -565,33 +565,36 @@ function drawFragments(left0, middle) {
   const centre = Math.round(left0 + width / 2);
   const swell = 1 + 0.35 * bump * bump; // it swells as a fragment arrives
   ctx.globalAlpha = hudShown;
-  ctx.translate(centre, middle);
-  ctx.scale(swell, swell);
-  const halo = '255, 214, 130';
-  const at = drawCounterPlate(k, width, { halo, full: complete, time: clock, seed: 0 });
-  // The same living drop as out in the level, small.
-  drawDrop(ctx, at.socket, 0, 8.5 * k, clock, 0, { plain: true });
-  drawPlateSparks(at.socket, k, halo, clock, 0);
-
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'alphabetic';
-  const textX = Math.round(at.text), base = Math.round(8 * k);
-  ctx.font = big;
-  ctx.fillStyle = complete ? '#ffe3a3' : '#ffffff';
-  ctx.fillText(number, textX, base);
-  ctx.font = small;
-  ctx.fillStyle = complete ? '#ffe3a3' : '#b9b4d6';
-  ctx.fillText(rest, textX + numberWidth, base);
-  if (passed) {
-    const tx = textX + numberWidth + restWidth + 6 * k;
-    ctx.lineCap = ctx.lineJoin = 'round';
-    ctx.strokeStyle = '#8ee6a0';
-    ctx.lineWidth = 3.5 * k;
-    ctx.beginPath();
-    ctx.moveTo(tx, 0);
-    ctx.lineTo(tx + 4.5 * k, 5 * k);
-    ctx.lineTo(tx + 13 * k, -6 * k);
-    ctx.stroke();
+  // Not drawn at all while hidden: Safari lets some of it show at no opacity.
+  if (hudShown) {
+    ctx.translate(centre, middle);
+    ctx.scale(swell, swell);
+    const halo = '255, 214, 130';
+    const at = drawCounterPlate(k, width, { halo, full: complete, time: clock, seed: 0 });
+    // The same living drop as out in the level, small.
+    drawDrop(ctx, at.socket, 0, 8.5 * k, clock, 0, { plain: true });
+    drawPlateSparks(at.socket, k, halo, clock, 0);
+  
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    const textX = Math.round(at.text), base = Math.round(8 * k);
+    ctx.font = big;
+    ctx.fillStyle = complete ? '#ffe3a3' : '#ffffff';
+    ctx.fillText(number, textX, base);
+    ctx.font = small;
+    ctx.fillStyle = complete ? '#ffe3a3' : '#b9b4d6';
+    ctx.fillText(rest, textX + numberWidth, base);
+    if (passed) {
+      const tx = textX + numberWidth + restWidth + 6 * k;
+      ctx.lineCap = ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#8ee6a0';
+      ctx.lineWidth = 3.5 * k;
+      ctx.beginPath();
+      ctx.moveTo(tx, 0);
+      ctx.lineTo(tx + 4.5 * k, 5 * k);
+      ctx.lineTo(tx + 13 * k, -6 * k);
+      ctx.stroke();
+    }
   }
   ctx.restore();
   const socket = centre - width / 2 + PLATE_R * k;
