@@ -272,7 +272,6 @@ const menu = (() => {
       pen.setTransform(2, 0, 0, 2, 0, 0);
       pen.clearRect(0, 0, 30, 30);
       if (kind === 'fragment') drawDrop(pen, 15, 15, 8, 0, 0, { plain: true });
-      else if (kind === 'heavy') drawEmberOrb(pen, 15, 15, 9, 0);
       else haul.icon(pen, kind, 15, 15, 11, 0, { lit: 1 });
     }
   }

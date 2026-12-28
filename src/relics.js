@@ -44,24 +44,37 @@ const relics = (() => {
     return el;
   };
 
+  // How an orb behaves, in plain words under its story. It lives here, with the
+  // orb itself, so How to play does not fill up as more orbs are earned.
+  // `gained` are the lines the upgrade changed: they stand in gold.
+  const facts = (lines, gained = []) => {
+    const list = make('ul', '', 'facts');
+    list.append(...lines.map((line) => make('li', t(line))), ...gained.map((line) => make('li', t(line), 'changed')));
+    return list;
+  };
+
   // What is said about the chosen seat.
   function tell() {
     const heavyHere = ceremony.earned();
     seats.forEach((button, i) => {
-      button.setAttribute('aria-label', i === 0 ? t('Your orb') : i === 1 && heavyHere ? t('The Heavy Orb') : t('Sealed'));
+      button.setAttribute('aria-label', i === 0 ? t('The Light Orb') : i === 1 && heavyHere ? t('The Heavy Orb') : t('Sealed'));
       button.setAttribute('aria-pressed', i === chosen);
     });
-    let orb;
-    if (vault.opened()) {
-      const card = make('div', '', 'upgrade');
-      const text = make('div', '');
-      text.append(make('strong', '◆ ' + t('Orb upgraded · Wider light')), make('small', t('From the sealed chest')), make('p', t(VAULT_STORY)));
-      card.append(make('span', '', 'upgrade-orb'), text);
-      orb = [card];
-    } else {
-      orb = [make('strong', t('Your orb')), make('p', t('It holds forgotten memories.')),
-        make('small', '◇ ' + t('Upgrade waiting'), 'waiting')];
-    }
+    // The same card for each orb: its name and where it comes from, then what
+    // the chest gave it, once opened.
+    const light = make('div', '', 'upgrade' + (vault.opened() ? '' : ' light'));
+    const about = make('div', '');
+    about.append(make('strong', t('The Light Orb')), make('small', t('With you from the very first step')), make('p', t('It holds forgotten memories.')));
+    if (vault.opened()) about.append(make('strong', '◆ ' + t('Orb upgraded')), make('small', t('From the sealed chest')), make('p', t(VAULT_STORY)));
+    light.append(make('span', '', 'upgrade-orb'), about);
+    const orb = [light];
+    if (!vault.opened()) orb.push(make('small', '◇ ' + t('Upgrade waiting'), 'waiting'));
+    const always = ['Stand on it where it rests.', 'Leave it to hold down a plate.',
+      'Its light reveals hidden platforms.', 'Throw it at a creature to daze it.',
+      'It breaks against shells and thick hides.'];
+    orb.push(vault.opened()
+      ? facts(always, ['Its light is wider.', 'Fire and ice no longer harm it.'])
+      : facts([...always, 'Fire melts it and ice breaks it.']));
     const sealed = [make('strong', t('Sealed')), make('p', t('Its time has not come yet.'))];
     // Both lie in the same place, one of them unseen, so the panel keeps the
     // height of the taller and never jumps from seat to seat.
@@ -73,9 +86,14 @@ const relics = (() => {
       text.append(make('strong', t('The Heavy Orb')), make('small', t('Forged from the memories of chapter one')), make('p', t('Its weight will matter in the chapters to come.')));
       card.append(make('span', '', 'upgrade-orb'), text);
       if (vault.heavyOpened()) {
-        text.append(make('strong', '◆ ' + t('Orb upgraded · Longer, harder throw')), make('small', t('From the sealed chest')), make('p', t(VAULT_STORY_2)));
+        text.append(make('strong', '◆ ' + t('Orb upgraded')), make('small', t('From the sealed chest')), make('p', t(VAULT_STORY_2)));
         pages.push([card]);
-      } else pages.push([card, make('small', '◇ ' + t('Upgrade waiting'), 'waiting')]);
+        pages[2].push(facts(['It drops fast and breaks cracked stone.', 'Dropped on most creatures, it dazes them.',
+          'Both orbs can be out at once.'], ['It flies farther.', 'It breaks every cracked floor in its way, not just one.',
+          'One hit brings down a bookcase, not two.', 'It smashes shelled creatures instead of dazing them.']));
+      } else pages.push([card, make('small', '◇ ' + t('Upgrade waiting'), 'waiting'),
+        facts(['It drops fast and breaks cracked stone.', 'A bookcase takes two hits to fall.',
+          'Dropped on most creatures, it dazes them.', 'Both orbs can be out at once.'])]);
       if (chosen === 1) shown = 2;
     }
     $('relic-info').replaceChildren(...pages.map((words, i) => {
