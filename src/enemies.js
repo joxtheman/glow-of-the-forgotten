@@ -2,7 +2,7 @@
 // Mite: walks back and forth. A thrown orb dazes it; a dazed mite is harmless
 // and still enough to weigh down a seal. A resting orb turns it around.
 // Shade: drifts after the hero inside its own territory. It cannot enter the
-// light of a resting orb or of the lit checkpoint lamp. A thrown orb banishes
+// light of a resting orb. A thrown orb banishes
 // it until the hero next starts from a checkpoint.
 // Moth: flutters across its patch, but flies to any resting orb it can see and
 // stays on it until the orb leaves. Walls don't stop it.
@@ -16,6 +16,9 @@ const MITE_W = 34, MITE_H = 22;
 const MITE_SPEED = 60;
 const MITE_DAZE = 6;     // seconds
 const MITE_AIM = 10;     // how far a throw may miss and still daze
+const MITE_HUNT = 105;   // after the hero, from Level 5 on
+const MITE_SIGHT = 300;
+const HOPPER_SIGHT = 340;
 const SHADE_R = 14;
 const SHADE_SPEED = 60;
 const SHADE_FADE = 0.6;   // seconds a banished shade takes to disappear
@@ -49,7 +52,6 @@ const RAM_BEYOND = 200; // and it sees the hero this far past them
 const LURKER_W = 30, LURKER_H = 34;
 const LURKER_SPEED = 135;
 const LURKER_SIGHT = 340;
-const LAMP_LIGHT = 100;   // your lit checkpoint shrine is a safe spot
 
 const MOTH_R = 22;
 const MOTH_SIGHT = 360;  // how far off it notices a resting orb
@@ -88,6 +90,15 @@ function keepOut(s, x, y, radius) {
   s.lit = true;
 }
 
+// From Level 5 on a mite or hopper has `hunt`: the ground it will follow the
+// hero over. Once it has seen them it keeps after them until they leave it.
+function notices(c, at, floor, sight) {
+  if (!c.hunt || player.dead) return false;
+  const hero = player.x + player.w / 2;
+  return hero > c.hunt[0] - 20 && hero < c.hunt[1] + 20 &&
+         (c.hunting || Math.abs(hero - at) < sight) && Math.abs(player.y + player.h - floor) < 150;
+}
+
 const enemies = {
   mites: [],
   shades: [],
@@ -108,7 +119,7 @@ const enemies = {
   reset() {
     this.wasFlying = false;
     this.mites = level.mites.map((m) => ({
-      x: m.x, y: m.floor - MITE_H, min: m.range[0], max: m.range[1], dir: -1, dazed: 0,
+      x: m.x, y: m.floor - MITE_H, min: m.range[0], max: m.range[1], hunt: m.hunt, hunting: false, dir: -1, dazed: 0,
     }));
     this.shades = level.shades.map((s) => ({
       x: s.x, y: s.y, homeX: s.x, homeY: s.y, min: s.range[0], max: s.range[1], lit: false,
@@ -138,7 +149,7 @@ const enemies = {
     });
     this.hoppers = level.hoppers.map((h) => ({
       x: h.x, y: h.floor - HOPPER_H, floor: h.floor, min: h.range[0], max: h.range[1],
-      from: h.x, dir: -1, t: 0, dazed: 0,
+      from: h.x, dir: -1, t: 0, dazed: 0, hunt: h.hunt, hunting: false, step: 0,
     }));
     this.magpies = level.magpies.map((b) => ({
       x: b.x, y: b.y, homeX: b.x, homeY: b.y, sight: b.sight,
@@ -218,16 +229,33 @@ const enemies = {
       h.dazed = Math.max(0, h.dazed - dt);
       h.y = Math.min(ground, h.y + 420 * dt);
       h.from = h.x;
+      h.step = 0;
       return;
     }
+    const at = h.x + HOPPER_W / 2;
+    h.hunting = notices(h, at, h.floor, HOPPER_SIGHT);
     h.t += dt;
     if (h.t > HOPPER_REST) {
+      if (!h.step) { // where this leap goes is settled as it leaves the ground
+        if (h.hunting) { // onto the hero, or as near as one leap reaches
+          const off = player.x + player.w / 2 - at;
+          h.dir = Math.sign(off) || h.dir;
+          const [lo, hi] = h.hunt;
+          const room = Math.max(0, h.dir > 0 ? hi - HOPPER_W - h.from : h.from - lo);
+          h.step = h.dir * Math.min(HOPPER_REACH, Math.abs(off), room) || h.dir * 0.01;
+        } else {
+          if (h.from < h.min) h.dir = 1; // back to its own patch
+          if (h.from > h.max - HOPPER_W) h.dir = -1;
+          h.step = h.dir * HOPPER_REACH;
+        }
+      }
       const k = Math.min(1, (h.t - HOPPER_REST) / HOPPER_LEAP);
-      h.x = h.from + h.dir * HOPPER_REACH * k;
+      h.x = h.from + h.step * k;
       h.y = ground - 4 * HOPPER_RISE * k * (1 - k);
       if (k === 1) {
         h.t = 0;
         h.from = h.x;
+        h.step = 0;
         const next = h.x + h.dir * HOPPER_REACH;
         if (next < h.min || next > h.max - HOPPER_W) h.dir = -h.dir;
       }
@@ -447,10 +475,16 @@ const enemies = {
         m.dazed = Math.max(0, m.dazed - dt);
         continue;
       }
-      if (orb.state === 'resting' && touches(orb, ...rect)) m.dir = m.x + MITE_W / 2 < orb.x ? -1 : 1;
-      m.x += m.dir * MITE_SPEED * dt;
-      if (m.x <= m.min) { m.x = m.min; m.dir = 1; }
-      if (m.x >= m.max - MITE_W) { m.x = m.max - MITE_W; m.dir = -1; }
+      const at = m.x + MITE_W / 2, off = player.x + player.w / 2 - at;
+      m.hunting = notices(m, at, m.y + MITE_H, MITE_SIGHT);
+      if (m.hunting && Math.abs(off) > 6) m.dir = Math.sign(off);
+      if (orb.state === 'resting' && touches(orb, ...rect)) m.dir = at < orb.x ? -1 : 1;
+      m.x += m.dir * (m.hunting ? MITE_HUNT : MITE_SPEED) * dt;
+      const [lo, hi] = m.hunt ?? [m.min, m.max];
+      m.x = Math.max(lo, Math.min(hi - MITE_W, m.x));
+      // Left alone it walks its own patch, and back to it after a chase.
+      if (!m.hunting && m.x <= m.min) m.dir = 1;
+      if (!m.hunting && m.x >= m.max - MITE_W) m.dir = -1;
       if (playerOverlaps([m.x + 3, m.y + 4, MITE_W - 6, MITE_H - 4])) player.hurt();
     }
 
@@ -472,9 +506,9 @@ const enemies = {
         s.x += ((tx - s.x) / dist) * step;
         s.y += ((ty - s.y) / dist) * step;
       }
-      // Light pushes it back to the edge of the glow: the lit lamp, then the orb.
+      // The orb's light pushes it back to the edge of the glow. A lamp's does
+      // not: a checkpoint only saves the way, and shelters nobody.
       s.lit = false;
-      keepOut(s, player.checkpoint.x + 2, player.checkpoint.y - 33, LAMP_LIGHT);
       if (orb.state === 'resting') keepOut(s, orb.x, orb.y, lightRadius());
       if (playerOverlaps([s.x - 10, s.y - 10, 20, 20])) player.hurt();
     }

@@ -414,10 +414,10 @@ const LEVEL_5 = {
   ],
   // Leapers: sit, then spring along their patch. They can be run under.
   hoppers: [
-    { x: 2130, floor: 440, range: [1900, 2230] },
-    { x: 4420, floor: 440, range: [4250, 4640] },
+    { x: 2130, floor: 440, range: [1900, 2230], hunt: [1790, 2430] },
+    { x: 4300, floor: 440, range: [4250, 4640], hunt: [3600, 4780] }, // well off the lamp
   ],
-  shades: [{ x: 3050, y: 300, range: [2780, 3540] }], // in reach of a throw from the near side
+  shades: [{ x: 3050, y: 300, range: [2630, 3670] }], // lamp to lamp, in reach of a throw from the near side
   chimes: [{ x: 4940, y: 260, time: 2.6, bridge: [4780, 440, 300, 14] }],
   memory: {
     rect: [5500, 268, 20, 24],
@@ -505,10 +505,10 @@ const LEVEL_6 = {
     { x: 5520, top: 350, period: 3.2, offset: 0.8 },
   ],
   mites: [
-    { x: 1700, floor: 440, range: [1560, 1900] },
-    { x: 4750, floor: 440, range: [4670, 4900] },
+    { x: 1700, floor: 440, range: [1560, 1900], hunt: [1350, 2100] },
+    { x: 4750, floor: 440, range: [4670, 4900], hunt: [4618, 4980] },
   ],
-  hoppers: [{ x: 3380, floor: 440, range: [3220, 3560] }],
+  hoppers: [{ x: 3380, floor: 440, range: [3220, 3560], hunt: [3100, 3600] }],
   flames: [{ x: 5130, y: 440, h: 130, period: 3, on: 1.1 }],
   memory: {
     rect: [6300, 268, 20, 24],
@@ -594,10 +594,10 @@ const LEVEL_7 = {
   // Rams: they amble until they see the hero on their floor, then charge.
   rams: [
     { x: 2860, floor: 440, range: [2350, 3160] },
-    { x: 5800, floor: 440, range: [5430, 6260] }, // two in the long hall
-    { x: 6200, floor: 440, range: [5430, 6260] },
+    { x: 5800, floor: 440, range: [5340, 6260] }, // two in the long hall
+    { x: 6200, floor: 440, range: [5340, 6260] },
   ],
-  shades: [{ x: 5110, y: 300, range: [4760, 5345] }],
+  shades: [{ x: 5110, y: 300, range: [4640, 5390] }],
   chimes: [{ x: 3690, y: 150, time: 4 }],
   vents: [{ rect: [3625, 150, 90, 400], chime: 0 }], // the bell wakes the wind
   memory: {
@@ -668,7 +668,7 @@ const LEVEL_8 = {
   springs: [[1665, 432, 56], [3500, 432, 56], [5690, 432, 56], [7310, 432, 56]],
   crumbles: [[2780, 440, 90, 16], [2970, 440, 90, 16], [6900, 440, 90, 16], [7090, 440, 90, 16]],
   chimes: [{ x: 4860, y: 270, time: 3, bridge: [4660, 440, 400, 14] }],
-  rams: [{ x: 4400, floor: 440, range: [4070, 4640] }],
+  rams: [{ x: 4400, floor: 440, range: [3965, 4640] }],
   icicles: [{ x: 5370, y: 240, floor: 440 }, { x: 5500, y: 240, floor: 440 }],
   memory: {
     rect: [7500, 268, 20, 24],
@@ -750,8 +750,8 @@ const LEVEL_9 = {
     { x: 3780, top: 230, bottom: 424 },
     { x: 5890, top: 210, bottom: 424 },
   ],
-  mites: [{ x: 5080, floor: 440, range: [4980, 5200] }],
-  shades: [{ x: 4420, y: 290, range: [4200, 4760] }],
+  mites: [{ x: 5180, floor: 440, range: [4980, 5200], hunt: [4790, 5250] }],
+  shades: [{ x: 4420, y: 290, range: [4060, 4950] }],
   memory: {
     rect: [7040, 268, 20, 24],
     text: 'You wound this clock each dawn, and the whole city woke to your hands.',
@@ -911,10 +911,10 @@ const LEVEL_11 = {
     { rect: [7400, 340, 30, 100], switchIndex: 4, also: 5 },
   ],
   inklings: [
-    { x: 4600, floor: 440, range: [4240, 4880] },
+    { x: 4600, floor: 440, range: [4240, 4880], hunt: [3990, 5150] }, // from stack to stack
     { x: 6300, floor: 440, range: [6200, 6370] },
     { x: 6610, floor: 440, range: [6470, 6690] },
-    { x: 7620, floor: 440, range: [7460, 7700], through: { door: 3, min: 6940 } },
+    { x: 7620, floor: 440, range: [7460, 7700], hunt: [7430, 7800], through: { door: 3, min: 6940 } },
   ],
   memory: {
     rect: [7700, 408, 20, 24],

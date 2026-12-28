@@ -93,7 +93,8 @@ const ink = {
     }
     // One behind a door comes through while it stands open, hunting the hero
     // however far off, and stays on the side it is on when it shuts.
-    let [lo, hi] = i.range, called = false;
+    // It patrols its range, but hunting it follows as far as its ground goes.
+    let [lo, hi] = i.hunt ?? i.range, called = false;
     if (i.through) {
       const door = objects.doors[i.through.door];
       const [at, , wide] = door.rect;
@@ -101,8 +102,10 @@ const ink = {
       else if (middle < at + wide / 2) { lo = i.through.min; hi = at; }
     }
     const sees = !player.dead && hero > lo - INKLING_NOTICE && hero < hi + INKLING_NOTICE &&
-                 (called || Math.abs(hero - middle) < INKLING_SIGHT) && Math.abs(player.y + player.h - i.floor) < 150;
+                 (called || i.hunting || Math.abs(hero - middle) < INKLING_SIGHT) && Math.abs(player.y + player.h - i.floor) < 150;
     if (sees && Math.abs(hero - middle) > 6) i.dir = Math.sign(hero - middle);
+    else if (!sees && i.x < i.range[0]) i.dir = 1; // back to its own patch
+    else if (!sees && i.x > i.range[1] - INKLING_W) i.dir = -1;
     i.hunting = sees;
     if (i.dazed > 0) { // flat on its front, and harmless
       i.dazed = Math.max(0, i.dazed - dt);
