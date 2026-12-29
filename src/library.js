@@ -12,7 +12,7 @@ const SHELF_LEAN = 0.045; // how far one blow leaves it tipped
 const SHELF_RUMBLE = 0.8; // and how long it shudders
 const PAGE_HOLDS = 0.2;  // seconds a wet page bears the hero
 const PAGE_BACK = 2;     // and how long it stays under
-const PAGE_DROWN = 0.9;  // seconds to take the Heavy Orb down with it,
+const PAGE_DROWN = 0.45; // seconds to take the Heavy Orb down with it,
 const PAGE_DEPTH = 64;   // far enough for the ink to close over both
 const BOOK_WARN = 0.7, BOOK_W = 34, BOOK_H = 22, BOOK_GRAVITY = 1300;
 
