@@ -6,7 +6,7 @@ const i18n = (() => {
 
   const SR = {
     // Menus
-    'Orbbound': 'Kugla sećanja',
+    'Glow of the Forgotten': 'Kugla sećanja',
     'Unlock all': 'Otključaj sve',
     'Test tools': 'Alati za test',
     'Password': 'Lozinka',
@@ -142,7 +142,7 @@ const i18n = (() => {
     'See you in a while. Bye-bye!': 'Vidimo se uskoro. Ćao!',
     'TAP TO ENTER FULL SCREEN': 'DODIRNI ZA CEO EKRAN',
     'Turn your phone sideways': 'Okreni telefon vodoravno',
-    'Orbbound is played in landscape.': 'Kugla sećanja se igra u vodoravnom položaju.',
+    'Glow of the Forgotten is played in landscape.': 'Kugla sećanja se igra u vodoravnom položaju.',
 
     // Controls
     'Move': 'Kretanje',
