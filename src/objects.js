@@ -123,6 +123,7 @@ const objects = {
   shatters: 0,
   crystals: [], wall: null,
   bounces: 0, kindled: 0,
+  launched: {},
   time: 0,            // since the hero last started, which the fires keep time by
   bursts: 0, breaks: 0, stops: 0, // for the sound
   wasFlying: false, // so a throw that stops on a chime still strikes it
@@ -232,6 +233,7 @@ const objects = {
         player.grounded = false;
         player.coyote = 0;
         this.bounces++;
+        this.launched[x] = clock; // for the coil to leap, by where it stands
       }
     }
     if (this.wall) {
@@ -343,12 +345,13 @@ const objects = {
     b.by = b.y + Math.cos(b.angle) * b.length;
   },
 
-  // Lifts and blades keep their own time, which a resting orb stops.
+  // Lifts and blades keep their own time, and only the golden light, resting
+  // against one, stops it.
   updateClockwork() {
     const resting = orb.state === 'resting';
     for (const m of this.movers) {
       const [x, y, w, h] = m.rect;
-      const held = resting && touches(orb, x - 2, y - 2, w + 4, h + 4);
+      const held = resting && vault.opened() && touches(orb, x - 2, y - 2, w + 4, h + 4);
       if (held && !m.held) this.stops++;
       m.held = held;
       if (held) continue;
@@ -362,11 +365,11 @@ const objects = {
       }
     }
     for (const b of this.blades) {
-      // and it cuts an orb to pieces
-      if (b.iron && ['flying', 'resting', 'returning'].includes(orb.state) &&
+      // It cuts an ordinary orb to pieces, and an iron one cuts the golden too.
+      if ((b.iron || !vault.opened()) && ['flying', 'resting', 'returning'].includes(orb.state) &&
           Math.hypot(orb.x - b.bx, orb.y - b.by) < BLADE_R + orb.r - 3) orb.shatter();
       // Iron takes no notice of the light.
-      const held = !b.iron && resting && Math.hypot(orb.x - b.bx, orb.y - b.by) < BLADE_R + orb.r;
+      const held = !b.iron && resting && vault.opened() && Math.hypot(orb.x - b.bx, orb.y - b.by) < BLADE_R + orb.r;
       if (held && !b.held) this.stops++;
       b.held = held;
       if (!held) {
@@ -391,12 +394,19 @@ const objects = {
       const burning = !smothered && at < f.on;
       if (burning && !f.burning && f.on < f.period && onScreen(f.x)) this.bursts++;
       if (smothered) onMouth = true;
-      if (burning && orb.state === 'resting' && touches(orb, f.x, f.y - f.h + 12, FLAME_W, f.h - 12)) inFlame = true;
+      // The fire goes no higher than an orb in its way, resting or flying past:
+      // it strikes it, and stands again once the orb has gone.
+      const loose = orb.state !== 'held' && orb.state !== 'broken';
+      const struck = burning && loose && touches(orb, f.x, f.y - f.h + 12, FLAME_W, f.h - 12);
+      if (struck && orb.state === 'resting') inFlame = true; // only lingering melts it
+      f.stop = struck ? Math.max(0, f.y - orb.y - orb.r * 0.5) : undefined;
+      if (struck || smothered) orb.aflame = clock; // to be drawn licking round it
       f.burning = burning;
       f.warning = !smothered && !burning && at > f.period - FLAME_WARNING;
       // The hero is drawn wider than the box they collide with, so the fire
       // reaches out to meet them: what is seen to touch it burns.
-      if (burning && playerOverlaps([f.x - 4, f.y - f.h + 12, FLAME_W + 8, f.h - 12])) player.hurt();
+      const top = struck ? orb.y + orb.r : f.y - f.h + 12; // above the orb it is safe
+      if (burning && top < f.y && playerOverlaps([f.x - 4, top, FLAME_W + 8, f.y - top])) player.hurt();
     }
     if (orb.state !== 'resting') orb.heat = 0; // recalled in time, or thrown anew
     orb.pooled = onMouth;
@@ -572,6 +582,7 @@ const objects = {
   // Where a fragment is now. One a magpie holds hangs from its beak, wherever
   // it flies, until it has been made to drop it; only then can it be taken.
   fragmentAt(i) {
+    if (orb.cargo === i) return { x: orb.x, y: orb.y, free: true };
     const [x, y] = level.fragments.spots[i];
     const held = level.fragments.held;
     if (held?.spot !== i) return { x, y, free: true };
@@ -581,18 +592,66 @@ const objects = {
   },
 
   // Carried from the moment it is touched; safe only once saved.
+  take(i, x, y) {
+    (fragmentsFound[level.index] ??= []).push(i);
+    this.flights.push({ x, y, at: clock });
+    this.carried.push({ level: level.index, spot: i });
+    const { found, total } = this.fragmentCount(level.index);
+    if (found === total) this.recalledAt = clock;
+    sound.play(found === total ? 'memory' : 'checkpoint');
+  },
+
+  // The golden orb picks up a fragment it passes through or rests on, and it is
+  // the hero's only once the orb is back in their hand. Burst on the way, or
+  // lost with the hero, it leaves the fragment where it was.
+  // The ordinary orb slips through a fragment: it only stirs, once each pass.
+  brushFragment() {
+    const loose = orb.state !== 'held' && orb.state !== 'broken';
+    const i = !loose || vault.opened() || player.dead ? -1 : (level.fragments?.spots ?? []).findIndex((spot, n) => {
+      const { x, y, free } = this.fragmentAt(n);
+      return free && !this.hasFragment(n) && Math.hypot(orb.x - x, orb.y - y) < orb.r + FRAGMENT_SIZE / 2;
+    });
+    if (i >= 0 && i !== this.brushed) {
+      const { x, y } = this.fragmentAt(i), away = Math.hypot(x - orb.x, y - orb.y) || 1;
+      // Which way the orb shoves it, for it to swing off and spring back.
+      this.glint = { i, at: clock, dx: (x - orb.x) / away, dy: (y - orb.y) / away };
+      sound.play('shimmer');
+    }
+    this.brushed = i;
+  },
+
+  fetchFragment() {
+    if (orb.cargo !== null) {
+      if (orb.state === 'broken') orb.cargo = null;
+      else if (orb.state === 'held' && !player.dead) {
+        const { x, y } = orb.hand();
+        if (!this.hasFragment(orb.cargo)) this.take(orb.cargo, x, y);
+        orb.broughtAt = clock;
+        orb.cargo = null;
+      }
+      return;
+    }
+    if (!vault.opened() || player.dead || orb.state === 'held' || orb.state === 'broken') return;
+    const i = (level.fragments?.spots ?? []).findIndex((spot, n) => {
+      const { x, y, free } = this.fragmentAt(n);
+      return free && !this.hasFragment(n) && Math.hypot(orb.x - x, orb.y - y) < orb.r + FRAGMENT_SIZE / 2;
+    });
+    if (i < 0) return;
+    orb.cargo = i;
+    orb.caughtAt = clock;
+    sound.play('checkpoint');
+  },
+
   updateFragments() {
+    this.brushFragment();
+    this.fetchFragment();
     (level.fragments?.spots ?? []).forEach((spot, i) => {
       const half = FRAGMENT_SIZE / 2, { x, y, free } = this.fragmentAt(i);
       const reach = [player.x - REACH_SIDE, player.y - REACH_UP, player.w + REACH_SIDE * 2, player.h + REACH_UP];
       if (!free || this.hasFragment(i) || player.dead ||
           !rectsOverlap([x - half, y - half, FRAGMENT_SIZE, FRAGMENT_SIZE], reach)) return;
-      (fragmentsFound[level.index] ??= []).push(i);
-      this.flights.push({ x, y, at: clock });
-      this.carried.push({ level: level.index, spot: i });
-      const { found, total } = this.fragmentCount(level.index);
-      if (found === total) this.recalledAt = clock;
-      sound.play(found === total ? 'memory' : 'checkpoint');
+      if (orb.cargo === i) orb.cargo = null; // taken from it by hand
+      this.take(i, x, y);
     });
   },
 

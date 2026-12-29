@@ -385,6 +385,7 @@ const menu = (() => {
     e.preventDefault();
     if (fingerprint($('lock-word').value.trim()) === WORD) {
       unbarred = true;
+      orbSwitches.allow();
       $('lock-word').blur();
       return openTest();
     }

@@ -70,12 +70,14 @@ const relics = (() => {
     const orb = [light];
     if (!vault.opened()) orb.push(make('small', '◇ ' + t('Upgrade waiting'), 'waiting'));
     const always = ['Stand on it where it rests.', 'Leave it to hold down a plate.',
-      'Its light reveals hidden platforms.', 'Throw it at a soft creature to daze it.',
-      'Soft creatures that walk into it are dazed.', 'Thrown at a shell, hide or horns, it breaks.'];
-    const fouls = ['Shells, hides and horns cling to it and foul it: black, it is deadly.', 'Left alone, it heals.', 'Call it back while it is black and you die.'];
+      'Its light reveals hidden platforms.', 'Soft creatures are dazed by it.'];
     orb.push(vault.opened()
-      ? facts(always, ['Its light is wider.', 'Fire and ice no longer harm it.', ...fouls])
-      : facts([...always, 'A shell, hide or horns walking into it breaks it.',
+      ? facts(always, ['Its light is wider.', 'Lit stairs stay two seconds longer.', 'It brings memory fragments home to you.', 'Fire and ice no longer harm it.',
+        'Shades that touch its light are destroyed.',
+        'Shells, hides and horns walking into it are stopped.', 'Thrown at them, it glances off and hangs there.',
+        'It alone stops lifts and swinging blades.',
+        'Iron blades and the creature of the dark still break it.'])
+      : facts([...always, 'Its light traps shades, and bursts with them.', 'Shells, hides and horns break it.', 'Swinging blades break it.',
         'Fire melts it and ice breaks it.']));
     const sealed = [make('strong', t('Sealed')), make('p', t('Its time has not come yet.'))];
     // Both lie in the same place, one of them unseen, so the panel keeps the
@@ -90,14 +92,13 @@ const relics = (() => {
       if (vault.heavyOpened()) {
         text.append(make('strong', '◆ ' + t('Orb upgraded')), make('small', t('From the sealed chest')), make('p', t(VAULT_STORY_2)));
         pages.push([card]);
-        pages[2].push(facts(['It drops fast and breaks cracked stone.', 'Dropped on most creatures, it dazes them.',
-          'Soft creatures that walk into it are dazed.',
+        pages[2].push(facts(['It drops fast and breaks cracked stone.', 'Shades and moths pass through it.',
           'Both orbs can be out at once.'], ['It flies farther.', 'It breaks every cracked floor in its way, not just one.',
-          'One hit brings down a bookcase, not two.', 'It smashes shelled creatures instead of dazing them.', ...fouls]));
+          'One hit brings down a bookcase, not two.', 'What it used to daze, it now destroys.']));
       } else pages.push([card, make('small', '◇ ' + t('Upgrade waiting'), 'waiting'),
         facts(['It drops fast and breaks cracked stone.', 'A bookcase takes two hits to fall.',
-          'Dropped on most creatures, it dazes them.', 'Soft creatures that walk into it are dazed.',
-          'Both orbs can be out at once.', 'A shell, hide or horns walking into it breaks it.'])]);
+          'Soft and armoured creatures are dazed by it.', 'Shades and moths pass through it.',
+          'Both orbs can be out at once.'])]);
       if (chosen === 1) shown = 2;
     }
     $('relic-info').replaceChildren(...pages.map((words, i) => {

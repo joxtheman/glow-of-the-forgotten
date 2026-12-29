@@ -436,6 +436,48 @@ const art = (() => {
 
   let body, outline; // the hero is drawn into one, its silhouette into the other
 
+  // The ordinary orb passing through a fragment, which it cannot hold: the
+  // fragment is shoved off and swings home, light ripples out from where they
+  // met, a ghost of it slips loose, and golden motes drift up and fade.
+  const STIR_TIME = 1.3;
+  function drawStir(g, x, y, k, time, i) {
+    const { dx, dy } = objects.glint, left = 1 - k;
+    const swing = Math.sin(k * Math.PI * 5) * left * left * 17;
+    const fx = x + dx * swing, fy = y + dy * swing;
+    glow(g, x, y, 34 + 26 * k, '255, 215, 120', 0.75 * left);
+    glow(g, x, y, 26, '175, 244, 255', Math.max(0, 0.8 - k * 4)); // the orb's touch
+    g.save();
+    for (let n = 0; n < 3; n++) { // gold, then the orb's own blue between
+      const out = (k - n * 0.14) / 0.6;
+      if (out <= 0 || out >= 1) continue;
+      g.globalAlpha = (1 - out) * 0.9;
+      circle(g, x, y, 12 + out * 46, null, n === 1 ? '#bff6ff' : '#ffdf8e', 3 * (1 - out) + 0.6);
+    }
+    g.globalAlpha = 0.5 * left; // the ghost
+    g.translate(x - dx * k * 26, y - dy * k * 26 - k * 10);
+    g.scale(1 + k * 0.9, 1 + k * 0.9);
+    drawDrop(g, 0, 0, 13, time, i, { plain: true });
+    g.restore();
+    g.save();
+    for (let n = 0; n < 14; n++) {
+      const a = (n / 14) * Math.PI * 2 + i, far = 10 + (24 + (n % 3) * 9) * (1 - left * left * left);
+      const mx = x + Math.cos(a) * far + Math.sin(time * 5 + n) * 3;
+      const my = y + Math.sin(a) * far - k * k * (18 + (n % 4) * 6);
+      const size = (3.4 - (n % 3) * 0.7) * left + 0.3;
+      g.globalAlpha = Math.min(1, left * 1.6) * (0.65 + 0.35 * Math.sin(time * 17 + n * 2));
+      g.fillStyle = n % 4 ? '#ffe39a' : '#dffaff';
+      g.beginPath(); // a four-pointed glint
+      g.moveTo(mx, my - size * 2);
+      g.quadraticCurveTo(mx, my, mx + size * 2, my);
+      g.quadraticCurveTo(mx, my, mx, my + size * 2);
+      g.quadraticCurveTo(mx, my, mx - size * 2, my);
+      g.quadraticCurveTo(mx, my, mx, my - size * 2);
+      g.fill();
+    }
+    g.restore();
+    drawDrop(g, fx, fy, 13 + 4 * Math.sin(Math.min(1, k * 4) * Math.PI), time, i);
+  }
+
   return {
     heroScale: HERO_SCALE,
     load,
@@ -483,6 +525,19 @@ const art = (() => {
         const creep = l.lit ? 0 : Math.sin(time * 14) * 3;
         shape(ctx, [[x - 15, y], [x - 12, y - 24], [x - 6, y - 34], [x + 6, y - 34], [x + 12, y - 24], [x + 15, y],
                     [x + 6 + creep, y - 5], [x, y], [x - 6 - creep, y - 5]], l.lit ? '#8b8794' : '#15101f', l.lit ? INK : '#7a5ab0');
+        const gulp = (time - (l.crushed ?? -9)) / 0.5; // swallowing a light
+        if (gulp >= 0 && gulp < 1) {
+          glow(ctx, x, y - 18, 30 + 46 * gulp, '122, 90, 176', 0.85 * (1 - gulp));
+          ctx.strokeStyle = `rgba(190, 150, 255, ${1 - gulp})`;
+          ctx.lineWidth = 3 * (1 - gulp) + 0.5;
+          ctx.beginPath();
+          ctx.arc(x, y - 18, 10 + 44 * gulp, 0, Math.PI * 2);
+          ctx.stroke();
+          for (let n = 0; n < 9; n++) { // shreds of it, drawn in
+            const a = (n / 9) * Math.PI * 2 + gulp * 3, far = 40 * (1 - gulp) + 4;
+            circle(ctx, x + Math.cos(a) * far, y - 18 + Math.sin(a) * far, 2.5 * (1 - gulp) + 0.5, n % 3 ? '#15101f' : '#ffd27a');
+          }
+        }
         if (l.lit) { // stone: cracked, eyes shut
           ctx.strokeStyle = INK;
           ctx.lineWidth = 1.5;
@@ -491,6 +546,11 @@ const art = (() => {
           ctx.moveTo(x - 8, y - 24); ctx.lineTo(x - 3, y - 24);
           ctx.moveTo(x + 3, y - 24); ctx.lineTo(x + 8, y - 24);
           ctx.stroke();
+        } else if (l.dazed > 0) { // circling sparks; they run out as it wakes
+          for (let n = 0; n < Math.ceil(l.dazed); n++) {
+            const turn = time * 5 + n * 2.1;
+            circle(ctx, x + Math.cos(turn) * 13, y - 40 + Math.sin(turn) * 4, 2.5, '#ffd27a', INK, 1);
+          }
         }
       }
 
@@ -537,6 +597,14 @@ const art = (() => {
         ctx.beginPath();
         ctx.arc(hx - d * 2, hy - 4, 7, d > 0 ? Math.PI : 0, d > 0 ? Math.PI * 2.6 : -Math.PI * 1.6, d < 0);
         ctx.stroke();
+        const bump = (time - (r.bumped ?? -9)) / 0.3; // horns ringing off the golden light
+        if (bump >= 0 && bump < 1) {
+          glow(ctx, hx + d * 7, hy, 16 + 20 * bump, '255, 214, 120', 0.9 * (1 - bump));
+          for (let n = 0; n < 6; n++) {
+            const a = (n / 6) * Math.PI * 2;
+            circle(ctx, hx + d * 7 + Math.cos(a) * (6 + 22 * bump), hy + Math.sin(a) * (6 + 22 * bump), 2.4 * (1 - bump) + 0.3, '#ffe9a8');
+          }
+        }
         if (dazed) {
           for (let n = 0; n < Math.ceil(r.dazed / 2); n++) {
             const a = time * 5 + n * 2.1;
@@ -664,14 +732,20 @@ const art = (() => {
       }
       for (const m of enemies.mites) {
         const dazed = m.dazed > 0;
+        // One that has seen the hero hops, stands up on its legs and stares.
+        const alert = !dazed && m.hunting;
+        const since = alert ? time - (m.spotted ?? -9) : 9;
+        const hop = since < 0.35 ? Math.sin((since / 0.35) * Math.PI) * 11 : 0;
+        const lift = alert ? 3 : 0;
         ctx.save();
-        ctx.translate(m.x + MITE_W / 2, m.y + MITE_H);
-        // Awake, its eye is on the hero whichever way it is walking.
-        ctx.scale(dazed ? m.dir : Math.sign(player.x + player.w / 2 - m.x - MITE_W / 2) || m.dir, 1);
+        ctx.translate(m.x + MITE_W / 2, m.y + MITE_H - hop);
+        // Its eye leads the way it walks: at the hero when it is after them.
+        ctx.scale(m.dir, 1);
         for (let i = -1; i <= 1; i++) { // legs, curled up while dazed
-          const step = dazed ? 0 : Math.sin(time * 14 + i * 2) * 3;
-          shape(ctx, [[i * 9 - 3, -7], [i * 9 + step, 0], [i * 9 + 3, -7]], INK);
+          const step = dazed ? 0 : Math.sin(time * (alert ? 24 : 14) + i * 2) * 3;
+          shape(ctx, [[i * 9 - 3, -7 - lift], [i * 9 + step, 0], [i * 9 + 3, -7 - lift]], INK);
         }
+        ctx.translate(0, -lift);
         ctx.beginPath();
         ctx.ellipse(0, -11, 17, 11, 0, Math.PI, 0);
         ctx.lineTo(17, -6); ctx.lineTo(-17, -6); ctx.closePath();
@@ -680,6 +754,16 @@ const art = (() => {
         if (dazed) {
           ctx.fillStyle = INK;
           ctx.fillRect(7, -13, 7, 2);
+        } else if (alert) { // the eye wide open, under a lowered brow
+          glow(ctx, 11, -12, 17, '255, 190, 90', 0.9);
+          circle(ctx, 11, -12, 4.6, '#fff6c8', INK, 1.2);
+          circle(ctx, 12.3, -12, 1.8, INK);
+          shape(ctx, [[4, -20], [17, -15.5], [16, -13.5], [4, -17]], INK);
+          if (since < 0.5) { // the flash of being seen
+            ctx.globalAlpha = 1 - since / 0.5;
+            circle(ctx, 11, -12, 6 + since * 34, null, '#ffd98a', 2);
+            ctx.globalAlpha = 1;
+          }
         } else {
           glow(ctx, 11, -12, 9, '255, 120, 100', 0.8);
           circle(ctx, 11, -12, 2.5, '#fff0d0');
@@ -706,21 +790,57 @@ const art = (() => {
           }
           continue;
         }
+        const weak = s.met, angry = s.lit && !weak; // trapped, it wilts
+        const x = s.x + (angry ? Math.sin(time * 53 + s.homeX) * (s.shudder > 0 ? 4 : 1.6) : 0);
         const y = s.y + Math.sin(time * 3 + s.homeX) * 2;
-        glow(ctx, s.x, y, 34, '190, 90, 255', s.lit ? 0.2 : 0.55);
-        ctx.globalAlpha = s.lit ? 0.6 : 1;
+        if (angry) { // the dark it drags behind it
+          s.trail.forEach(([tx, ty], i) => {
+            if (i % 3 === 2) circle(ctx, tx, ty + 3, SHADE_R * (1 - i / 15), `rgba(70, 20, 80, ${0.4 * (1 - i / 12)})`);
+          });
+        }
+        if (s.met && orb.state === 'resting') { // the light it is drinking
+          const dx = x - orb.x, dy = y - orb.y, far = Math.hypot(dx, dy) || 1;
+          const bend = (k) => Math.sin(k * Math.PI) * Math.sin(time * 9 + k * 5) * 12;
+          const at = (k) => [orb.x + dx * k - (dy / far) * bend(k), orb.y + dy * k + (dx / far) * bend(k)];
+          ctx.strokeStyle = 'rgba(190, 240, 255, 0.45)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(orb.x, orb.y);
+          for (let i = 1; i <= 10; i++) ctx.lineTo(...at(i / 10));
+          ctx.stroke();
+          for (let i = 0; i < 6; i++) { // motes drawn out of the orb into it
+            const k = (time * 1.4 + i / 6) % 1;
+            circle(ctx, ...at(k), 3.4 * (1 - k * 0.6), '#e6fbff');
+          }
+        }
+        glow(ctx, x, y, weak ? 22 : angry ? 42 : 34, angry ? '255, 80, 160' : '190, 90, 255', weak ? 0.2 : 0.55);
+        ctx.save();
+        if (weak) { // smaller and fainter the more it has drunk, and dying of it
+          const size = 0.85 - 0.3 * orb.drain;
+          ctx.translate(x, y);
+          ctx.scale(size, size);
+          ctx.translate(-x, -y);
+          ctx.globalAlpha *= 0.7 - 0.3 * orb.drain;
+        }
         ctx.beginPath();
-        ctx.arc(s.x, y - 2, SHADE_R, Math.PI, 0);
+        ctx.arc(x, y - 2, SHADE_R, Math.PI, 0);
         for (let i = 0; i <= 4; i++) { // ragged, drifting hem
-          const x = s.x + SHADE_R - (i * SHADE_R) / 2;
-          ctx.lineTo(x, y + (i % 2 ? 8 : 17) + Math.sin(time * 6 + i) * 2);
+          const hx = x + SHADE_R - (i * SHADE_R) / 2;
+          ctx.lineTo(hx, y + (i % 2 ? 8 : 17) + Math.sin(time * (angry ? 17 : 6) + i) * (angry ? 4 : 2));
         }
         ctx.closePath();
-        ctx.fillStyle = '#140c28'; ctx.fill();
-        ctx.strokeStyle = '#c9a6ff'; ctx.lineWidth = 1.5; ctx.stroke();
-        circle(ctx, s.x - 5, y - 3, 2.4, '#f3e8ff');
-        circle(ctx, s.x + 5, y - 3, 2.4, '#f3e8ff');
-        ctx.globalAlpha = 1;
+        ctx.fillStyle = weak ? '#3b3552' : angry ? '#2a0a26' : '#140c28'; ctx.fill();
+        ctx.strokeStyle = angry ? '#ff8ac4' : '#c9a6ff'; ctx.lineWidth = 1.5; ctx.stroke();
+        for (const side of [-1, 1]) {
+          if (weak) shape(ctx, [[x + side * 2.5, y - 4], [x + side * 8, y - 1.5]], null, '#e6dcf5', 1.6); // drooping shut
+          else if (!angry) circle(ctx, x + side * 5, y - 3, 2.4, '#f3e8ff');
+          else shape(ctx, [[x + side * 9, y - 7], [x + side * 2, y - 2], [x + side * 7, y - 1]], '#ffe08a'); // slitted
+        }
+        if (angry) { // and its mouth, torn open
+          shape(ctx, [[x - 6, y + 4], [x - 3, y + 2], [x, y + 5], [x + 3, y + 2], [x + 6, y + 4], [x, y + 9]], '#ff8ac4');
+        }
+        if (weak) shape(ctx, [[x - 4, y + 6], [x, y + 4], [x + 4, y + 6]], null, '#e6dcf5', 1.4);
+        ctx.restore();
       }
     },
 
@@ -854,14 +974,54 @@ const art = (() => {
 
       // Springs: a red plate on a coil.
       for (const [x, y, w] of level.springs) {
+        // Trodden on, the coil flings its plate up, and shivers back to rest.
+        const since = time - (objects.launched[x] ?? -9), mid = x + w / 2;
+        const out = since >= 0 && since < 1 ? Math.exp(-since * 4.5) * Math.cos(since * 26) : 0;
+        const up = out > 0 ? out * 30 : out * 6, top = y - up;
+        if (since >= 0 && since < 0.5) { // the blast of it
+          const k = since / 0.5, left = 1 - k;
+          glow(ctx, mid, y - 8, 30 + 50 * k, '255, 190, 120', 0.8 * left);
+          ctx.strokeStyle = `rgba(255, 226, 170, ${left})`;
+          for (let n = 0; n < 2; n++) { // rings off the floor
+            ctx.lineWidth = 3 * left + 0.5;
+            ctx.beginPath();
+            ctx.ellipse(mid, y, w * (0.45 + k * (0.9 + n * 0.5)), 5 + 9 * k, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          for (let n = 0; n < 7; n++) { // air rushing after whoever it threw
+            const sx = x + 4 + (n * (w - 8)) / 6, high = 20 + (n % 3) * 16;
+            ctx.lineWidth = 2.5 * left + 0.3;
+            ctx.beginPath();
+            ctx.moveTo(sx, y - 12 - k * 90);
+            ctx.lineTo(sx, y - 12 - k * 90 - high * left);
+            ctx.stroke();
+          }
+          for (let n = 0; n < 10; n++) { // and grit thrown sideways
+            const side = n % 2 ? 1 : -1, far = (w / 2 + (n % 5) * 9) * (0.3 + k);
+            circle(ctx, mid + side * far, y - 3 - Math.sin(k * Math.PI) * (6 + (n % 4) * 5), 3 * left + 0.4, '#d9c2ae');
+          }
+        }
         ctx.strokeStyle = '#cfd6e6';
         ctx.lineWidth = 2.5;
         ctx.beginPath();
-        for (let n = 0; n <= 6; n++) ctx.lineTo(x + w / 2 + (n % 2 ? 14 : -14), y + 8 - n * 1.4);
+        for (let n = 0; n <= 6; n++) ctx.lineTo(mid + (n % 2 ? 14 : -14), y + 8 - n * (1.4 + up / 6));
         ctx.stroke();
-        shape(ctx, [[x, y], [x + w, y], [x + w - 4, y - 6], [x + 4, y - 6]], '#d8563c', INK);
+        shape(ctx, [[x, top], [x + w, top], [x + w - 4, top - 6], [x + 4, top - 6]], since < 0.2 && since >= 0 ? '#ff8a5c' : '#d8563c', INK);
         ctx.fillStyle = '#ffd27a';
-        ctx.fillRect(x + 8, y - 5, w - 16, 2);
+        ctx.fillRect(x + 8, top - 5, w - 16, 2);
+      }
+      // Still flying from a spring: the air streams off the hero's heels.
+      if (player.sprung && player.vy < -120 && !player.dead) {
+        const feet = player.y + player.h, fast = Math.min(1, -player.vy / 800);
+        ctx.strokeStyle = `rgba(255, 232, 190, ${0.75 * fast})`;
+        ctx.lineWidth = 2;
+        for (let n = 0; n < 4; n++) {
+          const sx = player.x + 3 + (n * (player.w - 6)) / 3, lag = 6 + ((time * 240 + n * 23) % 22);
+          ctx.beginPath();
+          ctx.moveTo(sx, feet + lag);
+          ctx.lineTo(sx, feet + lag + 34 * fast);
+          ctx.stroke();
+        }
       }
 
       // Ice: a thick slab of bright glass, unlike the dull snow beside it, with
@@ -1062,9 +1222,10 @@ const art = (() => {
       for (const f of objects.flames) {
         const mid = f.x + FLAME_W / 2;
         if (f.burning) {
-          glow(ctx, mid, f.y - f.h * 0.4, f.h * 0.55, '255, 130, 50', 0.45);
+          const high = f.stop ?? f.h; // cut short where it strikes the orb
+          glow(ctx, mid, f.y - high * 0.4, Math.max(20, high * 0.55), '255, 130, 50', 0.45);
           [['#d8452c', 1], ['#ff8a35', 0.66], ['#ffe08a', 0.34]].forEach(([colour, k], layerAt) => {
-            const half = (FLAME_W / 2 - 3) * (0.35 + 0.65 * k), tall = f.h * (0.55 + 0.45 * k);
+            const half = (FLAME_W / 2 - 3) * (0.35 + 0.65 * k), tall = f.stop ?? f.h * (0.55 + 0.45 * k);
             const sway = Math.sin(time * 13 + f.x + layerAt * 2) * 5;
             ctx.beginPath();
             ctx.moveTo(mid - half, f.y);
@@ -1077,7 +1238,7 @@ const art = (() => {
         if (f.burning || f.warning) {
           for (let i = 0; i < 5; i++) {
             const up = (time * 1.8 + i * 0.21) % 1;
-            circle(ctx, mid + Math.sin(i * 7 + time * 6) * 11, f.y - 4 - up * (f.warning ? 34 : f.h), 2 * (1 - up) + 0.5, '#ffd08a');
+            circle(ctx, mid + Math.sin(i * 7 + time * 6) * 11, f.y - 4 - up * (f.warning ? 34 : f.stop ?? f.h), 2 * (1 - up) + 0.5, '#ffd08a');
           }
         }
         if (f.warning) glow(ctx, mid, f.y - 6, 30, '255, 150, 60', 0.5 + 0.3 * Math.sin(time * 22));
@@ -1125,9 +1286,10 @@ const art = (() => {
       for (const p of objects.hidden) {
         const [x, y, w, h] = p.rect;
         if (p.lit) {
-          const gold = p.left > 0; // only remembered now: it pales, and blinks before it goes
+          const fading = p.left > 0; // only remembered now: it pales, and blinks before it goes
+          const gold = fading || vault.opened(); // golden light makes golden stone
           ctx.save();
-          if (gold) {
+          if (fading) {
             unseen(ctx, x, y, w, h, '255, 214, 130', time);
             const blink = p.left < 0.6 && Math.floor(p.left * 10) % 2 ? 0.45 : 1;
             ctx.globalAlpha *= (0.35 + 0.65 * Math.min(1, p.left / AFTERGLOW)) * blink;
@@ -1266,10 +1428,12 @@ const art = (() => {
 
       // Memory fragments still to be found: living drops of violet light.
       (level.fragments?.spots ?? []).forEach((spot, i) => {
-        if (objects.hasFragment(i)) return;
+        if (objects.hasFragment(i) || orb.cargo === i) return; // a carried one goes with the orb
         const { x, y } = objects.fragmentAt(i);
         const cy = y + Math.sin(time * 2 + i * 2) * 3;
-        drawDrop(ctx, x, cy, 13, time, i);
+        const stir = objects.glint?.i === i ? (time - objects.glint.at) / STIR_TIME : 1;
+        if (stir >= 0 && stir < 1) drawStir(ctx, x, cy, stir, time, i);
+        else drawDrop(ctx, x, cy, 13, time, i);
       });
 
     },
@@ -1511,3 +1675,23 @@ const art = (() => {
     },
   };
 })();
+
+// The golden light flashing where a creature has just butted it. Canvas only,
+// for turtles are drawn from another file.
+function drawRebuff(g, c, x, y, time) {
+  const k = (time - (c.bumped ?? -9)) / 0.3;
+  if (!(k >= 0 && k < 1)) return;
+  const r = 16 + 20 * k;
+  const halo = g.createRadialGradient(x, y, 0, x, y, r);
+  halo.addColorStop(0, `rgba(255, 214, 120, ${0.9 * (1 - k)})`);
+  halo.addColorStop(1, 'rgba(255, 214, 120, 0)');
+  g.fillStyle = halo;
+  g.fillRect(x - r, y - r, r * 2, r * 2);
+  g.fillStyle = '#ffe9a8';
+  for (let n = 0; n < 6; n++) {
+    const turn = (n / 6) * Math.PI * 2, far = 6 + 22 * k;
+    g.beginPath();
+    g.arc(x + Math.cos(turn) * far, y + Math.sin(turn) * far, 2.4 * (1 - k) + 0.3, 0, Math.PI * 2);
+    g.fill();
+  }
+}

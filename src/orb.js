@@ -3,7 +3,7 @@
 // x and y are its centre. It is small in flight and grows when it settles.
 const ORB_REFORMS = 2.5; // seconds until a burst orb is back in hand
 const SPARK_FLIGHT = 0.85; // how long one spark takes to get home
-const ORB_MELTS_IN = 3;    // seconds of fire a plain orb can take
+const ORB_MELTS_IN = 1.5;   // seconds of fire a plain orb can take
 const ORB_FLY_RADIUS = 8;   // must stay under half the player's width, so it never starts inside a wall
 const ORB_REST_RADIUS = 16; // big enough to stand on
 const ORB_PULL = 48;          // how close to a plate or lamp it is drawn onto it
@@ -13,19 +13,21 @@ const orb = {
   state: 'held',
   x: 0, y: 0, vx: 0, vy: 0,
   r: ORB_FLY_RADIUS,
-  rot: 0,  // how far creatures clinging to it have fouled it, 0 to 1
-  fouled: false,
-  black: false, // gone all the way, and deadly
-  tainted: false, // and called back before it was clean again
+  cargo: null, // the fragment the golden orb is bringing home
+  caughtAt: -9, // when it took hold of it
+  broughtAt: -9, // and when it got it to the hero
+  aflame: -9, // when fire was last against it
+  glancedAt: -9, // when the golden light last glanced off armour
+  hitAt: null,   // and where
+  drain: 0, // how much of its light trapped shades have drunk, 0 to 1
   heat: 0, // how far it has melted, 0 to 1; kept until it is back in hand
   fired: false, // whether fire is at it just now
   pooled: false, // and whether it lies on the fire's mouth
 
   reset() {
     this.state = 'held';
+    this.cargo = null; // whatever it had not yet brought is back in its place
     this.heat = 0;
-    this.rot = 0;
-    this.black = this.tainted = false;
     this.r = ORB_FLY_RADIUS;
     this.vx = this.vy = 0;
   },
@@ -42,7 +44,7 @@ const orb = {
   // Burst against something it cannot harm; it gathers itself again.
   shatter(melted = false) {
     if (!melted) debris.breakOrb(this.x, this.y);
-    this.heat = 0;
+    this.heat = this.drain = 0;
     sound.play('orbBreak');
     this.state = 'broken';
     this.goal = null;
@@ -150,9 +152,7 @@ const orb = {
       }
       return;
     }
-    // Called back too soon, it comes home as black as it lay.
     if (recallPressed) {
-      this.tainted = this.black;
       this.recall();
     }
 
@@ -170,8 +170,10 @@ const orb = {
       const dist = Math.hypot(to.x - this.x, to.y - this.y);
       const travel = config.recallSpeed * dt;
       if (dist <= travel + 8) {
-        if (this.tainted) return player.hurt();
-        return this.reset();
+        const { cargo } = this; // home, and what it carries with it
+        this.reset();
+        this.cargo = cargo;
+        return;
       }
       this.x += ((to.x - this.x) / dist) * travel;
       this.y += ((to.y - this.y) / dist) * travel;
@@ -185,6 +187,7 @@ const orb = {
 
   settle() {
     this.state = 'resting';
+    this.arrivedAt = clock;
     this.y -= ORB_REST_RADIUS - this.r; // keep its underside on the floor
     this.r = ORB_REST_RADIUS;
     // Growing may push it into a wall, so move it back out sideways.
@@ -194,9 +197,24 @@ const orb = {
     }
   },
 
+  // The golden light does not break on armour: it glances off, high up and to
+  // whichever side chance takes it, and hangs there until it is called home.
+  glance(top) {
+    const side = Math.random() < 0.5 ? -1 : 1, across = 25 + Math.random() * 75;
+    const rise = Math.max(60, this.y - (top - 100 - Math.random() * 50)), gravity = config.orbGravity;
+    this.glancedAt = clock;
+    this.state = 'flying'; // it may have stopped on what it struck
+    this.r = ORB_FLY_RADIUS;
+    this.hitAt = { x: this.x, y: this.y };
+    this.goal = { x: this.x + side * across, y: this.y - rise };
+    this.vy = -Math.sqrt(2 * gravity * rise);
+    this.vx = (this.goal.x - this.x) / (-this.vy / gravity); // there as it stops rising
+  },
+
   // Stop in mid-air at the goal. A hovering orb counts as resting.
   hover() {
     Object.assign(this, { x: this.goal.x, y: this.goal.y, vx: 0, vy: 0, r: ORB_REST_RADIUS, state: 'resting' });
+    this.arrivedAt = clock;
     pushOut(this);
   },
 

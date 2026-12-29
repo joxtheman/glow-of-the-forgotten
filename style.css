@@ -108,6 +108,16 @@ body.touch #touch { display: block; }
 #hud-toggle .cross, #hud-toggle[aria-pressed="false"] .cross { display: none; }
 #hud-toggle[aria-pressed="true"] .cross { display: inline; }
 #toolbar:has(#open-menu[hidden]) #hud-toggle { display: none; } /* only in play */
+/* The test switches: a gold orb with its diamond when upgraded, a cool one when not. */
+.test-orb { display: flex; align-items: center; justify-content: center; width: 38px; min-height: 32px; padding: 0; }
+.test-orb[hidden], #toolbar:has(#open-menu[hidden]) .test-orb { display: none; }
+.test-orb span { position: relative; width: 16px; height: 16px; border-radius: 50%; background: #ecc46c; box-shadow: 0 0 8px #ffd97a; }
+#test-heavy span { background: #c9552f; box-shadow: 0 0 8px #ff8a50; }
+.test-orb span::after { content: '◆'; position: absolute; right: -7px; bottom: -6px; font-size: 10px; color: #fff3c4; }
+#test-light.plain span { background: #bff6f6; box-shadow: none; }
+#test-heavy.plain span { background: #6d4a44; box-shadow: none; }
+.test-orb.plain span::after { content: none; }
+body.touch #toolbar .test-orb { width: 26px; padding: 0; }
 /* With the display hidden the buttons still work, but are barely there. */
 #toolbar button, #touch, .help { transition: opacity 0.45s; }
 body.clean #toolbar:not(:has(#open-menu[hidden])) button { opacity: 0.2; }

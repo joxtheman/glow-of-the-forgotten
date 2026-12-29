@@ -155,9 +155,8 @@ const LEVEL_2 = {
     { x: 500, y: 250, text: 'Throw your orb at it to daze it.' },
     { x: 1360, y: 230, text: 'This seal opens only for' },
     { x: 1360, y: 255, text: 'something heavy that stays still.' },
-    { x: 2480, y: 230, text: 'A shade. It cannot bear the light' },
-    { x: 2480, y: 255, text: 'of a resting orb.' },
-    { x: 2480, y: 290, text: 'Or throw the orb right at it.' },
+    { x: 2480, y: 230, text: 'A shade. A resting light holds it,' },
+    { x: 2480, y: 255, text: 'but it drinks that light.' },
     { x: 3660, y: 230, text: 'A dazed mite stays dazed' },
     { x: 3660, y: 255, text: 'after you call your orb back.' },
     { x: 4830, y: 200, text: 'A mite that walks into your orb reels.' },
@@ -196,7 +195,9 @@ const LEVEL_3 = {
   switches: [[3875, 292, 50, 8]],
   doors: [{ rect: [4260, 340, 30, 100], switchIndex: 0 }],
   hazards: [[3000, 428, 60, 12]], // spikes
-  hidden: [],
+  // Two light steps up to the fragment that hangs past the first swarm. Lit from
+  // the right, the orb is out of the moths' sight.
+  hidden: [[1975, 345, 80, 14], [1865, 260, 80, 14]],
   // A struck chime holds its bridge up for `time` seconds.
   chimes: [
     { x: 820, y: 290, time: 4, bridge: [600, 440, 440, 14] },
@@ -214,7 +215,7 @@ const LEVEL_3 = {
     text: 'Your sister hung these chimes so you would always know the way back.',
   },
   checkpoints: [
-    { x: 2050, y: 440 }, // before the moth on the bridge
+    { x: 1235, y: 440 }, // before the first swarm
     { x: 4465, y: 440 }, // before the last crossing
   ],
   signs: [
@@ -414,7 +415,7 @@ const LEVEL_5 = {
   ],
   // Leapers: sit, then spring along their patch. They can be run under.
   hoppers: [
-    { x: 2130, floor: 440, range: [1900, 2230], hunt: [1790, 2430] },
+    { x: 2130, floor: 440, range: [1900, 2230], hunt: [1790, 2430], through: { door: 0, max: 2740 } },
     { x: 4300, floor: 440, range: [4250, 4640], hunt: [3600, 4780], over: { chime: 0, max: 5300 } }, // well off the lamp
   ],
   shades: [{ x: 3050, y: 300, range: [2630, 3670] }], // lamp to lamp, in reach of a throw from the near side
@@ -433,7 +434,6 @@ const LEVEL_5 = {
     { x: 1830, y: 440 }, // before the leaper
     { x: 2640, y: 440 }, // before the shade
     { x: 3640, y: 440 }, // before the furnace floor
-    { x: 4560, y: 440 }, // before the last crossing
   ],
   signs: [
     { x: 40, y: 300, text: 'The old fires still breathe.' },
@@ -520,12 +520,10 @@ const LEVEL_6 = {
     text: 'Your sister folded paper boats, and you set a spark of light in each one.',
   },
   checkpoints: [
-    { x: 560, y: 440 },  // before the first tide
     { x: 1400, y: 440 }, // across it
     { x: 2500, y: 300 }, // on the quay
     { x: 3150, y: 440 }, // before the pike
     { x: 4240, y: 440 }, // before the dock
-    { x: 5220, y: 440 }, // before the last crossing
   ],
   signs: [
     { x: 40, y: 300, text: 'The sea still comes and goes.' },
@@ -593,7 +591,7 @@ const LEVEL_7 = {
   ],
   // Rams: they amble until they see the hero on their floor, then charge.
   rams: [
-    { x: 2860, floor: 440, range: [2350, 3160] },
+    { x: 2860, floor: 440, range: [2350, 3160], through: { door: 0, max: 3600 } },
     { x: 5800, floor: 440, range: [5340, 6260] }, // two in the long hall
     { x: 6200, floor: 440, range: [5340, 6260] },
   ],
@@ -610,21 +608,18 @@ const LEVEL_7 = {
     text: 'Your sister pressed her hand to the ice and waited until it kept the shape.',
   },
   checkpoints: [
-    { x: 700, y: 440 },  // before the icicles
     { x: 1470, y: 440 }, // before the floes
-    { x: 2150, y: 440 }, // before the ram, out of its reach on the floe
     { x: 3340, y: 440 }, // before the wind
     { x: 3800, y: 220 }, // the high walk
     { x: 4650, y: 440 }, // before the hidden stones
     { x: 5360, y: 440 }, // before the long hall
-    { x: 6440, y: 440 }, // before the last crossing
   ],
   signs: [
     { x: 40, y: 300, text: 'Ice. Your feet do not stop at once.' },
     { x: 40, y: 325, text: 'Only a golden light is warm enough to melt it.' },
     { x: 700, y: 170, text: 'Listen for the crack above.' },
     { x: 2430, y: 250, text: 'It charges at what it sees.' },
-    { x: 2430, y: 275, text: 'Its horns break your light.' },
+    { x: 2430, y: 275, text: 'Its horns break your light. Golden light holds.' },
     { x: 3300, y: 180, text: 'Ring the bell, and rise on the wind.' },
     { x: 5370, y: 190, text: 'A high road, for a light that lingers.' },
   ],
@@ -645,7 +640,7 @@ const LEVEL_8 = {
   height: 540,
   spawn: { x: 80, y: 400 },
   // It starts `behind` the hero's checkpoint, waits, then comes on until `stop`.
-  chase: { speed: 125, delay: 1.6, behind: 420, stop: 7240 },
+  chase: { speed: 140, delay: 1.6, behind: 420, stop: 7240 },
   solids: [
     [-40, 0, 40, 540],
     [0, 440, 1000, 100],
@@ -701,7 +696,7 @@ const LEVEL_9 = {
     ground: ['#5f5668', '#2b2736'],
     moss: '#8a6d3b', mossTop: '#e8c170',
   },
-  width: 7140,
+  width: 8340,
   height: 540,
   spawn: { x: 80, y: 400 },
   solids: [
@@ -716,15 +711,21 @@ const LEVEL_9 = {
     [5700, 440, 940, 100],     // Room 7: the great hall
     [5810, 340, 60, 14],       // step up to the high road
     [5920, 250, 60, 14],       // its start
-    [6840, 300, 300, 240],     // last ledge
-    [7140, 0, 40, 540],
+    // The long road under the high one: three pits, blades, spikes and a mite.
+    [6740, 440, 280, 100],
+    [7120, 440, 280, 100],
+    [7500, 440, 340, 100],
+    [8040, 300, 300, 240],     // last ledge
+    [8340, 0, 40, 540],
   ],
   switches: [[3640, 432, 60, 8]],
   doors: [{ rect: [3900, 340, 30, 100], switchIndex: 0 }],
-  hazards: [[2130, 428, 48, 12]], // spikes
+  hazards: [[2130, 428, 48, 12], [6850, 428, 48, 12], [7230, 428, 48, 12]], // spikes
   hidden: [
     [5340, 440, 80, 16], [5510, 440, 80, 16], // one light reaches both
     [6120, 250, 80, 14], [6330, 250, 80, 14], [6540, 250, 80, 14], // the high road
+    [6750, 250, 80, 14], [6960, 250, 80, 14], [7170, 250, 80, 14],
+    [7380, 250, 80, 14], [7590, 250, 80, 14], [7800, 250, 80, 14],
   ],
   // Lifts: from `from` to `to` in `time` seconds, resting `pause` at each end.
   movers: [
@@ -732,7 +733,7 @@ const LEVEL_9 = {
     { w: 110, from: [2540, 440], to: [2540, 240], time: 1.8, pause: 1 },
     { w: 100, from: [4100, 440], to: [4340, 440], time: 1.8, pause: 0.5 },
     { w: 100, from: [4790, 440], to: [4500, 440], time: 1.8, pause: 0.5 },
-    { w: 100, from: [6640, 440], to: [6730, 300], time: 1.6, pause: 0.9 },
+    { w: 100, from: [7840, 440], to: [7930, 300], time: 1.6, pause: 0.9 },
   ],
   // Blades on chains from a pivot at x, y.
   blades: [
@@ -742,6 +743,9 @@ const LEVEL_9 = {
     { x: 5465, y: 140, length: 262, swing: 0.8, period: 2.9, iron: true },
     { x: 6090, y: 140, length: 262, swing: 0.8, period: 2.8 },
     { x: 6420, y: 140, length: 262, swing: 0.8, period: 2.8, offset: 1.6 },
+    { x: 6980, y: 140, length: 262, swing: 0.8, period: 2.6 },
+    { x: 7310, y: 140, length: 262, swing: 0.8, period: 2.6, offset: 1.1 },
+    { x: 7660, y: 140, length: 262, swing: 0.8, period: 2.7, iron: true },
   ],
   crumbles: [[3000, 240, 90, 16], [3170, 240, 90, 16]],
   // Spiders: they drop when the hero passes beneath, then haul themselves up.
@@ -751,10 +755,11 @@ const LEVEL_9 = {
     { x: 3780, top: 230, bottom: 424 },
     { x: 5890, top: 210, bottom: 424 },
   ],
-  mites: [{ x: 5180, floor: 440, range: [4980, 5200], hunt: [4790, 5250] }],
+  mites: [{ x: 5180, floor: 440, range: [4980, 5200], hunt: [4790, 5250] },
+    { x: 7700, floor: 440, range: [7540, 7820], hunt: [7500, 7840] }],
   shades: [{ x: 4420, y: 290, range: [4060, 4950] }],
   memory: {
-    rect: [7040, 268, 20, 24],
+    rect: [8240, 268, 20, 24],
     text: 'You wound this clock each dawn, and the whole city woke to your hands.',
   },
   // Three finds: between the blades, over the breaking walk, under the last pit blade.
@@ -765,19 +770,19 @@ const LEVEL_9 = {
   checkpoints: [
     { x: 1210, y: 440 }, // before the blades
     { x: 1900, y: 440 }, // before the spiders
-    { x: 2750, y: 240 }, // the high walk
     { x: 3520, y: 440 }, // before the door
     { x: 4064, y: 440 }, // before the lifts, well clear of the door
     { x: 4930, y: 440 }, // before the last pits
     { x: 5720, y: 440 }, // before the great hall
+    { x: 8080, y: 300 }, // only past the long road, never along it
   ],
   signs: [
     { x: 40, y: 300, text: 'The old clockwork still turns.' },
     { x: 40, y: 325, text: 'Step on, and ride.' },
-    { x: 1190, y: 250, text: 'Let your light touch a blade, and it stands still.' },
+    { x: 1190, y: 250, text: 'A blade breaks your orb. Only golden light stops it.' },
     { x: 1860, y: 150, text: 'Something waits above.' },
     { x: 3540, y: 200, text: 'The light holds the door. The rest is up to you.' },
-    { x: 3960, y: 220, text: 'Stop the lifts where you need them.' },
+    { x: 3960, y: 220, text: 'Only golden light can stop a lift.' },
     { x: 5060, y: 220, text: 'One light, two needs.' },
     { x: 5060, y: 245, text: 'This blade heeds no light, and breaks your orb.' },
     { x: 5770, y: 190, text: 'A high road, for a light that lingers.' },
@@ -826,10 +831,10 @@ const LEVEL_10 = {
     { x: 4615, y: 220 }, { x: 5400, y: 320 }, { x: 6105, y: 290 }, { x: 6500, y: 330 }, { x: 6975, y: 290 },
   ],
   lurkers: [
-    { x: 2280, floor: 440, range: [1590, 2700] },
+    { x: 2280, floor: 440, range: [1590, 2700], through: { door: 0, max: 3100 } },
     { x: 4050, floor: 440, range: [3540, 4200] },
     { x: 5560, floor: 440, range: [5070, 5800] },
-    { x: 6760, floor: 440, range: [6345, 6850] },
+    { x: 6760, floor: 440, range: [6345, 6850], through: { door: 1, max: 7100 } },
     { x: 7040, floor: 440, range: [6890, 7100], through: { door: 1, min: 6345 } }, // guards the last ledge, and comes through the door
   ],
   memory: {
@@ -847,7 +852,7 @@ const LEVEL_10 = {
   signs: [
     { x: 40, y: 300, text: 'No lamps burn down here. Your light is all you have.' },
     { x: 40, y: 325, text: 'Crystals drink your light, and keep it a while.' },
-    { x: 1700, y: 220, text: 'Your light does not stop it. Only a crystal\'s light does.' },
+    { x: 1700, y: 220, text: 'It puts out any light. Only a crystal\'s light stops it.' },
     { x: 2200, y: 200, text: 'Leave it a light before you give yours away.' },
   ],
 };
@@ -938,12 +943,71 @@ const LEVEL_11 = {
     { x: 2780, y: 200, text: 'A reading lamp. It remembers your light.' },
     { x: 3230, y: 285, text: 'Wet pages sink. Your light dries them.' },
     { x: 5790, y: 180, text: 'That bookcase is taller than you. Is it steady?' },
-    { x: 4180, y: 260, text: 'Light breaks against its shell.' },
+    { x: 4180, y: 260, text: 'Light cannot get through its shell.' },
     { x: 4180, y: 285, text: 'Drop something heavy on it.' },
     { x: 5000, y: 200, text: 'Two floors, one beneath the other.' },
     { x: 6880, y: 230, text: 'Books fall in turn. Wait for yours.' },
   ],
 };
+
+// A longer road where the golden orb has a high one of its own: everything from
+// `at` onward moves `by` to the right, and `add` fills the room that leaves. The
+// road below is much the more dangerous; the one above runs just as far.
+function lengthen(data, at, by, add) {
+  const x = (v) => (v >= at ? v + by : v);
+  const rect = ([a, ...rest]) => [x(a), ...rest];
+  const span = (r) => r && (r[0] >= at ? r.map((v) => v + by) : r); // a creature's ground
+  const thing = (o) => ({ ...o, ...('x' in o && { x: x(o.x) }), ...(o.range && { range: span(o.range) }),
+    ...(o.hunt && { hunt: span(o.hunt) }), ...(o.rect && { rect: rect(o.rect) }), ...(o.bridge && { bridge: rect(o.bridge) }) });
+  for (const key of ['solids', 'switches', 'hazards', 'hidden', 'crumbles', 'ice']) {
+    if (data[key]) data[key] = data[key].map(rect);
+  }
+  for (const key of ['doors', 'flames', 'hoppers', 'mites', 'rams', 'shades', 'chimes', 'vents', 'tides', 'floats', 'fish', 'icicles', 'checkpoints', 'signs']) {
+    if (data[key]) data[key] = data[key].map(thing);
+  }
+  data.memory = thing(data.memory);
+  data.fragments = { ...data.fragments, spots: data.fragments.spots.map(rect) };
+  data.width += by;
+  for (const [key, list] of Object.entries(add)) data[key] = [...(data[key] || []), ...list];
+  data.checkpoints.sort((a, b) => a.x - b.x);
+}
+
+// The Old Foundry: three pits, fire, spikes and a leaper under the high road.
+// The leaper that crosses the chime's bridge is now the one beside it.
+delete LEVEL_5.hoppers[1].over;
+lengthen(LEVEL_5, 4780, 1200, {
+  solids: [[4880, 440, 280, 100], [5260, 440, 280, 100], [5640, 440, 340, 100]],
+  hidden: [4630, 4840, 5050, 5260, 5470, 5680].map((x) => [x, 250, 80, 14]),
+  flames: [
+    { x: 5020, y: 440, h: 140, period: 2.4, on: 1.4 },
+    { x: 5500, y: 440, h: 150, period: 2.2, on: 1.2, offset: 1 },
+  ],
+  hazards: [[5380, 428, 48, 12]],
+  hoppers: [{ x: 5740, floor: 440, range: [5660, 5820], hunt: [5640, 5840], over: { chime: 0, max: 6500 } }],
+  checkpoints: [{ x: 6390, y: 440 }], // past the long road and the chime's bridge
+});
+
+// The Old Harbor: another tide full of pike, then a dock with spikes, fire and a mite.
+lengthen(LEVEL_6, 5300, 1300, {
+  solids: [[5390, 440, 70, 100], [5580, 440, 70, 100], [5770, 440, 70, 100], [5940, 440, 660, 100]],
+  hidden: [5320, 5530, 5740, 5950, 6160, 6370].map((x) => [x, 250, 80, 14]),
+  tides: [{ x: 5300, w: 640, low: 522, high: 424, rest: 2.2, move: 1.1 }],
+  fish: [{ x: 5520, top: 350, period: 3, offset: 0.3 }, { x: 5710, top: 340, period: 2.8, offset: 1.7 }],
+  hazards: [[6120, 428, 48, 12]],
+  flames: [{ x: 6440, y: 440, h: 130, period: 2.6, on: 1.2 }],
+  mites: [{ x: 6260, floor: 440, range: [6200, 6340], hunt: [6140, 6380] }],
+  checkpoints: [{ x: 6540, y: 440 }], // only past the long road, never along it
+});
+
+// The Frozen Gallery: pits, spikes and a third ram on the ice.
+lengthen(LEVEL_7, 6500, 1300, {
+  solids: [[6600, 440, 300, 100], [7000, 440, 400, 100], [7500, 440, 300, 100]],
+  ice: [[7000, 440, 400]],
+  hidden: [6460, 6670, 6880, 7090, 7300, 7510].map((x) => [x, 250, 80, 14]),
+  hazards: [[6730, 428, 48, 12], [7650, 428, 48, 12]],
+  rams: [{ x: 7280, floor: 440, range: [7000, 7400] }],
+  checkpoints: [{ x: 7750, y: 440 }], // only past the long road, never along it
+});
 
 const LEVELS = [LEVEL_1, LEVEL_2, LEVEL_3, LEVEL_4, LEVEL_5, LEVEL_6, LEVEL_7, LEVEL_8, LEVEL_9, LEVEL_10, LEVEL_11];
 

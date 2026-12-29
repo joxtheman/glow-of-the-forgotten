@@ -30,10 +30,15 @@ const VAULT_SAVE = 'orbbound-vault';
 let vaultSaved = {};
 try { vaultSaved = JSON.parse(localStorage.getItem(VAULT_SAVE)) || {}; } catch {}
 
+// For testing: an upgraded orb played as the ordinary one, from a button by the
+// sound switch or the keys 1 and 2. The chest stays open, and nothing is saved.
+const testPlain = { light: false, heavy: false };
+
 // How far a resting orb's light reaches.
 function lightRadius() {
   // Fouled, its light goes out with it.
-  return (config.lightRadius + (vault.opened() ? VAULT_LIGHT : 0)) * (1 - orb.rot);
+  const full = config.lightRadius + (vault.opened() ? VAULT_LIGHT : 0);
+  return full * (1 - 0.65 * orb.drain); // what trapped shades have left of it
 }
 
 const vault = {
@@ -43,9 +48,9 @@ const vault = {
   beside: false,   // the hero has been told, and has not yet walked away
   rattledAt: -Infinity,
 
-  opened() { return !!vaultSaved.open; },
+  opened() { return !!vaultSaved.open && !testPlain.light; },
   found() { return !!vaultSaved.key; },
-  heavyOpened() { return !!vaultSaved.heavyOpen; },
+  heavyOpened() { return !!vaultSaved.heavyOpen && !testPlain.heavy; },
   heavyFound() { return !!vaultSaved.heavyKey; },
 
   // The two of them: where each lies, what it is saved as, what it says.
@@ -91,6 +96,7 @@ const vault = {
   // For testing: the chest is sealed again and its key lost.
   forget() {
     vaultSaved = {};
+    testPlain.light = testPlain.heavy = false;
     this.keep();
     this.load();
   },
@@ -115,6 +121,7 @@ const vault = {
     const v = this.all[n];
     vaultSaved[v.has] = state !== 'none';
     vaultSaved[v.is] = state === 'open';
+    testPlain.light = testPlain.heavy = false;
     this.keep();
     this.load();
   },
@@ -127,6 +134,7 @@ const vault = {
   },
 
   update() {
+    orbSwitches.draw();
     const touching = (x, y, w, h) => playerOverlaps([x - w / 2 - 7, y - h, w + 14, h + 16]);
     const lies = this.here('key');
     if (lies && !vaultSaved[lies.has] && touching(lies.key.x, lies.key.y + 18, 36, 36)) {
@@ -303,3 +311,50 @@ const vault = {
     ctx.restore();
   },
 };
+
+// The two switches, there once the test tools' password has been given here.
+const TESTING_SAVE = 'orbbound-testing';
+const orbSwitches = {
+  on: false,
+  buttons: {},
+
+  allow() {
+    this.on = true;
+    try { localStorage.setItem(TESTING_SAVE, '1'); } catch {}
+    this.draw();
+  },
+
+  // Only an orb that has been upgraded, and is carried here, has a choice.
+  has(which) {
+    if (!this.on) return false;
+    if (which === 'light') return !!vaultSaved.open;
+    return !!vaultSaved.heavyOpen && !!(level.heavy || level.testRoom);
+  },
+
+  flip(which) {
+    if (!this.has(which)) return;
+    testPlain[which] = !testPlain[which];
+    vault.openedAt = -Infinity; // no ceremony for it: the gold is simply back
+    this.draw();
+  },
+
+  draw() {
+    for (const [which, button] of Object.entries(this.buttons)) {
+      button.hidden = !this.has(which);
+      button.classList.toggle('plain', testPlain[which]);
+    }
+  },
+};
+try { orbSwitches.on = !!localStorage.getItem(TESTING_SAVE); } catch {}
+for (const which of ['light', 'heavy']) {
+  const button = orbSwitches.buttons[which] = document.getElementById('test-' + which);
+  button.addEventListener('click', () => {
+    button.blur();
+    orbSwitches.flip(which);
+  });
+}
+window.addEventListener('keydown', (e) => {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || !document.getElementById('menu').hidden) return;
+  if (e.code === 'Digit1') orbSwitches.flip('light');
+  if (e.code === 'Digit2') orbSwitches.flip('heavy');
+});

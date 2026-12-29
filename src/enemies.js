@@ -2,8 +2,8 @@
 // Mite: walks back and forth. A thrown orb dazes it; a dazed mite is harmless
 // and still enough to weigh down a seal. A resting orb turns it around.
 // Shade: drifts after the hero inside its own territory. It cannot enter the
-// light of a resting orb. A thrown orb banishes
-// it until the hero next starts from a checkpoint.
+// light of a resting orb, which traps it. The golden orb destroys it, thrown or
+// resting, until the hero next starts from a checkpoint.
 // Moth: flutters across its patch, but flies to any resting orb it can see and
 // stays on it until the orb leaves. Walls don't stop it.
 // A swarm is many moths: too tall to jump, until light draws it into a ball.
@@ -18,11 +18,19 @@ const MITE_DAZE = 6;     // seconds
 const MITE_AIM = 10;     // how far a throw may miss and still daze
 const MITE_HUNT = 105;   // after the hero, from Level 5 on
 const MITE_SIGHT = 300;
+const MITE_TURN = 0.45;  // to notice the hero has got behind it, and come about
 const HOPPER_SIGHT = 340;
 const SHADE_R = 14;
 const SHADE_SPEED = 60;
 const SHADE_FADE = 0.6;   // seconds a banished shade takes to disappear
 const SHADE_AIM = 12;     // how far a throw may miss and still banish
+const SHADE_SIGHT = 380;    // how near the hero is before it turns on them, angry
+const SHADE_SHUDDER = 0.45; // once the light lets go, before it comes on
+const SHADE_FURY = 4;     // seconds it is faster for, after that
+const SHADE_FURIOUS = 1.9; // times its usual speed
+const SHADE_FLING = 520;  // how fast a light that lands on it throws it back
+const SHADE_DRAIN = 4;      // seconds a trapped shade takes to drink an orb dry
+const SHADE_WILD = 170;     // how fast it throws itself about in there
 const HOPPER_W = 30, HOPPER_H = 24;
 const HOPPER_REST = 0.75;  // it gathers itself
 const HOPPER_LEAP = 0.75;  // and is in the air
@@ -43,7 +51,9 @@ const RAM_W = 40, RAM_H = 28;
 const RAM_WALK = 40;
 const RAM_EDGE = 10;   // how far past its ground it still minds the hero
 const RAM_WIND = 0.55; // it paws the ground first
-const RAM_CHARGE = 330;
+const RAM_CHARGE = 270;
+const RAM_BOUNCE = 0.45; // thrown back off a golden light (some 75px), to run at it again
+const RAM_SEETHE = 0.35; // and paws the ground this much longer than usual
 const RAM_REST = 0.6;  // skidding, before it turns round
 const RAM_PAST = 40;   // the hero this far behind has got by it
 const RAM_DAZE = 5;
@@ -80,16 +90,6 @@ function dropLoose(thing, dt) {
   }
 }
 
-function keepOut(s, x, y, radius) {
-  const reach = radius + SHADE_R;
-  const away = Math.hypot(s.x - x, s.y - y);
-  if (away >= reach) return;
-  const nx = away ? (s.x - x) / away : 0, ny = away ? (s.y - y) / away : -1;
-  s.x = x + nx * reach;
-  s.y = y + ny * reach;
-  s.lit = true;
-}
-
 // The resting orb the hero is standing on, if they are on one.
 function orbUnderfoot() {
   if (player.dead || !player.grounded) return undefined;
@@ -107,11 +107,13 @@ function inReach(floor) {
   return feet < floor + 30 && feet > floor - 150;
 }
 
-// Ground creatures come in two kinds, and the kind says what an orb can do.
-// Soft ones (mite, hopper) are dazed by it and never harm it. Hard ones, with
-// a shell, thick hide or horns (turtle, mine creature, ram), are never dazed
-// by its light, and harm it.
-const BUMP_DAZE = 3;   // seconds a soft creature reels from walking into an orb
+// Three kinds of creature, one rule each, thrown at or walked into alike.
+// Soft (mite, hopper, spider, fish): either orb dazes it.
+// Armoured (turtle, mine creature, ram): the light orb breaks on it, the Heavy
+// Orb dazes it. The golden light does not break when walked into: it is a wall.
+// Shadow (shade, moth): only light touches it.
+// The upgraded Heavy Orb destroys whatever the plain one dazes.
+const BUMP_DAZE = 3;   // seconds a creature reels from walking into an orb
 const TURN_BACK = 1.5; // and afterwards walks away from it, minding nobody
 
 // The resting orb a creature has come up against. Stood on, it is met as wide
@@ -123,93 +125,84 @@ function against(s, rect) {
   return touches({ x: s.x, y: s.y, r }, ...rect);
 }
 
-// True when a soft creature has just walked into an orb and gone down. An orb
-// the hero stands on shelters nobody: it reaches them instead.
-function reels(creature, rect, dt) {
-  creature.away = Math.max(0, creature.away - dt);
+// What a creature walking into a resting orb comes to: 'dazed', 'held' (stopped
+// at a golden wall), 'smashed', or nothing. An orb the hero stands on shelters
+// nobody: the creature reaches them instead.
+function meets(creature, rect, dt, armoured = false) {
+  // Only the orb it woke up against is let be. Once they have parted, the very
+  // next touch dazes it again, backing off or not.
+  const woke = creature.away === TURN_BACK; // the first step after a daze
+  creature.away = Math.max(0, (creature.away ?? 0) - dt);
+  let near = false;
   for (const s of [orb, heavy]) {
     if (!against(s, rect)) continue;
+    near = true;
+    const stuck = woke || creature.clinging;
+    creature.clinging = true;
+    const light = s === orb;
+    if (armoured && light && (!vault.opened() || creature.dark)) {
+      if (creature.dark) crush(creature);
+      s.shatter();
+      continue;
+    }
     if (orbUnderfoot() === s) {
       player.hurt();
       continue;
     }
-    creature.dir = Math.sign(rect[0] + rect[2] / 2 - s.x) || 1;
-    if (creature.away > 0) continue; // only just up, and backing off
-    creature.dazed = BUMP_DAZE;
-    return true;
-  }
-  return false;
-}
-
-// What a hard one does on meeting a resting orb. A plain orb breaks
-// against it. An upgraded one holds the creature fast while it stands between
-// it and the hero, and is fouled by it: black and deadly in a moment. Once the
-// hero is over on its side the creature lets go, and the orb heals.
-const ORB_ROTS_IN = 1;  // seconds stuck to before it kills
-const ORB_HEALS_IN = 1.5; // and seconds left alone to be clean again
-const ORB_SAFE = 0.3;   // gone black, it kills until it has healed this far
-
-function meets(creature, rect) {
-  for (const s of [orb, heavy]) {
-    if (!against(s, rect)) continue;
-    if (!(s === orb ? vault.opened() : vault.heavyOpened())) {
-      s.shatter();
-      continue;
-    }
-    // Nothing between them any more: it turns from the orb and goes.
     const side = Math.sign(rect[0] + rect[2] / 2 - s.x) || 1;
-    if (!player.dead && orbUnderfoot() !== s && (player.x + player.w / 2 - s.x) * side > s.r + 4) {
+    if (armoured && light) { // the wall; once the hero is its side, it leaves it
+      creature.dir = side;
+      if (!player.dead && (player.x + player.w / 2 - s.x) * side > s.r + 4) continue;
+      return 'held';
+    }
+    if (!light && vault.heavyOpened()) return 'smashed';
+    if (creature.away > 0 && stuck) { // only just up, it turns its back and leaves
       creature.dir = side;
       continue;
-    }
-    s.fouled = true;
-    return s;
+    } // dazed, it stays facing as it was
+    creature.dazed = BUMP_DAZE;
+    return 'dazed';
   }
+  if (!near) creature.clinging = false;
   return null;
 }
 
-// True while the creature is stuck to an orb. It can still hurt a hero who
-// walks into it, but not one standing on that orb: the rot sees to them.
-function stuck(creature, rect, body) {
-  const s = meets(creature, rect);
-  if (!s) return false;
-  if (orbUnderfoot() !== s && playerOverlaps(body)) player.hurt();
+// Stopped by the golden light, a shelled creature butts it, rings off and
+// reels back before it comes on again. `toward` is the way the light lies.
+const REEL_TIME = 0.35, REEL_SPEED = 80;
+const reeling = (c) => clock - (c.bumped ?? -9) < REEL_TIME;
+
+function rebuff(c, toward, voice) {
+  c.toward = toward;
+  if (reeling(c)) return;
+  c.bumped = clock;
+  sound.play(voice);
+}
+
+// A thrown light meeting a shell, hide or horn: each rings in its own voice. A
+// plain one breaks on it, a golden one glances off. Says whether they met.
+function deflect(x, y, w, h, voice, dark) {
+  // A throw that stops on it counts too, at the size it is then drawn.
+  const arriving = orb.state === 'resting' && orb.arrivedAt === clock;
+  if ((orb.state !== 'flying' && !arriving) || clock - orb.glancedAt < 0.3 ||
+      !touches({ x: orb.x, y: orb.y, r: orb.r }, x, y, w, h)) return false;
+  sound.play(voice);
+  if (vault.opened() && !dark) orb.glance(y);
+  else orb.shatter();
   return true;
 }
 
-// The rot gathers while anything clings and drains away once nothing does.
-// Black all through, the orb breaks whoever touches it, or calls it back.
-function rotOrbs(dt) {
-  for (const s of [orb, heavy]) {
-    if (s.state === 'returning' && s.tainted) continue; // nothing heals in flight
-    s.tainted = false;
-    if (s.state !== 'resting') s.rot = 0;
-    else if (s.fouled) s.rot = Math.min(1, s.rot + dt / ORB_ROTS_IN);
-    else s.rot = Math.max(0, s.rot - dt / ORB_HEALS_IN);
-    if (s.rot >= 1) s.black = true;
-    else if (s.rot <= ORB_SAFE) s.black = false;
-    s.fouled = false;
-    if (s.black && !player.dead && (orbUnderfoot() === s || touches(s, player.x, player.y, player.w, player.h))) player.hurt();
-  }
+// A creature of the dark puts out any light that touches it, golden too.
+function crush(c) {
+  c.crushed = clock;
+  sound.play('snuff');
 }
 
-// The black creeping over it, and the smoke it gives off.
-function drawRot(c, x, y, r, rot, time) {
-  if (!rot) return;
-  for (let n = 0; n < 9; n++) {
-    const p = (time * 0.55 + n * 0.111) % 1;
-    c.fillStyle = `rgba(20, 12, 30, ${0.6 * rot * (1 - p)})`;
-    c.beginPath();
-    c.arc(x + Math.sin(n * 2.4 + time * 1.3) * (r * 0.5 + 9 * p), y - r * 0.6 - p * 38, 2 + 5 * p, 0, Math.PI * 2);
-    c.fill();
-  }
-  c.fillStyle = `rgba(8, 4, 12, ${0.95 * rot})`;
-  c.beginPath();
-  c.arc(x, y, r + 1.5, 0, Math.PI * 2);
-  c.fill();
-  c.strokeStyle = `rgba(150, 90, 190, ${rot})`;
-  c.lineWidth = 1.2;
-  c.stroke();
+// Gone for good, until the level starts it again.
+function smash(creature, x, y, w, h) {
+  creature.dead = true;
+  debris.burst(x, y, w, h);
+  sound.play('squelch');
 }
 
 // A chime's bridge carries a hunter with `over` across while it is whole: this
@@ -218,7 +211,30 @@ function across(c, at, lo, hi) {
   if (!c.over) return [lo, hi];
   const { deck, bridge: [bx, , bw] } = objects.chimes[c.over.chime];
   if (deck[2] >= bw) return [lo, c.over.max];
-  return at >= bx + bw ? [bx + bw, c.over.max] : [lo, hi];
+  if (at >= bx + bw) return [bx + bw, c.over.max];
+  // Caught out on it as it draws back, it runs on, not back to safety.
+  return at > bx ? [lo, c.over.max] : [lo, hi];
+}
+
+// A creature with `through` follows the hero through its door while it stands
+// open, on as far as `through.min` or `max`. When it shuts, it has whichever
+// side it is caught on.
+function through(c, at, lo, hi) {
+  if (!c.through) return [lo, hi];
+  const { door: n, min = lo, max = hi } = c.through;
+  const door = objects.doors[n], [x, , w] = door.rect;
+  const far = [Math.min(lo, min), Math.max(hi, max)];
+  if (door.open) return far;
+  const left = at < x + w / 2;
+  if (left === lo < x) return left ? [lo, Math.min(hi, x)] : [Math.max(lo, x + w), hi];
+  return left ? [far[0], x] : [x + w, far[1]];
+}
+
+// Caught behind a shut door, away from its own patch.
+function shutOut(c, at) {
+  if (!c.through) return false;
+  const door = objects.doors[c.through.door], [x, , w] = door.rect;
+  return !door.open && (at < x + w / 2) !== (c.min < x);
 }
 
 // And if the bridge draws away from under it, down it goes.
@@ -229,6 +245,7 @@ function falls(c, at, dt) {
     if (at <= bx || at >= deck[0]) return false;
     c.falling = true;
     c.vy = 0;
+    sound.play('crumble');
   }
   if (c.y < level.height + 100) {
     c.vy += 1300 * dt;
@@ -270,11 +287,11 @@ const enemies = {
     }));
     this.shades = level.shades.map((s) => ({
       x: s.x, y: s.y, homeX: s.x, homeY: s.y, min: s.range[0], max: s.range[1], lit: false,
-      gone: false, fade: 0,
+      gone: false, fade: 0, met: false, saw: false, shudder: 0, fury: 0, heading: 0, veer: 0, trail: [],
     }));
     this.spiders = level.spiders.map((s) => ({ ...s, y: s.top, state: 'wait', t: 0, dazed: 0 }));
     this.fish = level.fish.map((f) => ({ ...f, y: FISH_DEEP, t: f.offset ?? 0, up: false, rising: false, stirring: false, dazed: 0 }));
-    this.lurkers = level.lurkers.map((l) => ({ x: l.x, y: l.floor - LURKER_H, min: l.range[0], max: l.range[1], through: l.through, lit: false, facing: -1 }));
+    this.lurkers = level.lurkers.map((l) => ({ x: l.x, y: l.floor - LURKER_H, min: l.range[0], max: l.range[1], through: l.through, dark: true, lit: false, facing: -1 }));
     this.rams = level.rams.map((r) => {
       const [min, max] = r.range;
       // sees: where the hero is noticed. runs: how far a charge can carry it.
@@ -292,11 +309,11 @@ const enemies = {
         }
       }
       return { x: r.x, y: r.floor - RAM_H, floor: r.floor, min, max, seesMin, seesMax, runsMin, runsMax,
-        dir: -1, state: 'walk', t: 0, dazed: 0, over: r.over, falling: false, vy: 0 };
+        dir: -1, state: 'walk', t: 0, dazed: 0, over: r.over, through: r.through, falling: false, vy: 0 };
     });
     this.hoppers = level.hoppers.map((h) => ({
       x: h.x, y: h.floor - HOPPER_H, floor: h.floor, min: h.range[0], max: h.range[1],
-      from: h.x, dir: -1, t: 0, dazed: 0, hunt: h.hunt, hunting: false, step: 0, away: 0, over: h.over, falling: false, vy: 0,
+      from: h.x, dir: -1, t: 0, dazed: 0, through: h.through, hunt: h.hunt, hunting: false, step: 0, away: 0, over: h.over, falling: false, vy: 0,
     }));
     this.magpies = level.magpies.map((b) => ({
       x: b.x, y: b.y, homeX: b.x, homeY: b.y, sight: b.sight,
@@ -366,6 +383,71 @@ const enemies = {
     if (!sitting && playerOverlaps([b.x - 12, b.y - 10, 24, 20])) player.hurt();
   },
 
+  // A resting light traps a shade: caught inside, it is too weak to hurt anyone.
+  // It throws itself about and drinks the light, and when that bursts the orb it
+  // goes with it. Called back first, the orb lets it loose: it shudders and comes
+  // on faster than before. The golden light destroys it at a touch. A lamp's light does neither: a checkpoint only saves the way, and
+  // shelters nobody.
+  updateShade(s, dt) {
+    const cx = player.x + player.w / 2, cy = player.y + player.h / 2;
+    const hunting = !player.dead && cx > s.min && cx < s.max;
+    const lit = orb.state === 'resting';
+    const reach = lightRadius() + SHADE_R;
+    const perish = () => { // for good, until the level starts it again
+      s.gone = true;
+      s.fade = SHADE_FADE;
+    };
+    if (s.met && orb.state === 'broken') return perish(); // caught in the burst
+    const dx = s.x - orb.x, dy = s.y - orb.y, away = Math.hypot(dx, dy);
+    if (lit && vault.opened() && away < reach) return perish();
+    if (lit && !s.met && away < reach + 14) { // caught
+      s.met = true;
+      s.shudder = s.fury = s.veer = 0;
+      sound.play('wail');
+    } else if (!lit && s.met) { // and loose again
+      s.met = false;
+      s.shudder = SHADE_SHUDDER;
+      s.fury = SHADE_FURY;
+      if (!player.dead) sound.play('wail');
+    }
+    const sees = hunting && Math.hypot(cx - s.x, cy - s.y) < SHADE_SIGHT;
+    if (sees && !s.saw && !s.met && s.fury <= 0) sound.play('wail');
+    // Once it has seen them it stays angry until they leave its ground.
+    s.saw = hunting && (s.saw || sees);
+    s.lit = s.saw || s.met || s.fury > 0; // beside itself
+    if (s.met) {
+      // This way and that, turned back by the edge and shy of the orb itself.
+      const out = Math.atan2(dy, dx), edge = lightRadius() - 8;
+      s.veer -= dt;
+      if (away > edge) s.heading = out + Math.PI + (Math.random() - 0.5) * 1.8;
+      else if (away < orb.r + SHADE_R) s.heading = out + (Math.random() - 0.5) * 1.8;
+      else if (s.veer <= 0) s.heading = Math.random() * Math.PI * 2;
+      if (s.veer <= 0) s.veer = 0.2 + Math.random() * 0.35;
+      const go = SHADE_WILD * (0.75 - 0.45 * orb.drain) * dt; // flagging
+      s.x += Math.cos(s.heading) * go;
+      s.y += Math.sin(s.heading) * go;
+      orb.drain = Math.min(1, orb.drain + dt / SHADE_DRAIN);
+      if (orb.drain >= 1) { // drunk dry, and it is the end of them both
+        orb.shatter();
+        return perish();
+      }
+    } else if (s.shudder > 0) {
+      s.shudder -= dt;
+    } else {
+      s.fury = Math.max(0, s.fury - dt);
+      const tx = hunting ? cx : s.homeX, ty = hunting ? cy : s.homeY;
+      const dist = Math.hypot(tx - s.x, ty - s.y);
+      if (dist > 1) {
+        const step = Math.min(dist, SHADE_SPEED * (s.fury > 0 ? SHADE_FURIOUS : 1) * dt);
+        s.x += ((tx - s.x) / dist) * step;
+        s.y += ((ty - s.y) / dist) * step;
+      }
+    }
+    s.trail = s.lit && !s.met ? [[s.x, s.y], ...s.trail].slice(0, 12) : [];
+    // Trapped, or still shaking itself free, it can hurt nobody.
+    if (!s.met && s.shudder <= 0 && playerOverlaps([s.x - 10, s.y - 10, 20, 20])) player.hurt();
+  },
+
   updateHopper(h, dt, thrown) {
     const ground = h.floor - HOPPER_H;
     if (thrown && h.dazed <= 0 && touches({ x: orb.x, y: orb.y, r: ORB_FLY_RADIUS + MITE_AIM }, h.x, h.y, HOPPER_W, HOPPER_H)) {
@@ -381,13 +463,16 @@ const enemies = {
       h.step = 0;
       return;
     }
-    if (reels(h, [h.x, h.y, HOPPER_W, HOPPER_H], dt)) {
+    const met = meets(h, [h.x, h.y, HOPPER_W, HOPPER_H], dt);
+    if (met === 'smashed') smash(h, h.x, h.y, HOPPER_W, HOPPER_H);
+    if (met) {
       h.t = h.step = 0;
       h.from = h.x;
       return;
     }
     const at = h.x + HOPPER_W / 2;
-    const open = h.hunt && across(h, at, ...h.hunt);
+    const open = h.hunt && through(h, at, ...across(h, at, ...h.hunt));
+    const cut = shutOut(h, at);
     h.hunting = notices(h, at, h.floor, HOPPER_SIGHT, open);
     h.t += dt;
     if (h.t > HOPPER_REST) {
@@ -399,10 +484,10 @@ const enemies = {
           const room = Math.max(0, h.dir > 0 ? hi - HOPPER_W - h.from : h.from - lo);
           h.step = h.dir * Math.min(HOPPER_REACH, Math.abs(off), room) || h.dir * 0.01;
         } else {
-          if (h.from < h.min) h.dir = 1; // back to its own patch
-          if (h.from > h.max - HOPPER_W) h.dir = -1;
+          if (!cut && h.from < h.min) h.dir = 1; // back to its own patch
+          if (!cut && h.from > h.max - HOPPER_W) h.dir = -1;
           h.step = h.dir * HOPPER_REACH;
-          if (h.over) { // never a leap off the ground it has
+          if (h.over || h.through) { // never a leap off the ground it has
             const to = Math.max(open[0], Math.min(open[1] - HOPPER_W, h.from + h.step));
             h.step = to - h.from;
             if (!h.step) { h.dir = -h.dir; h.step = 0.01 * h.dir; }
@@ -411,13 +496,19 @@ const enemies = {
       }
       const k = Math.min(1, (h.t - HOPPER_REST) / HOPPER_LEAP);
       h.x = h.from + h.step * k;
-      h.y = ground - 4 * HOPPER_RISE * k * (1 - k);
+      let rise = HOPPER_RISE;
+      if (h.through) { // a flatter leap through the doorway, under the wall
+        const [x, , w] = objects.doors[h.through.door].rect;
+        if (Math.min(h.from, h.from + h.step) < x + w && Math.max(h.from, h.from + h.step) + HOPPER_W > x) rise = 68;
+      }
+      h.y = ground - 4 * rise * k * (1 - k);
       if (k === 1) {
         h.t = 0;
         h.from = h.x;
         h.step = 0;
         const next = h.x + h.dir * HOPPER_REACH;
-        if (next < h.min || next > h.max - HOPPER_W) h.dir = -h.dir;
+        const [from, to] = cut ? open : [h.min, h.max];
+        if (next < from || next > to - HOPPER_W) h.dir = -h.dir;
       }
     } else {
       h.y = Math.min(ground, h.y + 420 * dt); // let go in mid-air, it drops
@@ -430,6 +521,14 @@ const enemies = {
     if (thrown && s.dazed <= 0 && touches({ x: orb.x, y: orb.y, r: ORB_FLY_RADIUS + MITE_AIM }, s.x - 13, s.y - 12, 26, 24)) {
       s.dazed = SPIDER_DAZE;
       s.state = 'up';
+    }
+    if (s.dazed <= 0) { // and running into a resting orb does the same
+      const rect = [s.x - 13, s.y - 12, 26, 24], met = meets(s, rect, dt);
+      if (met === 'smashed') return smash(s, ...rect);
+      if (met === 'dazed') {
+        s.dazed = SPIDER_DAZE;
+        s.state = 'up';
+      }
     }
     if (s.dazed > 0) { // scurries home and sulks
       s.dazed = Math.max(0, s.dazed - dt);
@@ -466,6 +565,11 @@ const enemies = {
   updateFish(f, dt, thrown) {
     if (thrown && f.up && f.dazed <= 0 && touches({ x: orb.x, y: orb.y, r: ORB_FLY_RADIUS + MITE_AIM }, f.x - 13, f.y - 18, 26, 36)) {
       f.dazed = FISH_DAZE;
+    }
+    if (f.up && f.dazed <= 0) { // leaping into a resting orb knocks it back down too
+      const rect = [f.x - 13, f.y - 18, 26, 36], met = meets(f, rect, dt);
+      if (met === 'smashed') return smash(f, ...rect);
+      if (met === 'dazed') f.dazed = FISH_DAZE;
     }
     f.t = (f.t + dt) % f.period;
     if (f.dazed > 0) { // sinks, and stays down a while
@@ -512,19 +616,63 @@ const enemies = {
       return;
     }
     // Its horns burst a thrown light. Only the heavy orb dazes it.
-    if (orb.state === 'flying' && touches({ x: orb.x, y: orb.y, r: ORB_FLY_RADIUS }, r.x, r.y, RAM_W, RAM_H)) {
-      orb.shatter();
+    if (deflect(r.x, r.y, RAM_W, RAM_H, 'clonk')) {
+      r.bumped = clock;
+      if (r.dazed <= 0) { // and only the angrier for it
+        r.dir = Math.sign(player.x + player.w / 2 - r.x - RAM_W / 2) || r.dir;
+        r.state = 'wind';
+        r.t = 0;
+      }
     }
     if (falls(r, r.x + RAM_W / 2, dt)) return;
     if (r.dazed > 0) {
       r.dazed = Math.max(0, r.dazed - dt);
+      r.away = TURN_BACK;
+      r.state = 'walk';
+      r.bounce = 0;
       return;
     }
-    if (stuck(r, [r.x, r.y, RAM_W, RAM_H], [r.x + 4, r.y + 5, RAM_W - 8, RAM_H - 5])) {
+    const open = (lo, hi) => through(r, r.x + RAM_W / 2, ...across(r, r.x + RAM_W / 2, lo, hi));
+    if (r.bounce > 0) { // backing off the light, still facing it
+      r.bounce -= dt;
+      r.t += dt;
+      const [lo, hi] = open(r.min, r.max);
+      r.x = Math.max(lo, Math.min(hi - RAM_W, r.x - r.dir * 170 * dt));
+      if (playerOverlaps([r.x + 4, r.y + 5, RAM_W - 8, RAM_H - 5])) player.hurt();
+      return;
+    }
+    const middle = player.x + player.w / 2, dx = middle - (r.x + RAM_W / 2);
+    // Anyone on its ground, jumping or not, is hunted until they leave it.
+    const feet = player.y + player.h;
+    const under = orbUnderfoot(), aloft = under && under.y + under.r < r.floor - 6;
+    const prey = !player.dead && !aloft && !(r.away > 0) && middle > r.seesMin && middle < Math.max(r.seesMax, open(r.min, r.max)[1]) &&
+                 feet > r.floor - 160 && feet < r.floor + 30;
+    const met = meets(r, [r.x, r.y, RAM_W, RAM_H], dt, true);
+    if (met === 'smashed') return this.burstRam(r);
+    if (met === 'held') {
+      if (playerOverlaps([r.x + 4, r.y + 5, RAM_W - 8, RAM_H - 5])) player.hurt();
+      if (!prey) { // nobody to get at: it turns from the light and ambles off
+        r.state = 'walk';
+        const [lo, hi] = open(r.min, r.max);
+        r.x = Math.max(lo, Math.min(hi - RAM_W, r.x + r.dir * RAM_WALK * dt));
+        return;
+      }
+      // The golden light stops it, but does not calm it: it is thrown back,
+      // facing the hero, paws the ground and comes again.
+      r.dir = Math.sign(dx) || r.dir;
+      if (r.state !== 'wind') {
+        r.state = 'wind';
+        r.t = -RAM_SEETHE;
+        r.bounce = RAM_BOUNCE;
+        r.bumped = clock;
+        sound.play('clonk');
+      } else if ((r.t += dt) >= RAM_WIND) r.state = 'charge'; // no room to back off
+      return;
+    }
+    if (met) {
       r.state = 'walk';
       return;
     }
-    const open = (lo, hi) => across(r, r.x + RAM_W / 2, lo, hi);
     const step = (speed) => { // false once it has reached the end of its ground
       r.x += r.dir * speed * dt;
       const charging = speed === RAM_CHARGE;
@@ -534,20 +682,31 @@ const enemies = {
       r.x = x;
       return free;
     };
-    const middle = player.x + player.w / 2, dx = middle - (r.x + RAM_W / 2);
-    // Anyone on its ground, jumping or not, is hunted until they leave it.
-    const feet = player.y + player.h;
-    const under = orbUnderfoot(), aloft = under && under.y + under.r < r.floor - 6;
-    const prey = !player.dead && !aloft && middle > r.seesMin && middle < Math.max(r.seesMax, open(r.min, r.max)[1]) &&
-                 feet > r.floor - 160 && feet < r.floor + 30;
     const takeAim = () => {
       r.dir = Math.sign(dx) || r.dir;
       r.state = 'wind';
       r.t = 0;
     };
+    // Jumped over, it does not whip round at once: it stands, then turns.
+    const behind = prey && r.state !== 'charge' && Math.abs(dx) > 6 && Math.sign(dx) !== r.dir;
+    r.turning = behind ? (r.turning ?? 0) + dt : 0;
+    if (behind) {
+      if (r.turning < MITE_TURN) {
+        if (r.state === 'rest') r.t += dt;
+        else {
+          r.state = 'rest';
+          r.t = 0;
+        }
+        if (playerOverlaps([r.x + 4, r.y + 5, RAM_W - 8, RAM_H - 5])) player.hurt();
+        return;
+      }
+      r.dir = Math.sign(dx);
+    }
     r.t += dt;
     if (r.state === 'walk') {
       if (!step(RAM_WALK)) r.dir = -r.dir;
+      // Through the door and it still open, it makes for home.
+      if (r.through && objects.doors[r.through.door].open && r.x > r.max - RAM_W) r.dir = -1;
       // Over the bridge and with it still there, it makes for home.
       if (r.over && r.x > r.max - RAM_W && open(r.min, r.max)[0] === r.min) r.dir = -1;
       if (prey) takeAim();
@@ -557,7 +716,8 @@ const enemies = {
       r.dir = Math.sign(dx) || r.dir;
       if (r.t >= RAM_WIND) {
         r.state = 'charge';
-        this.charges++;
+        // Heard once: not at every run it takes at a light that holds it off.
+        if (clock - (r.bumped ?? -9) > 2) this.charges++;
       }
     } else if (r.state === 'charge') {
       // It runs on until it strikes, is dazed, is got past or runs out of ground.
@@ -578,22 +738,36 @@ const enemies = {
   // Born in the mine: the orb's light means nothing to it, and the orb breaks
   // against its hide. Only a crystal's light turns it to stone.
   updateLurker(l, dt, thrown) {
-    if (thrown && orb.state !== 'broken' && orb.state === 'flying' && touches({ x: orb.x, y: orb.y, r: ORB_FLY_RADIUS }, l.x, l.y, LURKER_W, LURKER_H)) {
-      orb.shatter();
-    }
     l.lit = objects.litAt(l.x + LURKER_W / 2, l.y + LURKER_H / 2);
+    // Stone, under a crystal, it is only a shell; awake, it puts the light out.
+    if (thrown && deflect(l.x, l.y, LURKER_W, LURKER_H, 'carapace', !l.lit)) {
+      l.roused = true; // it has felt you
+      if (!l.lit) crush(l);
+    }
     if (l.lit || player.dead) return;
-    if (stuck(l, [l.x, l.y, LURKER_W, LURKER_H], [l.x + 4, l.y + 5, LURKER_W - 8, LURKER_H - 5])) return;
+    if (l.dazed > 0) { // harmless while it lasts
+      l.dazed = Math.max(0, l.dazed - dt);
+      l.away = TURN_BACK;
+      l.roused = false;
+      return;
+    }
+    const met = meets(l, [l.x, l.y, LURKER_W, LURKER_H], dt, true);
+    if (met === 'smashed') smash(l, l.x, l.y, LURKER_W, LURKER_H);
+    if (met) {
+      if (met === 'held' && playerOverlaps([l.x + 4, l.y + 5, LURKER_W - 8, LURKER_H - 5])) player.hurt();
+      return;
+    }
     const middle = player.x + player.w / 2, dx = middle - (l.x + LURKER_W / 2);
     // Once it has seen the hero it follows them to the end of its ground.
     // One behind a door comes through while it stands open, and stays on the
     // side it is on when it shuts.
-    let lo = l.min, hi = l.max, called = false;
-    if (l.through) {
-      const door = objects.doors[l.through.door];
-      const [at, , wide] = door.rect;
-      if (door.open) { lo = l.through.min; called = true; }
-      else if (l.x + LURKER_W / 2 < at + wide / 2) { lo = l.through.min; hi = at; }
+    const [lo, hi] = through(l, l.x + LURKER_W / 2, l.min, l.max);
+    // One set to guard a door comes hunting, however far off, once it opens.
+    const called = l.through?.min !== undefined && objects.doors[l.through.door].open;
+    if (l.away > 0) { // backing off from the orb that knocked it
+      l.facing = l.dir ?? l.facing;
+      l.x = Math.max(lo, Math.min(hi - LURKER_W, l.x + l.facing * LURKER_SPEED * dt));
+      return;
     }
     const inside = middle > lo - 10 && middle < hi + 10;
     const floor = l.y + LURKER_H, near = inReach(floor);
@@ -607,7 +781,7 @@ const enemies = {
   },
 
   // The Heavy Orb, falling or just landed, knocks senseless whatever has a head
-  // to knock. Shades, moths and lurkers answer only to light.
+  // to knock, and upgraded destroys it. Shades and moths pass through it.
   knock() {
     if (heavy.state !== 'flying' && !(heavy.state === 'resting' && heavy.landedAt === clock)) return;
     const hit = (x, y, w, h) => touches(heavy, x, y, w, h);
@@ -616,11 +790,22 @@ const enemies = {
       foe.dazed = HEAVY_DAZE;
       return true;
     };
-    for (const m of this.mites) if (hit(m.x, m.y, MITE_W, MITE_H)) daze(m);
-    for (const h of this.hoppers) if (hit(h.x, h.y, HOPPER_W, HOPPER_H) && daze(h)) h.t = 0;
-    for (const s of this.spiders) if (hit(s.x - 13, s.y - 12, 26, 24) && daze(s)) s.state = 'up';
-    for (const f of this.fish) if (f.up && hit(f.x - 13, f.y - 18, 26, 36)) daze(f);
-    for (const r of this.rams) if (r.state !== 'dead' && hit(r.x, r.y, RAM_W, RAM_H) && daze(r)) r.state = 'walk';
+    const strike = (foe, x, y, w, h) => {
+      if (foe.dead || !hit(x, y, w, h)) return false;
+      if (!vault.heavyOpened()) return daze(foe);
+      smash(foe, x, y, w, h);
+      return false;
+    };
+    for (const m of this.mites) strike(m, m.x, m.y, MITE_W, MITE_H);
+    for (const h of this.hoppers) if (strike(h, h.x, h.y, HOPPER_W, HOPPER_H)) h.t = 0;
+    for (const s of this.spiders) if (strike(s, s.x - 13, s.y - 12, 26, 24)) s.state = 'up';
+    for (const f of this.fish) if (f.up) strike(f, f.x - 13, f.y - 18, 26, 36);
+    for (const l of this.lurkers) strike(l, l.x, l.y, LURKER_W, LURKER_H);
+    for (const r of this.rams) {
+      if (r.state === 'dead' || !hit(r.x, r.y, RAM_W, RAM_H)) continue;
+      if (vault.heavyOpened()) this.burstRam(r);
+      else if (daze(r)) r.state = 'walk';
+    }
     for (const b of this.magpies) {
       if (!hit(b.x - 12, b.y - 10, 24, 20) || !daze(b)) continue;
       b.watch = 0;
@@ -631,6 +816,7 @@ const enemies = {
 
   update(dt) {
     this.knock();
+    for (const kind of ['mites', 'hoppers', 'spiders', 'fish', 'lurkers']) this[kind] = this[kind].filter((c) => !c.dead);
     // In the air, or stopped on this very step: a throw that ends on a creature hits it.
     const thrown = orb.state === 'flying' || (this.wasFlying && orb.state === 'resting');
     this.wasFlying = orb.state === 'flying';
@@ -653,8 +839,17 @@ const enemies = {
       }
       const at = m.x + MITE_W / 2, off = player.x + player.w / 2 - at;
       m.hunting = notices(m, at, m.y + MITE_H, MITE_SIGHT);
-      if (m.hunting && Math.abs(off) > 6) m.dir = Math.sign(off);
-      if (reels(m, rect, dt)) continue;
+      if (m.hunting) { // the moment it sees the hero is shown (a blink of losing them is not)
+        if (clock - (m.lastHunt ?? -9) > 0.6) m.spotted = clock;
+        m.lastHunt = clock;
+      }
+      // Jumped over, it does not whip round at once: it stops short, then turns.
+      const behind = m.hunting && Math.abs(off) > 6 && Math.sign(off) !== m.dir;
+      m.turning = behind ? (m.turning ?? 0) + dt : 0;
+      if (m.turning >= MITE_TURN) m.dir = Math.sign(off);
+      const met = meets(m, rect, dt);
+      if (met === 'smashed') smash(m, ...rect);
+      if (met) continue;
       let go = (m.hunting ? MITE_HUNT : MITE_SPEED) * dt;
       if (m.hunting) go = Math.min(go, Math.max(0, off * m.dir));
       m.x += m.dir * go;
@@ -666,8 +861,11 @@ const enemies = {
       if (playerOverlaps([m.x + 3, m.y + 4, MITE_W - 6, MITE_H - 4])) player.hurt();
     }
 
+    // Left alone, an orb gathers its light again.
+    if (orb.state !== 'resting') orb.drain = 0;
+    else if (!this.shades.some((s) => s.met && !s.gone)) orb.drain = Math.max(0, orb.drain - dt);
     for (const s of this.shades) {
-      if (!s.gone && thrown && Math.hypot(orb.x - s.x, orb.y - s.y) < ORB_FLY_RADIUS + SHADE_R + SHADE_AIM) {
+      if (!s.gone && thrown && vault.opened() && Math.hypot(orb.x - s.x, orb.y - s.y) < ORB_FLY_RADIUS + SHADE_R + SHADE_AIM) {
         s.gone = true;
         s.fade = SHADE_FADE;
       }
@@ -675,20 +873,7 @@ const enemies = {
         s.fade = Math.max(0, s.fade - dt);
         continue;
       }
-      const cx = player.x + player.w / 2, cy = player.y + player.h / 2;
-      const hunting = !player.dead && cx > s.min && cx < s.max;
-      const tx = hunting ? cx : s.homeX, ty = hunting ? cy : s.homeY;
-      const dist = Math.hypot(tx - s.x, ty - s.y);
-      if (dist > 1) {
-        const step = Math.min(dist, SHADE_SPEED * dt);
-        s.x += ((tx - s.x) / dist) * step;
-        s.y += ((ty - s.y) / dist) * step;
-      }
-      // The orb's light pushes it back to the edge of the glow. A lamp's does
-      // not: a checkpoint only saves the way, and shelters nobody.
-      s.lit = false;
-      if (orb.state === 'resting') keepOut(s, orb.x, orb.y, lightRadius());
-      if (playerOverlaps([s.x - 10, s.y - 10, 20, 20])) player.hurt();
+      this.updateShade(s, dt);
     }
 
     for (const b of this.magpies) this.updateMagpie(b, dt, thrown);

@@ -37,7 +37,6 @@ function frame(now) {
     ink.update(STEP);
     library.update(STEP);
     enemies.update(STEP);
-    rotOrbs(STEP);
     objects.update();
     if (!level.relic) gate.update(STEP);
     vault.update();
@@ -174,6 +173,20 @@ function draw() {
   if (!player.dead) drawPlayer();
   if (!level.relic) {
     drawOrb();
+    drawCargo(clock);
+    const glanced = (clock - orb.glancedAt) / 0.3; // gold struck off armour
+    if (glanced >= 0 && glanced < 1) {
+      const { x, y } = orb.hitAt;
+      ctx.strokeStyle = `rgba(255, 224, 140, ${1 - glanced})`;
+      ctx.lineWidth = 3 * (1 - glanced) + 0.5;
+      for (let n = 0; n < 8; n++) {
+        const a = (n / 8) * Math.PI * 2, near = 6 + 22 * glanced, far = near + 9 * (1 - glanced);
+        ctx.beginPath();
+        ctx.moveTo(x + Math.cos(a) * near, y + Math.sin(a) * near);
+        ctx.lineTo(x + Math.cos(a) * far, y + Math.sin(a) * far);
+        ctx.stroke();
+      }
+    }
     heavy.draw(ctx, time);
   }
   ink.draw(ctx, time); // over the orbs, so what sinks goes under
@@ -701,6 +714,98 @@ function drawMelting(x, y, r, heat) {
   ctx.fillRect(x - r * 2, foot - r * 2, r * 4, r * 3);
 }
 
+// Fire that strikes the orb breaks round it: tongues all about, low on top.
+// rx and ry follow the orb's own shape, so the ring sags as it melts.
+function drawLicks(x, y, rx, ry, size = 1) {
+  const r = Math.max(rx, ry);
+  const glare = ctx.createRadialGradient(x, y, r * 0.6, x, y, r * 2.4);
+  glare.addColorStop(0, 'rgba(255, 140, 60, 0.55)');
+  glare.addColorStop(1, 'rgba(255, 140, 60, 0)');
+  ctx.fillStyle = glare;
+  ctx.fillRect(x - r * 2.4, y - r * 2.4, r * 4.8, r * 4.8);
+  for (const [colour, reach, count, turn] of [['#d8452c', 1, 11, 0], ['#ff8a35', 0.72, 9, 0.3], ['#ffe08a', 0.42, 7, 0.1]]) {
+    ctx.fillStyle = colour;
+    for (let i = 0; i < count; i++) {
+      const a = turn + (i / count) * Math.PI * 2;
+      const flicker = 0.5 + 0.5 * Math.sin(clock * (11 + (i % 4) * 3) + i * 2.7);
+      const up = Math.max(0, -Math.sin(a)); // fire climbs
+      const long = (6 + 8 * flicker - 4 * up) * reach * size; // short on top, where a hero may stand
+      const at = (angle, out) => [x + Math.cos(angle) * (rx + out), y + Math.sin(angle) * (ry + out)];
+      const [tx, ty] = at(a, long * 0.5);
+      ctx.beginPath();
+      ctx.moveTo(...at(a - 0.34, -2));
+      ctx.quadraticCurveTo(...at(a - 0.15, long * 0.45), tx + Math.sin(clock * 9 + i) * 3, ty - long * 0.25);
+      ctx.quadraticCurveTo(...at(a + 0.2, long * 0.4), ...at(a + 0.34, -2));
+      ctx.fill();
+    }
+  }
+}
+
+// A fragment the golden orb has hold of: it rides round the orb in a ring of
+// gold, leaves a wake on the way home, and flashes when taken and given.
+let wake = [];
+function drawCargo(time) {
+  const held = orb.state === 'held';
+  const { x, y } = held ? orb.hand() : orb;
+  const burst = (at, size) => { // rings and sparks thrown out
+    const k = (time - at) / 0.7;
+    if (!(k >= 0 && k < 1)) return;
+    drawGlow(x, y, size * (0.5 + k), true, 0.9 * (1 - k));
+    for (const lag of [0, 0.18]) {
+      const out = Math.max(0, k - lag);
+      ctx.strokeStyle = `rgba(255, 217, 122, ${1 - k})`;
+      ctx.lineWidth = 4 * (1 - k) + 0.5;
+      ctx.beginPath();
+      ctx.arc(x, y, 8 + size * out, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.fillStyle = `rgba(255, 244, 200, ${1 - k})`;
+    for (let n = 0; n < 12; n++) {
+      const a = (n / 12) * Math.PI * 2 + k, far = 10 + size * 1.2 * (1 - (1 - k) * (1 - k));
+      ctx.beginPath();
+      ctx.arc(x + Math.cos(a) * far, y + Math.sin(a) * far, 3.2 * (1 - k) + 0.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  };
+  burst(orb.broughtAt, 42);
+  if (orb.cargo === null) {
+    wake = [];
+    return;
+  }
+  wake = orb.state === 'resting' ? [] : [[x, y], ...wake].slice(0, 18);
+  wake.forEach(([wx, wy], n) => {
+    const left = 1 - n / wake.length;
+    ctx.fillStyle = `rgba(255, 205, 100, ${0.5 * left})`;
+    ctx.beginPath();
+    ctx.arc(wx + Math.sin(n * 2.3 + time * 9) * 4, wy + Math.cos(n * 1.7 + time * 7) * 4, 7 * left, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  const around = orb.r + 16, beat = 0.5 + 0.5 * Math.sin(time * 6);
+  const halo = ctx.createRadialGradient(x, y, orb.r * 0.5, x, y, around + 16);
+  halo.addColorStop(0, `rgba(255, 215, 110, ${0.45 + 0.2 * beat})`);
+  halo.addColorStop(1, 'rgba(255, 215, 110, 0)');
+  ctx.fillStyle = halo;
+  ctx.fillRect(x - around - 16, y - around - 16, (around + 16) * 2, (around + 16) * 2);
+  ctx.strokeStyle = `rgba(255, 226, 150, ${0.5 + 0.3 * beat})`;
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([5, 7]);
+  ctx.lineDashOffset = -time * 30;
+  ctx.beginPath();
+  ctx.arc(x, y, around, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  for (let n = 1; n <= 7; n++) { // the tail it draws round the orb
+    const a = time * 4 - n * 0.22;
+    ctx.fillStyle = `rgba(255, 238, 180, ${1 - n / 8})`;
+    ctx.beginPath();
+    ctx.arc(x + Math.cos(a) * around, y + Math.sin(a) * around, 3.6 * (1 - n / 9), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const a = time * 4;
+  drawDrop(ctx, x + Math.cos(a) * around, y + Math.sin(a) * around, 10 + 1.5 * beat, time, orb.cargo);
+  burst(orb.caughtAt, 55);
+}
+
 function drawGathering() {
   const sparks = orb.gathering();
   if (!sparks.length) return;
@@ -737,7 +842,7 @@ function drawOrb() {
   const { x, y } = held ? orb.hand() : orb;
 
   drawGlow(x, y, held ? (vault.opened() ? 115 : 90) : lightRadius(), true,
-           held ? 0.35 : (0.35 - 0.17 * vault.brightened()) * (1 - orb.rot)); // gold is softened out in the world
+           held ? 0.35 : (0.35 - 0.17 * vault.brightened())); // gold is softened out in the world
   if (orb.state === 'resting') {
     ctx.strokeStyle = orbColour('halo', 0.25 - 0.08 * vault.brightened());
     ctx.lineWidth = 1;
@@ -751,10 +856,18 @@ function drawOrb() {
   const faint = !held && ink.under(orb);
   if (faint) ink.pull(ctx, orb, clock);
   ctx.globalAlpha = faint ? 0.55 : 1;
+  const alight = 1 - (clock - orb.aflame) / 0.35; // it stays alight a moment after
+  if (!held && alight > 0) {
+    const before = ctx.globalAlpha;
+    ctx.globalAlpha = before * Math.min(1, alight * 1.5);
+    const heat = held ? 0 : orb.heat; // the same squeeze drawMelting gives the orb
+    const round = Math.max(13, r) * (1 - 0.15 * heat); // a small orb in flight still blazes
+    drawLicks(x, y + r * 0.65 * heat, round * (1 + 0.35 * heat), round * (1 - 0.65 * heat), 1 - 0.45 * heat);
+    ctx.globalAlpha = before;
+  }
   if (!held && orb.heat > 0) drawMelting(x, y, r, orb.heat);
   else art.orb(ctx, x, y, r, clock);
   ctx.globalAlpha = 1;
-  if (!held) drawRot(ctx, x, y, r, orb.rot, clock);
   const since = clock - orb.reformedAt; // just back together: a flash and a ring
   if (held && since >= 0 && since < 0.45) {
     const k = since / 0.45;

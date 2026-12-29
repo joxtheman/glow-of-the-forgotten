@@ -157,6 +157,25 @@ const sound = (() => {
       tone(c, d, 'sine', 520, 1040, 0, 0.16, 0.3);
       tone(c, d, 'triangle', 1568, 1568, 0.07, 0.25, 0.09);
     },
+    shimmer(c, d) { // a fragment stirred, not taken
+      tone(c, d, 'sine', 1568, 1568, 0, 0.5, 0.07);
+      tone(c, d, 'sine', 2093, 2093, 0.08, 0.6, 0.05);
+    },
+    clonk(c, d) { // horns against the golden light: a dull knock and a short ring
+      tone(c, d, 'sine', 190, 90, 0, 0.14, 0.3);
+      hiss(c, d, 1800, 500, 0, 0.05, 0.14);
+      tone(c, d, 'sine', 1175, 1150, 0.02, 0.35, 0.06);
+    },
+    carapace(c, d) { // the mine creature's plates: a hard, thin chink
+      tone(c, d, 'square', 620, 300, 0, 0.07, 0.14);
+      hiss(c, d, 4200, 1800, 0, 0.06, 0.16);
+      tone(c, d, 'triangle', 2350, 2250, 0.02, 0.22, 0.07);
+    },
+    wail(c, d) { // a shade, thrown back by the light
+      tone(c, d, 'sawtooth', 640, 170, 0, 0.55, 0.09);
+      tone(c, d, 'sine', 920, 300, 0.03, 0.5, 0.16);
+      hiss(c, d, 2600, 500, 0, 0.45, 0.3);
+    },
     clack(c, d) { // light on a hard shell
       tone(c, d, 'square', 900, 500, 0, 0.06, 0.25);
       hiss(c, d, 3000, 1500, 0, 0.08, 0.35);
@@ -212,8 +231,16 @@ const sound = (() => {
       tone(c, d, 'sawtooth', 110, 70, 0, 0.3, 0.14);
       hiss(c, d, 500, 200, 0, 0.35, 0.3);
     },
-    spring(c, d) {
+    snuff(c, d) { // a hiss, and the light going out
+      hiss(c, d, 3200, 400, 0, 0.45, 0.22);
+      tone(c, d, 'sine', 420, 60, 0, 0.5, 0.18);
+      tone(c, d, 'sawtooth', 90, 50, 0.05, 0.35, 0.08);
+    },
+    spring(c, d) { // a twang, a boing, and the rush of going up
       tone(c, d, 'square', 180, 720, 0, 0.18, 0.12);
+      tone(c, d, 'sine', 120, 480, 0.02, 0.32, 0.3);
+      tone(c, d, 'triangle', 640, 300, 0.16, 0.25, 0.08);
+      hiss(c, d, 500, 2600, 0.03, 0.4, 0.14);
     },
     crystal(c, d) {
       tone(c, d, 'sine', 880, 1320, 0, 0.3, 0.12);

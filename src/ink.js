@@ -85,12 +85,7 @@ const ink = {
   crawl(i, dt) {
     const middle = i.x + INKLING_W / 2, hero = player.x + player.w / 2;
     // The light orb thrown at its shell does not get through.
-    if (!orbs.lost && orb.state === 'flying' &&
-        touches({ x: orb.x, y: orb.y, r: ORB_FLY_RADIUS }, i.x, i.y, INKLING_W, INKLING_H)) {
-      i.clackedAt = clock;
-      sound.play('clack');
-      orb.shatter();
-    }
+    if (!orbs.lost && deflect(i.x - 4, i.y - 2, INKLING_W + 8, INKLING_H + 2, 'clack')) i.clackedAt = clock;
     // One behind a door comes through while it stands open, hunting the hero
     // however far off, and stays on the side it is on when it shuts.
     // It patrols its range, but hunting it follows as far as its ground goes.
@@ -107,42 +102,63 @@ const ink = {
       lo = shut && middle > at + wide / 2 ? at + wide : i.across.min;
       called = true;
     }
-    const sees = !player.dead && hero > lo - INKLING_NOTICE && hero < hi + INKLING_NOTICE &&
+    const sees = !(i.away > 0) && !player.dead && hero > lo - INKLING_NOTICE && hero < hi + INKLING_NOTICE &&
                  (called || i.hunting || Math.abs(hero - middle) < INKLING_SIGHT) && inReach(i.floor);
     if (sees && Math.abs(hero - middle) > 6) i.dir = Math.sign(hero - middle);
-    else if (!sees && i.x < i.range[0]) i.dir = 1; // back to its own patch
-    else if (!sees && i.x > i.range[1] - INKLING_W) i.dir = -1;
+    else if (!sees && !(i.away > 0) && i.x < i.range[0]) i.dir = 1; // back to its own patch
+    else if (!sees && !(i.away > 0) && i.x > i.range[1] - INKLING_W) i.dir = -1;
     i.hunting = sees;
     if (i.dazed > 0) { // flat on its front, and harmless
       i.dazed = Math.max(0, i.dazed - dt);
+      i.away = TURN_BACK;
       i.hunting = false;
       return;
     }
-    if (stuck(i, [i.x, i.y, INKLING_W, INKLING_H], [i.x + 4, i.y + 4, INKLING_W - 8, INKLING_H - 4])) return;
-    // Right under the hero it stands still, not shuffling to and fro.
-    let go = (sees ? INKLING_HUNT : INKLING_CREEP) * dt;
-    if (sees) go = Math.min(go, Math.max(0, (hero - middle) * i.dir));
+    // Struck by the Heavy Orb, falling or just landed.
+    const struck = (heavy.state === 'flying' || (heavy.state === 'resting' && heavy.landedAt === clock)) &&
+                   touches(heavy, i.x, i.y, INKLING_W, INKLING_H);
+    if (!struck && reeling(i)) {
+      i.x -= i.toward * REEL_SPEED * dt;
+      if (playerOverlaps([i.x + 4, i.y + 4, INKLING_W - 8, INKLING_H - 4])) player.hurt();
+      return;
+    }
+    const met = struck ? (vault.heavyOpened() ? 'smashed' : 'dazed')
+      : meets(i, [i.x, i.y, INKLING_W, INKLING_H], dt, true);
+    if (met === 'smashed') {
+      sound.play('squelch');
+      i.dead = true;
+      i.diedAt = clock;
+      debris.burst(i.x, i.y, INKLING_W, INKLING_H);
+      return;
+    }
+    if (met === 'dazed') {
+      if (struck) i.dazed = INKLING_DAZE;
+      sound.play('squelch');
+      return;
+    }
+    if (met === 'held') {
+      rebuff(i, -i.dir, 'clack');
+      if (playerOverlaps([i.x + 4, i.y + 4, INKLING_W - 8, INKLING_H - 4])) player.hurt();
+      return;
+    }
+    // Right under the hero it stands still, not shuffling to and fro. Just up
+    // from a daze it walks away, minding nobody.
+    const backing = i.away > 0;
+    let go = (sees && !backing ? INKLING_HUNT : INKLING_CREEP) * dt;
+    if (sees && !backing) go = Math.min(go, Math.max(0, (hero - middle) * i.dir));
     i.x += i.dir * go;
     // Hunting, it waits at the end of its ground, still facing the hero.
     if (i.x < lo) { i.x = lo; if (!sees) i.dir = 1; }
     if (i.x > hi - INKLING_W) { i.x = hi - INKLING_W; if (!sees) i.dir = -1; }
 
-    // Dropped on from above, by a throw that is still falling or has just landed.
-    const struck = (heavy.state === 'flying' && heavy.vy > 150) || (heavy.state === 'resting' && heavy.landedAt === clock);
-    if (struck && touches(heavy, i.x, i.y, INKLING_W, INKLING_H)) {
-      sound.play('squelch');
-      if (vault.heavyOpened()) {
-        i.dead = true;
-        i.diedAt = clock;
-        debris.burst(i.x, i.y, INKLING_W, INKLING_H);
-      } else i.dazed = INKLING_DAZE;
-      return;
-    }
     if (playerOverlaps([i.x + 4, i.y + 4, INKLING_W - 8, INKLING_H - 4])) player.hurt();
   },
 
   draw(c, time) {
-    for (const i of this.list) this.drawInkling(c, i, time);
+    for (const i of this.list) {
+      this.drawInkling(c, i, time);
+      if (!i.dead) drawRebuff(c, i, i.x + INKLING_W / 2 + (i.toward ?? 1) * INKLING_W / 2, i.floor - INKLING_H / 2, time);
+    }
 
     for (const [x, surface, w] of level.ink) {
       const deep = c.createLinearGradient(0, surface, 0, level.height);

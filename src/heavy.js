@@ -15,10 +15,6 @@ const heavy = {
   r: ORB_FLY_RADIUS,
   broken: [], // weak floors gone until the hero is back at a checkpoint
   spent: false, // this throw has broken its floor
-  rot: 0,
-  fouled: false,
-  black: false,
-  tainted: false,
   reforms: 0,   // until a broken one is whole again
   throws: 0, // so that one throw strikes a thing only once
   landedAt: -9,
@@ -27,8 +23,6 @@ const heavy = {
     this.state = 'held';
     this.r = ORB_FLY_RADIUS;
     this.vx = this.vy = 0;
-    this.rot = 0;
-    this.black = this.tainted = false;
     for (const rect of this.broken) if (level.weak.includes(rect)) setSolid(rect, true);
     this.broken = [];
   },
@@ -113,7 +107,6 @@ const heavy = {
       return;
     }
     if (recallPressed) {
-      this.tainted = this.black;
       this.recall();
     }
     if (this.state === 'flying') {
@@ -130,7 +123,6 @@ const heavy = {
       const to = orb.origin();
       const far = Math.hypot(to.x - this.x, to.y - this.y), travel = HEAVY_RECALL * dt;
       if (far <= travel + 8) {
-        if (this.tainted) return player.hurt();
         this.state = 'held';
         sound.play('catch');
         return;
@@ -198,7 +190,6 @@ const heavy = {
       return;
     }
     drawEmberOrb(c, this.x, this.y, this.r, time);
-    drawRot(c, this.x, this.y, this.r, this.rot, time);
     const since = clock - this.landedAt;
     if (this.state === 'resting' && since >= 0 && since < 0.35) { // the thud
       const k = since / 0.35;
