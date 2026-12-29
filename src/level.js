@@ -870,7 +870,7 @@ const LEVEL_11 = {
     ground: ['#3c5a58', '#142a2e'], moss: '#2f6a66', mossTop: '#e0bd74',
   },
   heavy: true,
-  width: 7800,
+  width: 8220,
   height: 540,
   spawn: { x: 80, y: 400 },
   lostLight: { x: 2170, y: 196 }, // where the light orb drifted to
@@ -896,7 +896,12 @@ const LEVEL_11 = {
     [6470, 440, 220, 100],
     [6800, 440, 1000, 100],   // 9: the reading hall
     [7385, -600, 60, 940],
-    [7800, 0, 40, 540],
+    [7800, 440, 120, 100],
+    // The way up to the door: a stair of fallen books.
+    [7800, 395, 40, 145],
+    [7840, 350, 80, 190],
+    [7920, 300, 300, 240],     // the door's ledge
+    [8220, 0, 40, 540],
   ],
   weak: CRACKED_11,
   ink: [[3400, 462, 300], [6000, 462, 200], [6370, 462, 100], [6690, 462, 110]],
@@ -923,7 +928,7 @@ const LEVEL_11 = {
     { x: 7620, floor: 440, range: [7460, 7700], hunt: [7430, 7800], through: { door: 3, min: 6940 } },
   ],
   memory: {
-    rect: [7700, 408, 20, 24],
+    rect: [8120, 268, 20, 24],
     text: 'The first word the city learned from you was the word for home.',
   },
   fragments: {
@@ -964,7 +969,7 @@ const LEVEL_12 = {
     ground: ['#5e4a36', '#2a1f16'], moss: '#6a5230', mossTop: '#f0c884',
   },
   heavy: true,
-  width: 8340,
+  width: 8790,
   height: 540,
   spawn: { x: 80, y: 400 },
   solids: [
@@ -977,7 +982,11 @@ const LEVEL_12 = {
     [4890, 440, 1910, 100],    // 5 and 6: candles, then the Inkling
     [6960, 440, 1380, 100],    // 8: past the pit, the long run
     [8185, -600, 60, 940],     // wall above the door
-    [8340, 0, 40, 540],
+    [8340, 440, 150, 100],
+    // The way up to the door: a stack of new books to hop from.
+    [8360, 370, 60, 170],
+    [8490, 300, 300, 240],     // the door's ledge
+    [8790, 0, 40, 540],
   ],
   weak: CRACKED_12,
   springs: [[920, 432, 56], [6720, 432, 56]],
@@ -1010,7 +1019,7 @@ const LEVEL_12 = {
   ],
   inklings: [{ x: 6300, floor: 440, range: [6250, 6440], hunt: [6000, 6520] }],
   memory: {
-    rect: [8260, 408, 20, 24],
+    rect: [8710, 268, 20, 24],
     text: 'You bound the first book in this room, and gave it to a child who could not yet read.',
   },
   fragments: {
@@ -1044,7 +1053,7 @@ const LEVEL_13 = {
     ground: ['#4d4260', '#221c2e'], moss: '#55497a', mossTop: '#d8c4f0',
   },
   heavy: true,
-  width: 8600,
+  width: 9040,
   height: 540,
   spawn: { x: 80, y: 400 },
   climb: { left: 5700, right: 6240, height: 240 },
@@ -1061,7 +1070,12 @@ const LEVEL_13 = {
     [7080, 440, 520, 100],     // 7: past the rotten boards
     [7900, 440, 700, 100],     // past the scroll bridge
     [8405, -600, 60, 940],
-    [8600, 0, 40, 540],
+    [8600, 440, 140, 100],
+    // The way up to the door: two drawers left standing open.
+    [8600, 390, 70, 16],
+    [8660, 340, 70, 16],
+    [8740, 300, 300, 240],     // the door's ledge
+    [9040, 0, 40, 540],
   ],
   drawers: [
     { x: 780, y: 340, w: 120, plate: 0 },
@@ -1078,7 +1092,7 @@ const LEVEL_13 = {
   chimes: [{ x: 7480, y: 270, time: 3, bridge: [7600, 440, 300, 14] }],
   rams: [{ x: 7420, floor: 440, range: [7150, 7590], over: { chime: 0, max: 8200 } }],
   memory: {
-    rect: [8480, 408, 20, 24],
+    rect: [8920, 268, 20, 24],
     text: 'You wrote a card for every book in the city, and one, in secret, for every child.',
   },
   fragments: {
@@ -1109,7 +1123,7 @@ const LEVEL_14 = {
     ground: ['#33486a', '#141e30'], moss: '#2f5a7a', mossTop: '#bcd8f0',
   },
   heavy: true,
-  width: 8400,
+  width: 8850,
   height: 540,
   spawn: { x: 80, y: 400 },
   climb: { left: 3540, right: 4860, height: 840 },
@@ -1130,7 +1144,12 @@ const LEVEL_14 = {
     [4860, 440, 940, 100],
     [6100, 440, 2300, 100],
     [8205, -600, 60, 940],
-    [8400, 0, 40, 540],
+    [8400, 440, 150, 100],
+    // The way up to the door: gallery steps up out of the water.
+    [8400, 370, 50, 16],
+    [8480, 335, 50, 16],
+    [8550, 300, 300, 240],     // the door's ledge
+    [8850, 0, 40, 540],
   ],
   crumbles: [[4220, -60, 140, 16], [6400, 340, 90, 16]],
   drawers: [{ x: 3940, y: -460, w: 150, plate: 1, side: 'left' }],
@@ -1149,7 +1168,7 @@ const LEVEL_14 = {
   flames: [{ x: 6700, y: 440, h: 130, period: 2.6, on: 1.2 }],
   hoppers: [{ x: 6320, floor: 440, range: [6180, 6560], hunt: [6100, 6640] }],
   memory: {
-    rect: [8280, 408, 20, 24],
+    rect: [8730, 268, 20, 24],
     text: 'When the water came, you read aloud from the highest gallery so no one would be afraid.',
   },
   fragments: {
@@ -1179,7 +1198,7 @@ const LEVEL_15 = {
     ground: ['#5e343a', '#2a1418'], moss: '#70323e', mossTop: '#f0b8a0',
   },
   heavy: true,
-  width: 8800,
+  width: 9300,
   height: 540,
   spawn: { x: 80, y: 400 },
   solids: [
@@ -1192,7 +1211,13 @@ const LEVEL_15 = {
     [6240, 440, 560, 100],     // 5: then the ink and its bookcase
     [7000, 440, 1800, 100],
     [8605, -600, 60, 940],
-    [8800, 0, 40, 540],
+    [8800, 440, 200, 100],
+    // The way up to the door: the grand stair.
+    [8800, 405, 50, 135],
+    [8850, 370, 50, 170],
+    [8900, 335, 100, 205],
+    [9000, 300, 300, 240],     // the door's ledge
+    [9300, 0, 40, 540],
   ],
   weak: CRACKED_15,
   scales: [
@@ -1213,7 +1238,7 @@ const LEVEL_15 = {
   switches: [[8500, 432, 60, 8]],
   doors: [{ rect: [8620, 340, 30, 100], switchIndex: 0 }],
   memory: {
-    rect: [8680, 408, 20, 24],
+    rect: [9180, 268, 20, 24],
     text: 'The last book you sealed away was the one you were afraid to finish.',
   },
   fragments: {
