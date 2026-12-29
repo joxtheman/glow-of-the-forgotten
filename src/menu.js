@@ -476,6 +476,15 @@ const menu = (() => {
     else if (card === 'menu-test' || card === 'menu-lock') show('menu-home');
   });
 
+  // Looking away pauses the game: another window or tab, the phone's home
+  // screen, a call. Coming back, it waits on Resume.
+  function away() {
+    if (!open && !ceremony.active && !opening.active) show('menu-pause');
+  }
+  window.addEventListener('blur', away);
+  window.addEventListener('pagehide', away);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) away(); });
+
   // The hero walked out of the last level there is, so far.
   function complete() {
     show('menu-done'); // fades in by itself, like every screen
