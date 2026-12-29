@@ -94,10 +94,10 @@ const relics = (() => {
         pages.push([card]);
         pages[2].push(facts(['It drops fast and breaks cracked stone.', 'Shades and moths pass through it.',
           'Both orbs can be out at once.'], ['It flies farther.', 'It breaks every cracked floor in its way, not just one.',
-          'One hit brings down a bookcase, not two.', 'What it used to daze, it now destroys.']));
+          'One hit brings down a bookcase, not two.', 'Armoured creatures no longer survive it.']));
       } else pages.push([card, make('small', '◇ ' + t('Upgrade waiting'), 'waiting'),
         facts(['It drops fast and breaks cracked stone.', 'A bookcase takes two hits to fall.',
-          'Soft and armoured creatures are dazed by it.', 'Shades and moths pass through it.',
+          'It crushes the soft and dazes the armoured.', 'Shades and moths pass through it.',
           'Both orbs can be out at once.'])]);
       if (chosen === 1) shown = 2;
     }

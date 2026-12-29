@@ -33,13 +33,13 @@ const debris = {
   motes: [],
   orbBurst: null,
 
-  breakOrb(x, y) {
+  breakOrb(x, y, colour = orbColour) {
     const pieces = [];
     for (let i = 0; i < ORB_PIECES; i++) {
       const a = (i / ORB_PIECES) * Math.PI * 2 + (Math.random() - 0.5) * 0.15;
       pieces.push({ a, reach: i % 3 ? 62 + Math.random() * 26 : 100 + Math.random() * 20, size: 2 + Math.random() * 2.5 });
     }
-    this.orbBurst = { x, y, pieces, age: 0 };
+    this.orbBurst = { x, y, pieces, colour, age: 0 };
   },
 
   // Where one piece of the orb is, this long after it broke: fast, then slowing.
@@ -52,16 +52,17 @@ const debris = {
   drawOrbBurst(ctx) {
     const b = this.orbBurst;
     if (!b) return;
+    const tint = b.colour; // whichever orb it was
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     if (b.age < 0.4) { // the flash and its ring
       const k = b.age / 0.4;
       const flash = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, 20 + 60 * k);
-      flash.addColorStop(0, orbColour('shine', 0.9 * (1 - k)));
-      flash.addColorStop(1, orbColour('halo', 0));
+      flash.addColorStop(0, tint('shine', 0.9 * (1 - k)));
+      flash.addColorStop(1, tint('halo', 0));
       ctx.fillStyle = flash;
       ctx.fillRect(b.x - 90, b.y - 90, 180, 180);
-      ctx.strokeStyle = orbColour('body', 1 - k);
+      ctx.strokeStyle = tint('body', 1 - k);
       ctx.lineWidth = 1 + 4 * (1 - k);
       ctx.beginPath();
       ctx.arc(b.x, b.y, 14 + 100 * (1 - (1 - k) ** 2), 0, Math.PI * 2);
@@ -71,14 +72,14 @@ const debris = {
     for (const p of b.pieces) {
       const [x, y] = this.orbPiece(p, b.age);
       const [fromX, fromY] = this.orbPiece(p, Math.max(0, b.age - 0.06));
-      ctx.strokeStyle = orbColour('halo', 0.7 * fade); // a short tail
+      ctx.strokeStyle = tint('halo', 0.7 * fade); // a short tail
       ctx.lineWidth = p.size;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(fromX, fromY);
       ctx.lineTo(x, y);
       ctx.stroke();
-      ctx.fillStyle = orbColour('shine', fade);
+      ctx.fillStyle = tint('shine', fade);
       ctx.beginPath();
       ctx.arc(x, y, p.size * 0.6, 0, Math.PI * 2);
       ctx.fill();

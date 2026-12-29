@@ -9,6 +9,18 @@ const ORB_REST_RADIUS = 16; // big enough to stand on
 const ORB_PULL = 48;          // how close to a plate or lamp it is drawn onto it
 const ORB_PULL_SPEED = 420;
 
+// Where each spark of a burst orb lies until it lifts, and how it flies home.
+function scatter(x, y, melted = false) {
+  return Array.from({ length: 18 }, (_, n) => ({
+    x: x + (Math.random() - 0.5) * (melted ? 40 : 130),
+    y: y + (melted ? 6 + Math.random() * 6 : (Math.random() - 0.7) * 60), // a pool, or shards
+    wait: 1.15 + (n / 18) * 0.45 + Math.random() * 0.05,
+    arc: -40 - Math.random() * 80, // how high it swings
+    turn: (n / 18) * Math.PI * 2,
+    size: 1.8 + Math.random() * 2,
+  }));
+}
+
 const orb = {
   state: 'held',
   x: 0, y: 0, vx: 0, vy: 0,
@@ -49,15 +61,7 @@ const orb = {
     this.state = 'broken';
     this.goal = null;
     this.reforms = ORB_REFORMS;
-    // Where each spark lies until it lifts, and how it flies home.
-    this.sparks = Array.from({ length: 18 }, (_, n) => ({
-      x: this.x + (Math.random() - 0.5) * (melted ? 40 : 130),
-      y: this.y + (melted ? 6 + Math.random() * 6 : (Math.random() - 0.7) * 60), // a pool, or shards
-      wait: 1.15 + (n / 18) * 0.45 + Math.random() * 0.05,
-      arc: -40 - Math.random() * 80, // how high it swings
-      turn: (n / 18) * Math.PI * 2,
-      size: 1.8 + Math.random() * 2,
-    }));
+    this.sparks = scatter(this.x, this.y, melted);
   },
 
   // The hero's open hand, where a held orb floats.

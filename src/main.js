@@ -188,6 +188,16 @@ function draw() {
       }
     }
     heavy.draw(ctx, time);
+    if (level.heavy && heavy.state === 'broken') drawGathering(heavy, emberColour);
+    const back = clock - (heavy.reformedAt ?? -9); // just back together: a flash and a ring
+    if (level.heavy && heavy.state === 'held' && orbs.selected === 'heavy' && !player.dead && back >= 0 && back < 0.45) {
+      const { x, y } = orb.hand(), k = back / 0.45;
+      ctx.strokeStyle = emberColour('shine', 1 - k);
+      ctx.lineWidth = 3 * (1 - k) + 0.5;
+      ctx.beginPath();
+      ctx.arc(x, y, 8 + 52 * k, 0, Math.PI * 2);
+      ctx.stroke();
+    }
   }
   ink.draw(ctx, time); // over the orbs, so what sinks goes under
   if (!level.relic) gate.front(ctx, time);
@@ -260,7 +270,7 @@ function drawDark(camera, up, time) {
   if (orb.state !== 'broken') light(lamp.x, lamp.y, lightRadius() * 1.45);
   if (!player.dead) light(player.x + player.w / 2, player.y + player.h / 2, 55, 0.9);
   if (debris.orbBurst) light(debris.orbBurst.x, debris.orbBurst.y, 110, 0.8 * Math.max(0, 1 - debris.orbBurst.age));
-  for (const s of orb.gathering()) light(s.x, s.y, 24, 0.85 * s.alpha);
+  for (const s of [...orb.gathering(), ...heavy.gathering()]) light(s.x, s.y, 24, 0.85 * s.alpha);
   for (const c of objects.crystals) {
     if (c.left > 0) light(c.x, c.y, 200 * Math.min(1, 0.4 + c.left / 2));
     else light(c.x, c.y - 6, 46, 0.75); // its heart, to aim at
@@ -806,20 +816,20 @@ function drawCargo(time) {
   burst(orb.caughtAt, 55);
 }
 
-function drawGathering() {
-  const sparks = orb.gathering();
+function drawGathering(broken = orb, colour = orbColour) {
+  const sparks = broken.gathering();
   if (!sparks.length) return;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.lineCap = 'round';
   for (const s of sparks) {
-    ctx.strokeStyle = orbColour('halo', 0.7 * s.alpha);
+    ctx.strokeStyle = colour('halo', 0.7 * s.alpha);
     ctx.lineWidth = s.size * 1.6;
     ctx.beginPath();
     ctx.moveTo(s.tail.x, s.tail.y);
     ctx.lineTo(s.x, s.y);
     ctx.stroke();
-    ctx.fillStyle = orbColour('shine', s.alpha);
+    ctx.fillStyle = colour('shine', s.alpha);
     ctx.beginPath();
     ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2);
     ctx.fill();
@@ -829,8 +839,11 @@ function drawGathering() {
   const landed = sparks.reduce((sum, s) => sum + (s.home >= 1 ? 1 : 0), 0) / sparks.length;
   if (landed > 0) {
     const { x, y } = orb.hand();
-    drawGlow(x, y, 16 + 30 * landed, true, 0.5 * landed);
-    art.orb(ctx, x, y, 6 * landed, clock);
+    if (broken === heavy) drawEmberOrb(ctx, x, y, 7 * landed, clock);
+    else {
+      drawGlow(x, y, 16 + 30 * landed, true, 0.5 * landed);
+      art.orb(ctx, x, y, 6 * landed, clock);
+    }
   }
 }
 

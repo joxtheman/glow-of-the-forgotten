@@ -643,6 +643,34 @@ const art = (() => {
       }
 
       for (const h of enemies.hoppers) {
+        if (h.clasp) { // a heavy book on stubby legs, its iron clasp for teeth
+          const x = h.x + HOPPER_W / 2, y = h.y + HOPPER_H, down = h.floor - y > 1;
+          const stunned = h.dazed > 0;
+          const gape = stunned ? 1 : down ? 11 : h.t > HOPPER_REST - 0.3 ? 8 : 3 + Math.sin(time * 4 + h.min) * 1.5;
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.scale(h.dir, 1);
+          for (const side of [-1, 1]) shape(ctx, [[side * 12 - 4, -6], [side * 12 + 4, -6], [side * 12 + 6, 0], [side * 12 - 4, 0]], INK);
+          shape(ctx, [[-19, -10], [19, -10], [19, -4], [-19, -4]], '#4b2f28', '#c9a25c', 1.5); // lower board
+          if (!stunned) shape(ctx, [[-13, -10], [18, -10], [18, -10 - gape], [-13, -10]], '#120b10');
+          shape(ctx, [[-19, -12], [19, -12 - gape], [19, -22 - gape], [-19, -22]], stunned ? '#5a6480' : '#6e2f34', '#c9a25c', 1.5);
+          for (let n = 0; n < 4; n++) { // iron teeth along the clasp
+            const tx = 3 + n * 4.5, ty = -11 - gape * ((tx + 19) / 38);
+            shape(ctx, [[tx - 2, ty], [tx, ty + Math.min(6, gape)], [tx + 2, ty]], '#cfd6e6');
+          }
+          shape(ctx, [[15, -24 - gape], [23, -24 - gape], [23, -3], [15, -3], [15, -8], [19, -8], [19, -19 - gape], [15, -19 - gape]], '#8b93a6', INK, 1.5);
+          for (const ex of [-9, 2]) {
+            const ey = -18 - gape * ((ex + 19) / 38);
+            if (stunned) { ctx.fillStyle = INK; ctx.fillRect(ex - 3, ey, 6, 2); }
+            else circle(ctx, ex, ey, 2.6, h.hunting ? '#ff6a4a' : '#ffd27a', INK, 1);
+          }
+          ctx.restore();
+          if (stunned) {
+            for (let i = 0; i < Math.ceil(h.dazed / 2); i++) circle(ctx, x + Math.cos(time * 5 + i * 2.1) * 17, y - 34 + Math.sin(time * 5 + i * 2.1) * 4, 2.2, '#d9fbff');
+          }
+          drawRebuff(ctx, h, x + h.dir * 20, y - 14, time);
+          continue;
+        }
         const dazed = h.dazed > 0;
         const ground = h.floor - HOPPER_H;
         const air = h.y < ground - 1;
@@ -749,8 +777,15 @@ const art = (() => {
         ctx.beginPath();
         ctx.ellipse(0, -11, 17, 11, 0, Math.PI, 0);
         ctx.lineTo(17, -6); ctx.lineTo(-17, -6); ctx.closePath();
-        ctx.fillStyle = dazed ? '#5a6480' : '#8c3550'; ctx.fill();
-        ctx.strokeStyle = dazed ? '#b9d8e0' : '#ffd0d8'; ctx.lineWidth = 1.5; ctx.stroke();
+        // An iron mite has a mite's shape, but a dark riveted shell: look twice.
+        ctx.fillStyle = dazed ? '#5a6480' : m.iron ? '#3d424e' : '#8c3550'; ctx.fill();
+        ctx.strokeStyle = dazed ? '#b9d8e0' : m.iron ? '#8f9bb0' : '#ffd0d8'; ctx.lineWidth = 1.5; ctx.stroke();
+        if (m.iron) {
+          ctx.beginPath();
+          ctx.moveTo(-3, -22); ctx.lineTo(-3, -6);
+          ctx.stroke();
+          for (const [rx, ry] of [[-11, -10], [-9, -16], [3, -18], [-12, -7], [2, -8]]) circle(ctx, rx, ry, 1.2, '#aeb8ca');
+        }
         if (dazed) {
           ctx.fillStyle = INK;
           ctx.fillRect(7, -13, 7, 2);
@@ -769,6 +804,7 @@ const art = (() => {
           circle(ctx, 11, -12, 2.5, '#fff0d0');
         }
         ctx.restore();
+        if (m.iron) drawRebuff(ctx, m, m.x + MITE_W / 2 + m.dir * 17, m.y + 8, time);
         if (dazed) { // circling sparks; they run out as it wakes
           const sparks = Math.ceil(m.dazed / 2);
           for (let i = 0; i < sparks; i++) {
@@ -969,6 +1005,75 @@ const art = (() => {
             circle(ctx, c.x + Math.sin(n * 2.4 + rise * 4) * 18, base - 18 - rise * 40, 1.8,
               'rgba(200, 255, 244, ' + full * Math.sin(rise * Math.PI) + ')');
           }
+        }
+      }
+
+      // Book presses: a screw from the ceiling and the iron block it drives.
+      for (const p of objects.presses) {
+        const [x, y, w, h] = p.body, mid = x + w / 2;
+        const shake = p.phase === 'shake' ? Math.sin(time * 70) * 2 : p.warning ? Math.sin(time * 60) * 3 : 0;
+        const flash = p.warning && Math.sin(time * 17) > 0; // the alarm, seen
+        const ring = 1 - (clock - p.hitAt) / 0.5; // struck the thing that props it
+        ctx.fillStyle = '#2a2420'; // the screw
+        ctx.fillRect(mid - 9 + shake, -40, 18, y + 40);
+        ctx.strokeStyle = '#7a6a55';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let at = y - 8; at > -30; at -= 12) {
+          ctx.moveTo(mid - 9 + shake, at);
+          ctx.lineTo(mid + 9 + shake, at - 6);
+        }
+        ctx.stroke();
+        shape(ctx, [[x + shake, y], [x + w + shake, y], [x + w + shake, y + h], [x + shake, y + h]], '#4a4550', INK);
+        ctx.fillStyle = '#635d6b';
+        ctx.fillRect(x + 6 + shake, y + 8, w - 12, h - 34);
+        ctx.fillStyle = '#d9a95a'; // brass plate and rivets
+        ctx.fillRect(x + shake, y + h - 14, w, 6);
+        for (const [dx, dy] of [[9, 12], [w - 9, 12], [9, h - 32], [w - 9, h - 32]]) circle(ctx, x + dx + shake, y + dy, 2.6, '#b9a070', INK, 1);
+        ctx.fillStyle = INK; // the face that comes down
+        ctx.fillRect(x - 3 + shake, y + h - 7, w + 6, 7);
+        // Where it will land, marked on the floor, brighter as it is about to.
+        const soon = p.phase === 'shake' || p.phase === 'fall' || flash;
+        ctx.fillStyle = soon ? 'rgba(255, 110, 80, 0.8)' : 'rgba(255, 190, 120, 0.25)';
+        ctx.fillRect(x, p.floor - 3, w, 3);
+        // The cogwheel that drives it: turning as the block moves, and when it
+        // is jammed stuck fast, hot and shuddering.
+        const cy = Math.max(64, p.floor - p.up - h - 22), turn = p.jammed ? Math.sin(time * 34) * 0.07 : p.show * 0.06;
+        const hot = flash ? '#ff3b30' : p.jammed ? '#ff8a4a' : '#8d7c63';
+        if (p.jammed) glow(ctx, mid + 24, cy, flash ? 52 : 34, flash ? '255, 50, 40' : '255, 130, 60', 0.6 + 0.25 * Math.sin(time * 9));
+        if (flash) glow(ctx, mid, y + h / 2, 70, '255, 50, 40', 0.55);
+        ctx.fillStyle = hot;
+        for (let n = 0; n < 8; n++) {
+          const a = turn + (n / 8) * Math.PI * 2;
+          circle(ctx, mid + 24 + Math.cos(a) * 15, cy + Math.sin(a) * 15, 3.6, hot, INK, 1);
+        }
+        circle(ctx, mid + 24, cy, 13, hot, INK, 2);
+        circle(ctx, mid + 24, cy, 4, INK);
+        if (p.jammed) { // held up on the Heavy Orb's ember, plain to see
+          const top = y + h, foot = p.floor - 30, ox = p.propX;
+          glow(ctx, ox, (top + foot) / 2, 46, '255, 120, 60', 0.45);
+          ctx.lineCap = 'round';
+          for (const [off, wide, colour] of [[0, 9, 'rgba(255, 130, 60, 0.45)'], [-9, 3, '#ffb070'], [9, 3, '#ffb070']]) {
+            ctx.strokeStyle = colour;
+            ctx.lineWidth = wide;
+            ctx.beginPath();
+            ctx.moveTo(ox + off * 0.3, foot);
+            for (let n = 1; n <= 5; n++) {
+              ctx.lineTo(ox + off + Math.sin(time * 17 + n * 2.3 + off) * 4, foot + ((top - foot) * n) / 5);
+            }
+            ctx.stroke();
+          }
+          ctx.lineCap = 'butt';
+          ctx.fillStyle = '#ffd9a0';
+          ctx.fillRect(ox - 20, top - 1, 40, 4);
+          for (let n = 0; n < 5; n++) { // sparks spat from where they meet
+            const k = (time * 1.6 + n * 0.21) % 1, side = n % 2 ? 1 : -1;
+            circle(ctx, ox + side * (8 + k * 34), top + 4 + k * k * 36, 2.2 * (1 - k) + 0.3, '#ffe9a8');
+          }
+        }
+        if (ring > 0) {
+          glow(ctx, mid, p.floor - 34, 20 + 40 * (1 - ring), '255, 214, 130', 0.9 * ring);
+          for (let n = 0; n < 6; n++) circle(ctx, mid + Math.cos(n * 1.05) * 40 * (1 - ring), p.floor - 34 + Math.sin(n * 1.05) * 22 * (1 - ring), 2.5 * ring, '#ffe9a8');
         }
       }
 

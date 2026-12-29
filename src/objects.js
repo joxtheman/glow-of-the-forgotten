@@ -17,6 +17,11 @@ const ICE_FREEZES_IN = 1.6; // seconds to freeze over again
 const AFTERGLOW = 2; // seconds the golden orb's light stays on a platform it has left
 
 const CHIME_R = 18;
+const PRESS_H = 150;    // how tall a book press's block is
+const PRESS_HELD = 96;  // how high a jammed one is held, room to walk under
+const PRESS_GRIP = 1.5;  // seconds the plain Heavy Orb can hold one
+const PRESS_WARN = 0.6;  // the last of them, with the alarm going
+const PRESS_SHAKE = 0.45, PRESS_FALL = 0.12, PRESS_DOWN = 0.7, PRESS_RISE = 0.9;
 const FLAME_W = 36;
 const FLAME_WARNING = 0.6;  // seconds of sparks before the fire
 const CRUMBLE_HOLD = 0.55;  // how long a breaking ledge bears the hero
@@ -119,7 +124,7 @@ function drawDrop(ctx, x, y, r, time, seed = 0, { plain = false } = {}) {
 
 const objects = {
   switches: [], doors: [], hidden: [], chimes: [],
-  flames: [], crumbles: [], movers: [], blades: [], tides: [], floats: [], icicles: [],
+  flames: [], crumbles: [], movers: [], blades: [], tides: [], floats: [], icicles: [], presses: [],
   shatters: 0,
   crystals: [], wall: null,
   bounces: 0, kindled: 0,
@@ -148,6 +153,7 @@ const objects = {
 
   // Silent again, bridges gone: at the start and after a death.
   resetChimes() {
+    this.resetPresses();
     for (const c of this.chimes) if (c.deck) setSolid(c.deck, false);
     // `bridge` is the whole crossing; `deck` is as much of it as is there now.
     this.chimes = level.chimes.map((c) => ({ ...c, left: 0, strikes: 0, span: 0,
@@ -234,6 +240,13 @@ const objects = {
         player.coyote = 0;
         this.bounces++;
         this.launched[x] = clock; // for the coil to leap, by where it stands
+      }
+      for (const o of [orb, heavy]) {
+        const down = o.state === 'resting' || (o.state === 'flying' && o.vy >= 0);
+        if (!down || (o === orb && orbs.lost) || !touches(o, x, y - 2, w, 12)) continue;
+        if (o === heavy) this.flingHeavy(); else this.flingLight();
+        this.bounces++;
+        this.launched[x] = clock;
       }
     }
     if (this.wall) {
@@ -380,6 +393,158 @@ const objects = {
       const ny = Math.max(player.y - BLADE_HOOD, Math.min(b.by, player.y + player.h));
       // A held blade is only a weight: it takes a swing to cut.
       if (!held && !player.dead && Math.hypot(b.bx - nx, b.by - ny) < BLADE_R - 2) player.hurt();
+    }
+  },
+
+  // Book presses: an iron block that slams down on a beat and crushes whatever
+  // is under it, either light included. Only the Heavy Orb beneath one jams it:
+  // the block stops halfway, held up on the orb's ember, for as long as it stays.
+  resetPresses() {
+    for (const p of this.presses) setSolid(p.body, false);
+    this.presses = (level.presses ?? []).map((p) => {
+      const up = p.up ?? 165, body = [p.x, p.floor - PRESS_H, p.w, PRESS_H];
+      return { ...p, up, body, wait: p.wait ?? 1.6, t: p.offset ?? 0, low: up, from: up, phase: 'wait', jammed: false, hitAt: -9, held: false };
+    });
+  },
+
+  // A spring throws an orb off wherever chance takes it. A light one stops at
+  // the top of its leap and hangs there; only a clear way up is chosen.
+  flingLight() {
+    const g = config.orbGravity, from = { x: orb.x, y: orb.y };
+    let goal, velocity;
+    for (let n = 0; n < 12; n++) {
+      const side = Math.random() < 0.5 ? -1 : 1, across = 30 + Math.random() * 170, up = 110 + Math.random() * 150;
+      goal = { x: from.x + side * across, y: from.y - up };
+      const vy = -Math.sqrt(2 * g * up);
+      velocity = { vx: (side * across) / (-vy / g), vy };
+      const ghost = { r: ORB_FLY_RADIUS, ...from, ...velocity };
+      let clear = false;
+      for (let i = 0; i < 240 && !clear; i++) {
+        if (flyStep(ghost, STEP).hit) break;
+        clear = atPoint(ghost, goal);
+      }
+      if (clear) break;
+    }
+    Object.assign(orb, velocity, { state: 'flying', r: ORB_FLY_RADIUS, goal });
+  },
+
+  // The heavy one does not hang: it comes down where it comes down.
+  flingHeavy() {
+    const side = Math.random() < 0.5 ? -1 : 1;
+    Object.assign(heavy, { state: 'flying', r: ORB_FLY_RADIUS, spent: false,
+                           vx: side * (140 + Math.random() * 260), vy: -(700 + Math.random() * 280) });
+    heavy.throws++; // a fresh blow, for whatever it comes down on
+  },
+
+  // Has something stepped under it: the hero, a light come to rest, or a shell?
+  // Not the Heavy Orb, which waits there for the press to come to it.
+  underPress(p) {
+    const column = [p.x + 4, p.floor - p.low, p.w - 8, p.low];
+    return (!player.dead && playerOverlaps(column)) ||
+      (orb.state === 'resting' && touches(orb, ...column)) ||
+      ink.list.some((i) => !i.dead && i.x + INKLING_W / 2 > column[0] && i.x + INKLING_W / 2 < column[0] + column[2] &&
+                           i.floor === p.floor);
+  },
+
+  updatePresses() {
+    for (const p of this.presses) {
+      const prop = heavy.state === 'resting' && heavy.x + heavy.r > p.x && heavy.x - heavy.r < p.x + p.w && heavy.y < p.floor + 20;
+      const was = p.phase, wasLow = p.low;
+      // Freed of the Heavy Orb, it winds up, shakes and comes down.
+      if (p.jammed && !prop) {
+        p.jammed = false;
+        p.phase = 'shake';
+        p.t = 0;
+      }
+      // The plain Heavy Orb cannot hold it for good: it breaks free, crushing
+      // the orb. The upgraded one holds as long as it lies there.
+      const left = p.jammed && !vault.heavyOpened() ? PRESS_GRIP - (clock - p.hitAt) : Infinity;
+      p.warning = left < PRESS_WARN;
+      if (left <= 0) {
+        p.jammed = p.warning = p.fromIdle = false;
+        heavy.shatter();
+        p.phase = 'fall';
+        p.from = PRESS_HELD;
+        p.t = 0;
+      }
+      p.t += STEP;
+      // How high its under side stands above the floor, and what it is doing.
+      if (p.jammed) {
+        p.low = PRESS_HELD;
+      } else if (p.beat) { // over the pit, where it cannot be jammed, it keeps time
+        let at = p.t % (p.wait + PRESS_SHAKE + PRESS_FALL + PRESS_DOWN + PRESS_RISE);
+        if (at < p.wait) { p.phase = 'wait'; p.low = p.up; }
+        else if ((at -= p.wait) < PRESS_SHAKE) { p.phase = 'shake'; p.low = p.up; }
+        else if ((at -= PRESS_SHAKE) < PRESS_FALL) { p.phase = 'fall'; p.low = p.up * (1 - (at / PRESS_FALL) ** 2); }
+        else if ((at -= PRESS_FALL) < PRESS_DOWN) { p.phase = 'down'; p.low = 0; }
+        else { p.phase = 'rise'; p.low = p.up * ((at - PRESS_DOWN) / PRESS_RISE); }
+      } else {
+        // It slams on its beat, and whatever steps under it in between, at
+        // whatever height it then is, it drops on at once.
+        if (['wait', 'shake', 'rise'].includes(p.phase) && this.underPress(p)) {
+          p.fromIdle = p.phase !== 'rise' && p.low === p.up;
+          p.phase = 'fall';
+          p.from = p.low;
+          p.t = 0;
+        } else if (p.phase === 'shake' && p.t >= PRESS_SHAKE) {
+          p.fromIdle = p.low === p.up;
+          p.phase = 'fall';
+          p.from = p.low;
+          p.t = 0;
+        }
+        if (p.phase === 'fall') {
+          p.low = p.from * (1 - Math.min(1, p.t / PRESS_FALL) ** 2);
+          if (p.t >= PRESS_FALL) { p.phase = 'down'; p.t = p.low = 0; }
+        } else if (p.phase === 'down' && p.t >= PRESS_DOWN) {
+          p.phase = 'rise';
+          p.t = 0;
+        } else if (p.phase === 'rise') {
+          p.low = p.up * Math.min(1, p.t / PRESS_RISE);
+          if (p.t >= PRESS_RISE) p.phase = 'wait';
+        } else if (p.phase === 'wait') {
+          p.low = p.up;
+          if (p.t >= p.wait) { p.phase = 'shake'; p.t = 0; }
+        }
+      }
+      const near = Math.abs(p.x - player.x) < 520;
+      if (p.phase !== was && near) {
+        if (p.phase === 'shake') sound.play('rattle');
+        if (p.phase === 'down') {
+          sound.play('slam');
+          debris.burst(p.x, p.floor - 6, p.w, 6);
+        }
+      }
+      // Slamming down from its raised rest onto the Heavy Orb, it is caught and
+      // held. One already part way down when the orb arrives goes on past it.
+      if (p.fromIdle && prop && wasLow > PRESS_HELD && p.low <= PRESS_HELD && (p.phase === 'fall' || p.phase === 'down')) {
+        p.jammed = true;
+        p.hitAt = p.creaked = clock;
+        p.phase = 'jam';
+        p.low = PRESS_HELD;
+        p.propX = heavy.x;
+        sound.play('clonk');
+        debris.burst(p.x, p.floor - PRESS_HELD - 6, p.w, 6);
+      }
+      if (p.jammed && near && clock - p.creaked > (p.warning ? 0.36 : 1.3)) { // still straining
+        p.creaked = clock;
+        sound.play(p.warning ? 'pressAlarm' : 'rattle');
+      }
+      // What the block shows: it never leaps from one height to another.
+      p.show = Math.abs((p.show ?? p.low) - p.low) < 4 || p.phase === 'fall' || p.phase === 'down'
+        ? p.low : p.show + Math.sign(p.low - p.show) * 4;
+      const bottom = p.floor - p.low;
+      p.body[1] = p.floor - p.show - PRESS_H;
+      if (p.phase === 'fall' || (p.phase === 'down' && was === 'fall')) {
+        const hit = [p.x + 4, bottom - PRESS_H, p.w - 8, PRESS_H];
+        if (!player.dead && playerOverlaps(hit)) player.hurt();
+        if (['flying', 'resting', 'returning'].includes(orb.state) && touches(orb, ...hit)) orb.shatter();
+        enemies.crush(...hit);
+        ink.crush(...hit);
+      }
+      // Down, only just off the floor, or held up by the Heavy Orb, it is solid
+      // iron: under a jammed one, a jump ends against it.
+      setSolid(p.body, p.phase === 'down' || (p.phase === 'rise' && p.low < 40) ||
+                       p.jammed || (p.phase === 'shake' && p.low <= PRESS_HELD));
     }
   },
 
@@ -756,6 +921,7 @@ const objects = {
     for (const door of this.doors) this.moveDoor(door);
     this.updateTraps();
     this.updateClockwork();
+    this.updatePresses();
     this.updateTides();
     this.updateIcicles();
     this.updateMine();

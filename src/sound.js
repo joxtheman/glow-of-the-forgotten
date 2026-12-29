@@ -315,6 +315,11 @@ const sound = (() => {
       tone(c, d, 'square', 130, 80, 0.03, 0.2, 0.12);
       hiss(c, d, 400, 120, 0, 0.3, 0.5);
     },
+    pressAlarm(c, d) { // a press about to break free: two sharp iron notes
+      tone(c, d, 'square', 880, 880, 0, 0.09, 0.16);
+      tone(c, d, 'square', 1320, 1300, 0.12, 0.13, 0.16);
+      hiss(c, d, 3000, 1400, 0, 0.08, 0.2);
+    },
     rattle(c, d) { // a shut padlock shaken: a few small metal knocks, then still
       [0, 0.07, 0.13, 0.22, 0.28].forEach((at, i) => {
         const pitch = 1500 + Math.random() * 700;

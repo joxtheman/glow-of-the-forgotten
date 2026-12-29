@@ -52,6 +52,7 @@ const RAM_WALK = 40;
 const RAM_EDGE = 10;   // how far past its ground it still minds the hero
 const RAM_WIND = 0.55; // it paws the ground first
 const RAM_CHARGE = 270;
+const IRON_HASTE = 1.35; // how much faster an iron mite runs after the hero
 const RAM_BOUNCE = 0.45; // thrown back off a golden light (some 75px), to run at it again
 const RAM_SEETHE = 0.35; // and paws the ground this much longer than usual
 const RAM_REST = 0.6;  // skidding, before it turns round
@@ -108,11 +109,12 @@ function inReach(floor) {
 }
 
 // Three kinds of creature, one rule each, thrown at or walked into alike.
-// Soft (mite, hopper, spider, fish): either orb dazes it.
+// Soft (mite, hopper, spider, fish): the light orb dazes it, the Heavy Orb
+// destroys it.
 // Armoured (turtle, mine creature, ram): the light orb breaks on it, the Heavy
 // Orb dazes it. The golden light does not break when walked into: it is a wall.
 // Shadow (shade, moth): only light touches it.
-// The upgraded Heavy Orb destroys whatever the plain one dazes.
+// The upgraded Heavy Orb destroys the armoured too.
 const BUMP_DAZE = 3;   // seconds a creature reels from walking into an orb
 const TURN_BACK = 1.5; // and afterwards walks away from it, minding nobody
 
@@ -155,7 +157,7 @@ function meets(creature, rect, dt, armoured = false) {
       if (!player.dead && (player.x + player.w / 2 - s.x) * side > s.r + 4) continue;
       return 'held';
     }
-    if (!light && vault.heavyOpened()) return 'smashed';
+    if (!light && (!armoured || vault.heavyOpened())) return 'smashed';
     if (creature.away > 0 && stuck) { // only just up, it turns its back and leaves
       creature.dir = side;
       continue;
@@ -283,7 +285,7 @@ const enemies = {
   reset() {
     this.wasFlying = false;
     this.mites = level.mites.map((m) => ({
-      x: m.x, y: m.floor - MITE_H, min: m.range[0], max: m.range[1], hunt: m.hunt, hunting: false, dir: -1, dazed: 0, away: 0,
+      x: m.x, y: m.floor - MITE_H, iron: m.iron, min: m.range[0], max: m.range[1], hunt: m.hunt, hunting: false, dir: -1, dazed: 0, away: 0,
     }));
     this.shades = level.shades.map((s) => ({
       x: s.x, y: s.y, homeX: s.x, homeY: s.y, min: s.range[0], max: s.range[1], lit: false,
@@ -313,7 +315,7 @@ const enemies = {
     });
     this.hoppers = level.hoppers.map((h) => ({
       x: h.x, y: h.floor - HOPPER_H, floor: h.floor, min: h.range[0], max: h.range[1],
-      from: h.x, dir: -1, t: 0, dazed: 0, through: h.through, hunt: h.hunt, hunting: false, step: 0, away: 0, over: h.over, falling: false, vy: 0,
+      from: h.x, dir: -1, t: 0, dazed: 0, clasp: h.clasp, through: h.through, hunt: h.hunt, hunting: false, step: 0, away: 0, over: h.over, falling: false, vy: 0,
     }));
     this.magpies = level.magpies.map((b) => ({
       x: b.x, y: b.y, homeX: b.x, homeY: b.y, sight: b.sight,
@@ -450,7 +452,10 @@ const enemies = {
 
   updateHopper(h, dt, thrown) {
     const ground = h.floor - HOPPER_H;
-    if (thrown && h.dazed <= 0 && touches({ x: orb.x, y: orb.y, r: ORB_FLY_RADIUS + MITE_AIM }, h.x, h.y, HOPPER_W, HOPPER_H)) {
+    // A Clasp is iron-bound: a thrown light does not daze it.
+    if (h.clasp) {
+      if (thrown) deflect(h.x, h.y, HOPPER_W, HOPPER_H, 'carapace');
+    } else if (thrown && h.dazed <= 0 && touches({ x: orb.x, y: orb.y, r: ORB_FLY_RADIUS + MITE_AIM }, h.x, h.y, HOPPER_W, HOPPER_H)) {
       h.dazed = HOPPER_DAZE;
       h.t = 0;
     }
@@ -463,7 +468,8 @@ const enemies = {
       h.step = 0;
       return;
     }
-    const met = meets(h, [h.x, h.y, HOPPER_W, HOPPER_H], dt);
+    const met = meets(h, [h.x, h.y, HOPPER_W, HOPPER_H], dt, !!h.clasp);
+    if (met === 'held') rebuff(h, -h.dir, 'carapace');
     if (met === 'smashed') smash(h, h.x, h.y, HOPPER_W, HOPPER_H);
     if (met) {
       h.t = h.step = 0;
@@ -780,8 +786,18 @@ const enemies = {
     if (playerOverlaps([l.x + 4, l.y + 5, LURKER_W - 8, LURKER_H - 5])) player.hurt();
   },
 
-  // The Heavy Orb, falling or just landed, knocks senseless whatever has a head
-  // to knock, and upgraded destroys it. Shades and moths pass through it.
+  // A book press coming down spares nothing that walks.
+  crush(x, y, w, h) {
+    const flat = (c, cw, ch) => {
+      if (!c.dead && touches({ x: c.x + cw / 2, y: c.y + ch / 2, r: 6 }, x, y, w, h)) smash(c, c.x, c.y, cw, ch);
+    };
+    for (const m of this.mites) flat(m, MITE_W, MITE_H);
+    for (const c of this.hoppers) flat(c, HOPPER_W, HOPPER_H);
+  },
+
+  // The Heavy Orb, falling or just landed, destroys what is soft and knocks the
+  // rest senseless; upgraded it destroys those too. Shades and moths pass
+  // through it.
   knock() {
     if (heavy.state !== 'flying' && !(heavy.state === 'resting' && heavy.landedAt === clock)) return;
     const hit = (x, y, w, h) => touches(heavy, x, y, w, h);
@@ -790,16 +806,16 @@ const enemies = {
       foe.dazed = HEAVY_DAZE;
       return true;
     };
-    const strike = (foe, x, y, w, h) => {
+    const strike = (foe, x, y, w, h, soft) => {
       if (foe.dead || !hit(x, y, w, h)) return false;
-      if (!vault.heavyOpened()) return daze(foe);
+      if (!soft && !vault.heavyOpened()) return daze(foe);
       smash(foe, x, y, w, h);
       return false;
     };
-    for (const m of this.mites) strike(m, m.x, m.y, MITE_W, MITE_H);
-    for (const h of this.hoppers) if (strike(h, h.x, h.y, HOPPER_W, HOPPER_H)) h.t = 0;
-    for (const s of this.spiders) if (strike(s, s.x - 13, s.y - 12, 26, 24)) s.state = 'up';
-    for (const f of this.fish) if (f.up) strike(f, f.x - 13, f.y - 18, 26, 36);
+    for (const m of this.mites) strike(m, m.x, m.y, MITE_W, MITE_H, !m.iron);
+    for (const h of this.hoppers) if (strike(h, h.x, h.y, HOPPER_W, HOPPER_H, !h.clasp)) h.t = 0;
+    for (const s of this.spiders) strike(s, s.x - 13, s.y - 12, 26, 24, true);
+    for (const f of this.fish) if (f.up) strike(f, f.x - 13, f.y - 18, 26, 36, true);
     for (const l of this.lurkers) strike(l, l.x, l.y, LURKER_W, LURKER_H);
     for (const r of this.rams) {
       if (r.state === 'dead' || !hit(r.x, r.y, RAM_W, RAM_H)) continue;
@@ -824,7 +840,9 @@ const enemies = {
     for (const m of this.mites) {
       const rect = [m.x, m.y, MITE_W, MITE_H];
       const reach = { x: orb.x, y: orb.y, r: ORB_FLY_RADIUS + MITE_AIM };
-      if (thrown && m.dazed <= 0 && touches(reach, ...rect)) {
+      if (m.iron) { // an old friend that is not one: the light breaks on it
+        if (thrown) deflect(...rect, 'clack');
+      } else if (thrown && m.dazed <= 0 && touches(reach, ...rect)) {
         m.dazed = MITE_DAZE;
         if (orb.state === 'flying') {
           orb.goal = null; // it bounces off and falls
@@ -847,10 +865,11 @@ const enemies = {
       const behind = m.hunting && Math.abs(off) > 6 && Math.sign(off) !== m.dir;
       m.turning = behind ? (m.turning ?? 0) + dt : 0;
       if (m.turning >= MITE_TURN) m.dir = Math.sign(off);
-      const met = meets(m, rect, dt);
+      const met = meets(m, rect, dt, !!m.iron);
+      if (met === 'held') rebuff(m, -m.dir, 'clack');
       if (met === 'smashed') smash(m, ...rect);
       if (met) continue;
-      let go = (m.hunting ? MITE_HUNT : MITE_SPEED) * dt;
+      let go = (m.hunting ? MITE_HUNT * (m.iron ? IRON_HASTE : 1) : MITE_SPEED) * dt;
       if (m.hunting) go = Math.min(go, Math.max(0, off * m.dir));
       m.x += m.dir * go;
       const [lo, hi] = m.hunt ?? [m.min, m.max];

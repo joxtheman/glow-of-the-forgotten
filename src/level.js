@@ -950,6 +950,84 @@ const LEVEL_11 = {
   ],
 };
 
+// Level 12: the room where books were made, its machines still running. Book
+// presses on a beat, the iron-bound Clasp, and a mite that is not one.
+const LEVEL_12 = {
+  name: 'The Binding Room',
+  theme: {
+    library: true,
+    sky: ['#120f0c', '#4a3522', '#1f1710'], far: '#4a3826', window: '#33261a',
+    stone: '#382a1e', line: '#1f170f', mark: '#d9a95a',
+    ground: ['#5e4a36', '#2a1f16'], moss: '#6a5230', mossTop: '#f0c884',
+  },
+  heavy: true,
+  width: 8340,
+  height: 540,
+  spawn: { x: 80, y: 400 },
+  solids: [
+    [-40, 0, 40, 540],
+    [0, 440, 1000, 100],
+    [1000, 300, 220, 240],     // 1: the stack of books throws you up here
+    [1220, 440, 3580, 100],    // 2-4: the presses, the iron mite, the Clasp
+    [4890, 440, 1910, 100],    // 5 and 6: candles, then the Inkling
+    [6960, 440, 1380, 100],    // 8: past the pit, the long run
+    [8185, -600, 60, 940],     // wall above the door
+    [8340, 0, 40, 540],
+  ],
+  springs: [[920, 432, 56], [6720, 432, 56]],
+  // Each keeps its beat, and springs on whoever steps under it; the one over
+  // the pit only keeps time.
+  presses: [
+    { x: 1750, w: 80, floor: 440, wait: 2.6 },
+    { x: 2620, w: 80, floor: 440 },
+    { x: 2860, w: 80, floor: 440, offset: 1.7 },
+    { x: 5120, w: 80, floor: 440 },
+    { x: 5440, w: 80, floor: 440, offset: 1.2 },
+    { x: 6120, w: 90, floor: 440, wait: 2.2 },
+    { x: 6845, w: 80, floor: 440, up: 300, wait: 1.5, beat: true }, // 7: over the pit, high enough to fly under
+    { x: 7080, w: 80, floor: 440, wait: 1.3 },
+    { x: 7260, w: 80, floor: 440, wait: 1.3, offset: 1.1 },
+    { x: 7440, w: 80, floor: 440, wait: 1.3, offset: 2.2 },
+  ],
+  flames: [{ x: 5290, y: 440, h: 130, period: 2.6, on: 1.2 }],
+  switches: [[8080, 432, 60, 8]],
+  doors: [{ rect: [8200, 340, 30, 100], switchIndex: 0 }],
+  hoppers: [
+    { x: 4500, floor: 440, range: [4380, 4640], hunt: [4200, 4780], clasp: true },
+    { x: 7300, floor: 440, range: [7180, 7460], hunt: [7000, 7540] },
+  ],
+  mites: [
+    { x: 3750, floor: 440, range: [3600, 3900], hunt: [3420, 3960], iron: true },
+    { x: 7850, floor: 440, range: [7790, 7930], hunt: [7700, 8060], iron: true },
+    { x: 7950, floor: 440, range: [7890, 8040], hunt: [7700, 8060] },
+    { x: 8020, floor: 440, range: [7960, 8070], hunt: [7700, 8070] },
+  ],
+  inklings: [{ x: 6300, floor: 440, range: [6250, 6440], hunt: [6000, 6520] }],
+  memory: {
+    rect: [8260, 408, 20, 24],
+    text: 'You bound the first book in this room, and gave it to a child who could not yet read.',
+  },
+  fragments: {
+    spots: [[2780, 330], [5640, 330], [6885, 250]],
+    text: 'Your sister stitched her own little book, and every page of it was about you.',
+  },
+  checkpoints: [
+    { x: 1450, y: 440 }, { x: 2400, y: 440 }, { x: 3200, y: 440 }, { x: 4060, y: 440 },
+    { x: 4960, y: 440 }, { x: 5820, y: 440 }, { x: 6520, y: 440 }, { x: 7000, y: 440 }, { x: 7620, y: 440 },
+  ],
+  signs: [
+    { x: 60, y: 300, text: 'The presses never stopped.' },
+    { x: 1500, y: 180, text: 'Heavy things can jam it.' },
+    { x: 2380, y: 180, text: 'One orb. One press at a time.' },
+    { x: 3240, y: 260, text: 'An old friend. Look again.' },
+    { x: 4100, y: 260, text: 'Its iron clasp breaks a plain light.' },
+    { x: 4940, y: 200, text: 'Candles by the glue pots.' },
+    { x: 5850, y: 200, text: 'What would a press do to a shell?' },
+    { x: 6360, y: 130, text: 'Fly between the beats.' },
+    { x: 7640, y: 260, text: 'Look before you throw.' },
+  ],
+};
+
 // A longer road where the golden orb has a high one of its own: everything from
 // `at` onward moves `by` to the right, and `add` fills the room that leaves. The
 // road below is much the more dangerous; the one above runs just as far.
@@ -1009,7 +1087,7 @@ lengthen(LEVEL_7, 6500, 1300, {
   checkpoints: [{ x: 7750, y: 440 }], // only past the long road, never along it
 });
 
-const LEVELS = [LEVEL_1, LEVEL_2, LEVEL_3, LEVEL_4, LEVEL_5, LEVEL_6, LEVEL_7, LEVEL_8, LEVEL_9, LEVEL_10, LEVEL_11];
+const LEVELS = [LEVEL_1, LEVEL_2, LEVEL_3, LEVEL_4, LEVEL_5, LEVEL_6, LEVEL_7, LEVEL_8, LEVEL_9, LEVEL_10, LEVEL_11, LEVEL_12];
 
 // Levels come in chapters of ten, each with a numeral and, once written, a name.
 const NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
@@ -1035,7 +1113,7 @@ const level = {};
 function loadLevel(index, data = LEVELS[index]) {
   // Emptied first, so nothing of the level played before is ever left lying in this one.
   for (const key in level) delete level[key];
-  Object.assign(level, { theme: {}, hazards: [], mites: [], shades: [], moths: [], chimes: [], vents: [], magpies: [], flames: [], crumbles: [], hoppers: [], movers: [], blades: [], spiders: [], tides: [], floats: [], fish: [], ice: [], icicles: [], rams: [], crystals: [], lurkers: [], springs: [], chase: null, dark: false, hiddenLamps: false, hidden: [], stillSeals: [], heavy: false, heavyPlates: [], weak: [], ink: [], inklings: [], shelves: [], pages: [], lampSeals: [], books: [], lostLight: null, testRoom: false, fragments: null, climb: null, deadlyFalls: false, relic: false }, data,
+  Object.assign(level, { theme: {}, hazards: [], mites: [], shades: [], moths: [], chimes: [], vents: [], magpies: [], flames: [], crumbles: [], hoppers: [], movers: [], blades: [], spiders: [], tides: [], floats: [], fish: [], ice: [], icicles: [], rams: [], crystals: [], lurkers: [], springs: [], presses: [], chase: null, dark: false, hiddenLamps: false, hidden: [], stillSeals: [], heavy: false, heavyPlates: [], weak: [], ink: [], inklings: [], shelves: [], pages: [], lampSeals: [], books: [], lostLight: null, testRoom: false, fragments: null, climb: null, deadlyFalls: false, relic: false }, data,
     { index, solids: [...data.solids] }); // doors add to solids, so copy it
 }
 loadLevel(0);

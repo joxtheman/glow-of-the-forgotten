@@ -72,12 +72,16 @@ const heavy = {
 
   // Plain, a creature walking into it breaks it; it is soon back in hand.
   shatter() {
-    debris.breakOrb(this.x, this.y);
+    debris.breakOrb(this.x, this.y, emberColour);
+    this.sparks = scatter(this.x, this.y); // and they find their way home, as the light's do
     sound.play('orbBreak');
     this.state = 'broken';
     this.r = ORB_FLY_RADIUS;
     this.reforms = ORB_REFORMS;
   },
+
+  hand() { return orb.hand(); },
+  gathering() { return orb.gathering.call(this); },
 
   recall() {
     this.state = 'returning';
@@ -92,6 +96,7 @@ const heavy = {
     if (this.state === 'broken') {
       if ((this.reforms -= dt) <= 0) {
         this.state = 'held';
+        this.reformedAt = clock;
         sound.play('reform');
       }
       return;
@@ -201,6 +206,12 @@ const heavy = {
     }
   },
 };
+
+// The Heavy Orb's own colours, for when it is in pieces.
+function emberColour(part, alpha = 1) {
+  const tone = { halo: '255, 120, 60', body: '201, 85, 47', shine: '255, 214, 160' }[part];
+  return `rgba(${tone}, ${alpha})`;
+}
 
 // One step of its flight: no bounce and no roll. `floor` is what it came down on.
 // `gone` lists solids to pass through, as though already broken.

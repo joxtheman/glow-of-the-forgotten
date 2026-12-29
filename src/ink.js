@@ -57,6 +57,17 @@ const ink = {
     for (const i of this.list) if (!i.dead) this.crawl(i, dt);
   },
 
+  // Under a book press even a shell gives way.
+  crush(x, y, w, h) {
+    for (const i of this.list) {
+      if (i.dead || !touches({ x: i.x + INKLING_W / 2, y: i.y + INKLING_H / 2, r: 6 }, x, y, w, h)) continue;
+      i.dead = true;
+      i.diedAt = clock;
+      sound.play('squelch');
+      debris.burst(i.x, i.y, INKLING_W, INKLING_H);
+    }
+  },
+
   updatePools() {
     const middle = player.x + player.w / 2;
     for (const [x, surface, w] of level.ink) {
