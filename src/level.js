@@ -952,6 +952,9 @@ const LEVEL_11 = {
 
 // Level 12: the room where books were made, its machines still running. Book
 // presses on a beat, the iron-bound Clasp, and a mite that is not one.
+// Two planks over a little hollow: two throws of the plain Heavy Orb, one of
+// the upgraded.
+const CRACKED_12 = [[3270, 440, 100, 14], [3270, 478, 100, 10]];
 const LEVEL_12 = {
   name: 'The Binding Room',
   theme: {
@@ -968,12 +971,15 @@ const LEVEL_12 = {
     [-40, 0, 40, 540],
     [0, 440, 1000, 100],
     [1000, 300, 220, 240],     // 1: the stack of books throws you up here
-    [1220, 440, 3580, 100],    // 2-4: the presses, the iron mite, the Clasp
+    [1220, 440, 2050, 100],    // 2-4: the presses, the iron mite, the Clasp
+    CRACKED_12[0], CRACKED_12[1], [3270, 510, 100, 30], // 3: the hollow under the planks
+    [3370, 440, 1430, 100],
     [4890, 440, 1910, 100],    // 5 and 6: candles, then the Inkling
     [6960, 440, 1380, 100],    // 8: past the pit, the long run
     [8185, -600, 60, 940],     // wall above the door
     [8340, 0, 40, 540],
   ],
+  weak: CRACKED_12,
   springs: [[920, 432, 56], [6720, 432, 56]],
   // Each keeps its beat, and springs on whoever steps under it; the one over
   // the pit only keeps time.
@@ -1008,7 +1014,7 @@ const LEVEL_12 = {
     text: 'You bound the first book in this room, and gave it to a child who could not yet read.',
   },
   fragments: {
-    spots: [[2780, 330], [5640, 330], [6885, 250]],
+    spots: [[3320, 494], [5640, 330], [6885, 250]],
     text: 'Your sister stitched her own little book, and every page of it was about you.',
   },
   checkpoints: [
@@ -1025,6 +1031,204 @@ const LEVEL_12 = {
     { x: 5850, y: 200, text: 'What would a press do to a shell?' },
     { x: 6360, y: 130, text: 'Fly between the beats.' },
     { x: 7640, y: 260, text: 'Look before you throw.' },
+  ],
+};
+
+// Level 13: the wall of drawers. Weigh a plate and its drawer slides out.
+const LEVEL_13 = {
+  name: 'The Card Catalogue',
+  theme: {
+    library: true,
+    sky: ['#14101c', '#3d3350', '#1a1524'], far: '#3b3350', window: '#2a2438',
+    stone: '#2c2438', line: '#181320', mark: '#d9b46a',
+    ground: ['#4d4260', '#221c2e'], moss: '#55497a', mossTop: '#d8c4f0',
+  },
+  heavy: true,
+  width: 8600,
+  height: 540,
+  spawn: { x: 80, y: 400 },
+  climb: { left: 5700, right: 6240, height: 240 },
+  solids: [
+    [-40, 0, 40, 540],
+    [0, 440, 3300, 100],
+    [3740, 440, 160, 100],     // 4: past the hidden stairs
+    [900, 240, 200, 200],      // 1: one drawer
+    [1900, 140, 200, 300],     // 2: two drawers
+    [3900, 440, 2800, 100],    // 4 to 6
+    [4500, 300, 400, 140],     // 5: the Clasp's ledge
+    [5780, 250, 90, 16],       // 6: the tall wall
+    [6000, 60, 240, 380],
+    [7080, 440, 520, 100],     // 7: past the rotten boards
+    [7900, 440, 700, 100],     // past the scroll bridge
+    [8405, -600, 60, 940],
+    [8600, 0, 40, 540],
+  ],
+  drawers: [
+    { x: 780, y: 340, w: 120, plate: 0 },
+    { x: 1720, y: 340, w: 90, plate: 1 }, { x: 1810, y: 240, w: 90, plate: 2 },
+    { x: 4380, y: 370, w: 120, plate: 3 },
+    { x: 5900, y: 340, w: 100, plate: 4 }, { x: 5900, y: 150, w: 100, plate: 5 },
+  ],
+  switches: [[620, 432, 60, 8], [1480, 432, 60, 8], [1600, 432, 60, 8], [4220, 432, 60, 8], [5480, 432, 60, 8], [5620, 432, 60, 8], [8300, 432, 60, 8]],
+  doors: [{ rect: [8420, 340, 30, 100], switchIndex: 6 }],
+  blanks: [{ x: 2760, y: 280, range: [2300, 3050] }, { x: 3880, y: 220, range: [3240, 4000] }],
+  hidden: [[3350, 400, 90, 14], [3480, 380, 90, 14], [3610, 400, 90, 14]], // one light shows all three
+  hoppers: [{ x: 4760, floor: 300, range: [4650, 4890], hunt: [4540, 4890], clasp: true }],
+  crumbles: [[6760, 440, 90, 16], [6920, 440, 90, 16]],
+  chimes: [{ x: 7480, y: 270, time: 3, bridge: [7600, 440, 300, 14] }],
+  rams: [{ x: 7420, floor: 440, range: [7150, 7590], over: { chime: 0, max: 8200 } }],
+  memory: {
+    rect: [8480, 408, 20, 24],
+    text: 'You wrote a card for every book in the city, and one, in secret, for every child.',
+  },
+  fragments: {
+    spots: [[3525, 260], [4850, 250], [5825, 215]],
+    text: 'Your sister hid notes in the drawers for you to find, and you always pretended to be surprised.',
+  },
+  checkpoints: [
+    { x: 1220, y: 440 }, { x: 2200, y: 440 }, { x: 3180, y: 440 }, { x: 4040, y: 440 },
+    { x: 5100, y: 440 }, { x: 6460, y: 440 }, { x: 7980, y: 440 },
+  ],
+  signs: [
+    { x: 60, y: 300, text: 'Every drawer has its weight.' },
+    { x: 1300, y: 190, text: 'Two drawers. Two orbs.' },
+    { x: 2260, y: 200, text: 'A blank page. Light keeps it away.' },
+    { x: 3120, y: 260, text: 'The stair shows itself to light.' },
+    { x: 5200, y: 200, text: 'The tall wall.' },
+    { x: 7140, y: 200, text: 'Ring, cross, and let it roll back.' },
+  ],
+};
+
+// Level 14: a reading dome filling with ink. The key hangs at the very top.
+const LEVEL_14 = {
+  name: 'The Flooded Dome',
+  theme: {
+    library: true,
+    sky: ['#070b1c', '#223a5e', '#0d1530'], far: '#1f3355', window: '#16243c',
+    stone: '#16243a', line: '#0a1220', mark: '#c9a25c',
+    ground: ['#33486a', '#141e30'], moss: '#2f5a7a', mossTop: '#bcd8f0',
+  },
+  heavy: true,
+  width: 8400,
+  height: 540,
+  spawn: { x: 80, y: 400 },
+  climb: { left: 3540, right: 4860, height: 840 },
+  flood: { x0: 3540, x1: 4800, start: 3660, from: 560, to: -440, speed: 34, sluice: 0 },
+  solids: [
+    [-40, 0, 40, 540],
+    [0, 440, 4860, 100],
+    [3540, -900, 60, 1200],    // the dome's wall, with a way in beneath
+    [3680, 340, 160, 16],
+    [3940, 240, 160, 16],
+    [4200, 140, 160, 16],
+    [4460, 40, 200, 16],
+    [3960, -160, 160, 16],
+    [3700, -360, 160, 16],     // only the spring reaches this
+    [4200, -500, 160, 16],
+    [4480, -540, 200, 16],     // the key's perch
+    [4800, -460, 60, 900],     // and over this wall, the way on
+    [4860, 440, 940, 100],
+    [6100, 440, 2300, 100],
+    [8205, -600, 60, 940],
+    [8400, 0, 40, 540],
+  ],
+  crumbles: [[4220, -60, 140, 16], [6400, 340, 90, 16]],
+  drawers: [{ x: 3940, y: -460, w: 150, plate: 1, side: 'left' }],
+  springs: [[3964, -168, 56]],
+  switches: [[3360, 432, 90, 8], [3730, -368, 60, 8], [8100, 432, 60, 8]],
+  heavyPlates: [0],
+  doors: [{ rect: [8220, 340, 30, 100], switchIndex: 2 }],
+  silverfish: [
+    { x: 1000, floor: 440, range: [860, 1200] }, { x: 1080, floor: 440, range: [900, 1260] }, { x: 1180, floor: 440, range: [940, 1320] },
+    { x: 2500, floor: 440, range: [2340, 2740] }, { x: 2600, floor: 440, range: [2380, 2780] }, { x: 2700, floor: 440, range: [2420, 2820] },
+    { x: 7500, floor: 440, range: [7380, 7720] }, { x: 7600, floor: 440, range: [7420, 7760] },
+  ],
+  chimes: [{ x: 5740, y: 270, time: 3, bridge: [5800, 440, 300, 14] }],
+  hidden: [[7200, 340, 90, 14]],
+  presses: [{ x: 1900, w: 80, floor: 440 }, { x: 5300, w: 80, floor: 440 }, { x: 7060, w: 80, floor: 440 }],
+  flames: [{ x: 6700, y: 440, h: 130, period: 2.6, on: 1.2 }],
+  hoppers: [{ x: 6320, floor: 440, range: [6180, 6560], hunt: [6100, 6640] }],
+  memory: {
+    rect: [8280, 408, 20, 24],
+    text: 'When the water came, you read aloud from the highest gallery so no one would be afraid.',
+  },
+  fragments: {
+    spots: [[2200, 330], [4560, 0], [7245, 245]],
+    text: 'Your sister asked what a dome was for, and you said: so the stories have room to rise.',
+  },
+  checkpoints: [
+    { x: 700, y: 440 }, { x: 1600, y: 440 }, { x: 2200, y: 440 }, { x: 3300, y: 440 },
+    { x: 4960, y: 440 }, { x: 5700, y: 440 }, { x: 6900, y: 440 }, { x: 7900, y: 440 },
+  ],
+  signs: [
+    { x: 60, y: 300, text: 'The dome is filling.' },
+    { x: 760, y: 260, text: 'Many small ones. One throw stops one.' },
+    { x: 3240, y: 220, text: 'A sluice. Something heavy holds it open.' },
+    { x: 3660, y: 190, text: 'Climb.' },
+  ],
+};
+
+// Level 15: what the upgrade is for. Stacks, scales, shells and an old friend.
+const CRACKED_15 = [[1020, 440, 100, 14], [1020, 468, 100, 10], [1020, 494, 100, 10]];
+const LEVEL_15 = {
+  name: 'The Sealed Archive',
+  theme: {
+    library: true,
+    sky: ['#160a0c', '#57222a', '#220f14'], far: '#4e222a', window: '#38181e',
+    stone: '#3a1c22', line: '#200e12', mark: '#e0b060',
+    ground: ['#5e343a', '#2a1418'], moss: '#70323e', mossTop: '#f0b8a0',
+  },
+  heavy: true,
+  width: 8800,
+  height: 540,
+  spawn: { x: 80, y: 400 },
+  solids: [
+    [-40, 0, 40, 540],
+    [0, 440, 1020, 100],
+    CRACKED_15[0], CRACKED_15[1], CRACKED_15[2], [1020, 526, 100, 30], // three planks deep
+    [1120, 440, 4480, 100],
+    [2030, 150, 120, 290],     // 1: the first scales
+    [6040, 240, 200, 300],     // 4: the second, over the drop
+    [6240, 440, 560, 100],     // 5: then the ink and its bookcase
+    [7000, 440, 1800, 100],
+    [8605, -600, 60, 940],
+    [8800, 0, 40, 540],
+  ],
+  weak: CRACKED_15,
+  scales: [
+    { a: [1720, 340, 110], b: [1900, 340, 110], travel: 100 },
+    { a: [5700, 420, 110], b: [5870, 420, 110], travel: 100 },
+  ],
+  presses: [{ x: 2600, w: 80, floor: 440 }, { x: 2840, w: 80, floor: 440, offset: 1.1 }, { x: 3080, w: 80, floor: 440, offset: 2.2 }, { x: 7900, w: 90, floor: 440 }],
+  inklings: [
+    { x: 3560, floor: 440, range: [3420, 3720], hunt: [3300, 3820] },
+    { x: 7420, floor: 440, range: [7300, 7600], hunt: [7080, 7780] },
+    { x: 7640, floor: 440, range: [7520, 7760], hunt: [7080, 7780] },
+  ],
+  dread: [{ x: 4900, y: 320, range: [4300, 5400] }],
+  ink: [[6800, 462, 200]],
+  shelves: [{ x: 6764, floor: 440, height: 236 }],
+  flames: [{ x: 4050, y: 440, h: 130, period: 2.6, on: 1.2 }],
+  mites: [{ x: 8300, floor: 440, range: [8220, 8390], hunt: [8160, 8440], iron: true }],
+  switches: [[8500, 432, 60, 8]],
+  doors: [{ rect: [8620, 340, 30, 100], switchIndex: 0 }],
+  memory: {
+    rect: [8680, 408, 20, 24],
+    text: 'The last book you sealed away was the one you were afraid to finish.',
+  },
+  fragments: {
+    spots: [[1070, 508], [5805, 250], [7910, 330]],
+    text: 'Your sister made you promise that no story of yours would end with someone alone in the dark.',
+  },
+  checkpoints: [
+    { x: 700, y: 440 }, { x: 2260, y: 440 }, { x: 3200, y: 440 }, { x: 4180, y: 440 },
+    { x: 5500, y: 440 }, { x: 6380, y: 440 }, { x: 7040, y: 440 }, { x: 8060, y: 440 },
+  ],
+  signs: [
+    { x: 60, y: 300, text: 'What was sealed here is awake.' },
+    { x: 860, y: 260, text: 'Three floors, one below another.' },
+    { x: 1360, y: 130, text: 'Weigh one side. Ride the other.' },
+    { x: 4230, y: 190, text: 'Something here will not be held for long.' },
   ],
 };
 
@@ -1087,7 +1291,7 @@ lengthen(LEVEL_7, 6500, 1300, {
   checkpoints: [{ x: 7750, y: 440 }], // only past the long road, never along it
 });
 
-const LEVELS = [LEVEL_1, LEVEL_2, LEVEL_3, LEVEL_4, LEVEL_5, LEVEL_6, LEVEL_7, LEVEL_8, LEVEL_9, LEVEL_10, LEVEL_11, LEVEL_12];
+const LEVELS = [LEVEL_1, LEVEL_2, LEVEL_3, LEVEL_4, LEVEL_5, LEVEL_6, LEVEL_7, LEVEL_8, LEVEL_9, LEVEL_10, LEVEL_11, LEVEL_12, LEVEL_13, LEVEL_14, LEVEL_15];
 
 // Levels come in chapters of ten, each with a numeral and, once written, a name.
 const NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
@@ -1113,7 +1317,7 @@ const level = {};
 function loadLevel(index, data = LEVELS[index]) {
   // Emptied first, so nothing of the level played before is ever left lying in this one.
   for (const key in level) delete level[key];
-  Object.assign(level, { theme: {}, hazards: [], mites: [], shades: [], moths: [], chimes: [], vents: [], magpies: [], flames: [], crumbles: [], hoppers: [], movers: [], blades: [], spiders: [], tides: [], floats: [], fish: [], ice: [], icicles: [], rams: [], crystals: [], lurkers: [], springs: [], presses: [], chase: null, dark: false, hiddenLamps: false, hidden: [], stillSeals: [], heavy: false, heavyPlates: [], weak: [], ink: [], inklings: [], shelves: [], pages: [], lampSeals: [], books: [], lostLight: null, testRoom: false, fragments: null, climb: null, deadlyFalls: false, relic: false }, data,
+  Object.assign(level, { theme: {}, hazards: [], mites: [], shades: [], moths: [], chimes: [], vents: [], magpies: [], flames: [], crumbles: [], hoppers: [], movers: [], blades: [], spiders: [], tides: [], floats: [], fish: [], ice: [], icicles: [], rams: [], crystals: [], lurkers: [], springs: [], presses: [], drawers: [], scales: [], flood: null, blanks: [], silverfish: [], dread: [], chase: null, dark: false, hiddenLamps: false, hidden: [], stillSeals: [], heavy: false, heavyPlates: [], weak: [], ink: [], inklings: [], shelves: [], pages: [], lampSeals: [], books: [], lostLight: null, testRoom: false, fragments: null, climb: null, deadlyFalls: false, relic: false }, data,
     { index, solids: [...data.solids] }); // doors add to solids, so copy it
 }
 loadLevel(0);

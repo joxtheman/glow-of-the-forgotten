@@ -38,6 +38,7 @@ function frame(now) {
     library.update(STEP);
     enemies.update(STEP);
     objects.update();
+    deep.update(STEP);
     if (!level.relic) gate.update(STEP);
     vault.update();
     debris.update(STEP);
@@ -168,6 +169,7 @@ function draw() {
   }
 
   library.draw(ctx, time);
+  deep.draw(ctx, time);
   art.enemies(ctx, time);
   debris.draw(ctx);
   if (!player.dead) drawPlayer();
@@ -200,6 +202,7 @@ function draw() {
     }
   }
   ink.draw(ctx, time); // over the orbs, so what sinks goes under
+  deep.front(ctx, time);
   if (!level.relic) gate.front(ctx, time);
   ctx.restore();
   if (level.dark) drawDark(camera, up, time);

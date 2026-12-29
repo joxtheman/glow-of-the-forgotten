@@ -618,3 +618,12 @@ body:has(#menu:not([hidden]) #menu-home:not([hidden])) #toolbar { z-index: 6; }
 body.touch .screen { scrollbar-width: none; overscroll-behavior: contain; }
 body.touch .screen::-webkit-scrollbar { display: none; }
 body.touch .card#menu-lock { align-self: flex-start; margin-top: 0; margin-bottom: 70vh; }
+
+/* A small phone with the browser bar showing: the whole pause menu at once. */
+@media (max-height: 340px) {
+  #menu-pause.card.panel { padding-top: 8px; padding-bottom: 8px; }
+  #menu-pause.card.panel h2 { margin: 0; font-size: 20px; }
+  #menu-pause.card.panel > h2::after { display: none; }
+  #menu-pause.card.panel p { margin: 2px 0; }
+  .card#menu-pause button { margin-top: 5px; padding: 6px; font-size: 15px; }
+}

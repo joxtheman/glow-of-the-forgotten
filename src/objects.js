@@ -166,6 +166,7 @@ const objects = {
   // Fires start their round again and fallen ledges are back.
   resetTraps() {
     this.time = 0;
+    deep.reset();
     this.flames = level.flames.map((f) => ({ ...f, burning: false, warning: false }));
     for (const c of this.crumbles) setSolid(c.rect, false);
     this.crumbles = level.crumbles.map((rect) => ({ rect, since: null, gone: 0 }));
@@ -540,6 +541,7 @@ const objects = {
         if (['flying', 'resting', 'returning'].includes(orb.state) && touches(orb, ...hit)) orb.shatter();
         enemies.crush(...hit);
         ink.crush(...hit);
+        deep.crush(...hit);
       }
       // Down, only just off the floor, or held up by the Heavy Orb, it is solid
       // iron: under a jammed one, a jump ends against it.

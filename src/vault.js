@@ -3,10 +3,10 @@
 // first widens the light, the second lets the Heavy Orb be thrown farther, and harder.
 const VAULT_CHEST = { level: 0, x: 2320, y: 440 }; // at the foot of the first tower
 const VAULT_KEY = { level: 3, x: 4800, y: 88 };    // at the very top of the last wind
-// Chapter two's chest waits in Level 11 for now. Its key is not placed yet:
-// with no x and y it is counted, but lies nowhere.
+// Chapter two's chest waits in Level 11; its key hangs at the top of the dome
+// in Level 14.
 const VAULT_CHEST_2 = { level: 10, x: 4200, y: 440 };
-const VAULT_KEY_2 = { level: 10 };
+const VAULT_KEY_2 = { level: 13, x: 4580, y: -570 };
 const VAULT_STORY_2 = '“Throw it farther,” said the small voice. “Some words are lying just out of your reach.”';
 const VAULT_FORGET = 150; // how far the hero goes before the chest speaks again
 const VAULT_LIGHT = 45; // how much farther a resting orb then shines
@@ -58,7 +58,7 @@ const vault = {
   all: [
     { chest: VAULT_CHEST, key: VAULT_KEY, has: 'key', is: 'open', found: 'A small key. A sealed chest waits on the first road.',
       story: VAULT_STORY, gain: 'Your light now reaches farther, and lingers.' },
-    { chest: VAULT_CHEST_2, key: VAULT_KEY_2, has: 'heavyKey', is: 'heavyOpen',
+    { chest: VAULT_CHEST_2, key: VAULT_KEY_2, has: 'heavyKey', is: 'heavyOpen', found: 'A small key. A sealed chest waits among the sunken stacks.',
       story: VAULT_STORY_2, gain: 'Your Heavy Orb now flies farther and breaks through every floor.' },
   ],
 
