@@ -976,6 +976,7 @@ const waking = (() => {
     [3960, 440], [4640, 440], [4940, 440], [5110, 440], [5300, 300]];
   const WAKES = 4.3; // seconds from the open door until the last one burns
   let glows = [], read = false; // how brightly each burns; whether passed before
+  let close = [], touched = []; // lamps and bells a resting orb is beside now
 
   const reading = () => level.index === 1 && !level.relic && !level.testRoom;
   const relighting = () => reading() && !read && gate.state === 'open' && !gate.quiet;
@@ -989,7 +990,10 @@ const waking = (() => {
       const awake = read || (gate.state === 'open' && gate.quiet) || (relighting() && gate.openFor > 0.5 + rank * 0.3);
       const before = glows[i];
       glows[i] = clamp(before + (awake || beside ? STEP * 2.2 : -STEP * 1.6));
-      if (relighting() && awake && before === 0) sound.bell(rank % 5);
+      // A resting orb stirs a page each time it arrives, lit or not. The door
+      // wakes it with one too.
+      if ((beside && !close[i]) || (!beside && !read && before === 0 && glows[i] > 0)) sound.play('leaf');
+      close[i] = beside;
     });
   }
 
@@ -1035,6 +1039,54 @@ const waking = (() => {
     c.restore();
   }
 
+  // ---------- Level 3: the chimes ----------
+  // Little bells hang all through the gardens, silent. When the door opens they
+  // sound one after another, from the door back to the start, and the great
+  // chimes answer: their bridges return, and this time they stay.
+  const BELLS = [[300, 236], [1180, 214], [2120, 224], [3140, 210], [3620, 246],
+    [4420, 196], [4980, 184], [5110, 214], [5240, 178]];
+  const GREAT = [3.1, 1.8, 0.5, 1.2]; // when each great chime answers (the last is the tower's)
+  let bells = [], answered = [];
+
+  const gardens = () => level.index === 2 && !level.relic && !level.testRoom;
+  const ringingBack = () => gardens() && !read && gate.state === 'open' && !gate.quiet;
+
+  function peal() {
+    if (!gardens()) return;
+    const whole = read || (gate.state === 'open' && gate.quiet);
+    BELLS.forEach(([x, y], i) => {
+      const beside = orb.state === 'resting' && Math.hypot(orb.x - x, orb.y - y) < lightRadius();
+      const awake = whole || (ringingBack() && gate.openFor > 0.3 + (BELLS.length - 1 - i) * 0.4);
+      const before = bells[i];
+      bells[i] = clamp(before + (awake || beside ? STEP * 2.5 : -STEP * 1.6));
+      // Each has its own note; a light brought close draws it out too.
+      if ((beside && !touched[i]) || (!beside && !whole && before === 0 && bells[i] > 0)) sound.bell(i);
+      touched[i] = beside;
+    });
+    objects.chimes.forEach((chime, i) => {
+      if (!whole && !(ringingBack() && gate.openFor > GREAT[i])) return;
+      if (!whole && !answered[i]) chime.strikes++;
+      answered[i] = chime.kept = true;
+      chime.left = chime.time;
+    });
+  }
+
+  // A small bell on its cord, with a slip of paper to catch the wind.
+  function littleBell(c, [x, y], i, time) {
+    const k = ease(bells[i] ?? 0), sway = Math.sin(time * (1.3 + k * 2.4) + i * 2) * (1.5 + k * 3);
+    c.save();
+    path(c, `M ${x} ${y - 70} Q ${x} ${y - 36} ${x + sway} ${y - 9}`, null, '#14262b', 1.4);
+    if (k > 0) glow(c, x + sway, y, 34, '255, 214, 130', 0.5 * k);
+    c.translate(x + sway, y - 9);
+    c.rotate(-sway * 0.04);
+    path(c, 'M -3 0 Q -8 2 -8 12 L -10 15 L 10 15 L 8 12 Q 8 2 3 0 Z', k > 0.4 ? '#ffe3a0' : '#4f6a62', '#14262b', 1.3);
+    disc(c, 0, 17.5, 2.2, k > 0.4 ? '#fff6da' : '#3d544e');
+    path(c, `M 0 19 L ${sway * 0.5} 25`, null, '#14262b', 0.9);
+    path(c, `M ${sway * 0.5 - 3} 25 L ${sway * 0.5 + 3} 25 L ${sway + 3} 38 L ${sway - 3} 38 Z`,
+      k > 0.4 ? '#f4ead0' : '#6d8079', '#14262b', 0.8);
+    c.restore();
+  }
+
   return {
     // Bare signs keep quiet while she is there: one voice at a time.
     signsShown: () => 1 - presence(),
@@ -1044,7 +1096,11 @@ const waking = (() => {
     load() {
       active = here();
       word = WORDS[level.index] ? { age: 0, leaving: null, rung: false, done: false } : null;
-      read = level.index === 1 && objects.doorOpened(1);
+      read = (level.index === 1 || level.index === 2) && objects.doorOpened(level.index);
+      bells = BELLS.map(() => (read ? 1 : 0));
+      answered = [];
+      close = [];
+      touched = [];
       glows = STANDS.map(() => (read ? 1 : 0));
       woken = active && objects.doorOpened(0);
       orbless = active && !woken && !found();
@@ -1071,7 +1127,7 @@ const waking = (() => {
 
     // How long after its door opens the road takes to finish waking. The way
     // out stays shut until then; it cannot be hurried.
-    get lasts() { return opened() ? END : relighting() ? WAKES : 0; },
+    get lasts() { return opened() ? END : relighting() || ringingBack() ? WAKES : 0; },
 
     // Where the view goes during the glide; null leaves it with the hero.
     camera(mine) {
@@ -1089,6 +1145,7 @@ const waking = (() => {
     update() {
       meet();
       tend();
+      peal();
       if (reading() && !player.dead) steer();
       if (!active || player.dead) return;
       // The door gives, and then each of them is heard as they wake.
@@ -1140,6 +1197,7 @@ const waking = (() => {
     // Behind everything that lives: the grey, and what stands in it.
     under(c, camera, up, time) {
       if (reading()) STANDS.forEach((at, i) => stand(c, at, i, time));
+      if (gardens()) BELLS.forEach((at, i) => littleBell(c, at, i, time));
       if (!active) return;
       if (!woken) veil(c, camera, up, time);
       for (const mark of CHALK) chalk(c, mark);

@@ -1473,7 +1473,7 @@ const art = (() => {
               ctx.fillRect(from - 1, y - 2, 3, h + 4);
             }
           }
-          if (ringing) {
+          if (ringing && !c.kept) { // a bridge given back has no time to show
             ctx.fillStyle = '#fff3cf';
             ctx.fillRect(x + (w * (1 - c.left / c.time)) / 2, y + h + 5, (w * c.left) / c.time, 3); // time left
           }
@@ -1484,7 +1484,7 @@ const art = (() => {
         ctx.moveTo(c.x, c.y - 90);
         ctx.lineTo(c.x, c.y - CHIME_R);
         ctx.stroke();
-        const sway = ringing ? Math.sin(time * 16) * 4 * (c.left / c.time) : 0;
+        const sway = !ringing ? 0 : c.kept ? Math.sin(time * 2.4) * 2 : Math.sin(time * 16) * 4 * (c.left / c.time);
         glow(ctx, c.x, c.y, ringing ? 60 : 30, '255, 214, 130', ringing ? 0.7 : 0.3);
         shape(ctx, [[c.x - 7 + sway, c.y - 18], [c.x + 7 + sway, c.y - 18], [c.x + 15 + sway, c.y + 12], [c.x - 15 + sway, c.y + 12]],
               ringing ? '#ffe9a8' : '#b9924a', INK);
