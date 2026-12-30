@@ -2,6 +2,8 @@
 
 A small 2D puzzle platformer prototype for the web. A hero carries a glowing orb that holds forgotten memories. The orb is their light, their tool and their only protection: throwing it creates possibilities, but leaves the hero vulnerable.
 
+**[Play it in your browser](https://joxtheman.github.io/glow-of-the-forgotten/)**
+
 Fifteen levels in two chapters. The first teaches the orb in four short rooms:
 
 1. Learn to move and throw.
