@@ -2,14 +2,12 @@
 
 A small 2D puzzle platformer prototype for the web. A hero carries a glowing orb that holds forgotten memories. The orb is their light, their tool and their only protection: throwing it creates possibilities, but leaves the hero vulnerable.
 
-Four levels. Level 2 adds mites and shades, Level 3 chimes and moths, and Level 4 wind and magpies. The first teaches the orb in four short rooms:
+Fifteen levels in two chapters. The first teaches the orb in four short rooms:
 
 1. Learn to move and throw.
 2. Leave the orb on a switch and go through without it.
 3. Use the orb's light to reveal a hidden path.
 4. Combine all three and recover a memory fragment.
-
-**[Play it in your browser](https://joxtheman.github.io/orbbound/)**
 
 ## Run it
 

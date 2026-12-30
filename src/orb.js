@@ -48,7 +48,7 @@ const orb = {
   // and gathers itself again; between flames it holds as it is, and a recall
   // saves it. The golden orb does not melt.
   cook(dt) {
-    if (vault.opened()) return;
+    if (vault.has('warm')) return;
     this.heat += dt / ORB_MELTS_IN;
     if (this.heat >= 1) this.shatter(true);
   },
@@ -167,7 +167,7 @@ const orb = {
       if (hit) this.goal = null; // something was in the way, so it falls as usual
       if (this.goal && atPoint(this, this.goal)) this.hover();
       else if (atRest) this.settle();
-      if (this.y > level.height + 60) this.state = 'returning';
+      if (this.y > pitDepth(this.x) + 60) this.state = 'returning';
     } else if (this.state === 'returning') {
       // Flies home through walls, so it can never get stuck.
       const to = this.origin();
@@ -337,5 +337,10 @@ function spotNear(x, y) {
     const far = Math.hypot(Math.max(0, Math.abs(x - spot.x) - sw / 2), y - spot.y);
     if (far < least) [best, least] = [spot, far];
   });
+  const open = shrine.here(); // and a shrine not yet used draws it in too
+  if (open && !shrine.taken(open)) {
+    const spot = shrine.bowl(open), far = Math.hypot(x - spot.x, y - spot.y);
+    if (far < least) best = spot;
+  }
   return best;
 }

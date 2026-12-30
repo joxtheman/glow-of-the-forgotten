@@ -1,5 +1,5 @@
 // The Drowned Library's own set pieces, and the air of the place.
-// level.shelves: tall bookcases that the Heavy Orb knocks over into bridges. It
+// level.shelves: tall bookcases that the Ember Orb knocks over into bridges. It
 //   takes two blows, the first only rocking it; upgraded, one is enough.
 // level.pages: [x, y, width] leaves afloat that sink underfoot, unless the
 //   light of a resting orb dries them. Dry or wet, none can bear the Heavy
@@ -12,7 +12,7 @@ const SHELF_LEAN = 0.045; // how far one blow leaves it tipped
 const SHELF_RUMBLE = 0.8; // and how long it shudders
 const PAGE_HOLDS = 0.2;  // seconds a wet page bears the hero
 const PAGE_BACK = 2;     // and how long it stays under
-const PAGE_DROWN = 0.45; // seconds to take the Heavy Orb down with it,
+const PAGE_DROWN = 0.45; // seconds to take the Ember Orb down with it,
 const PAGE_DEPTH = 64;   // far enough for the ink to close over both
 const BOOK_WARN = 0.7, BOOK_W = 34, BOOK_H = 22, BOOK_GRAVITY = 1300;
 
@@ -66,7 +66,7 @@ const library = {
         if (s.hitBy === heavy.throws) continue; // still the same blow
         s.hitBy = heavy.throws;
         heavy.vx = -60;
-        if (++s.hits < 2 && !vault.heavyOpened()) {
+        if (++s.hits < 2 && !vault.has('weight')) {
           s.hitAt = clock;
           heavy.vx = heavy.x < s.x + SHELF_W / 2 ? -140 : 140; // thrown back off it
           sound.play('slam');
@@ -128,7 +128,7 @@ const library = {
     }
   },
 
-  // The Heavy Orb riding its page down, unless it is called back on the way.
+  // The Ember Orb riding its page down, unless it is called back on the way.
   drown(p) {
     const load = p.load;
     if (heavy.state !== 'resting' || heavy.landedAt !== load.landedAt) return void (p.load = null);
@@ -163,7 +163,7 @@ const library = {
   drawShelf(c, s) {
     if (s.down) return this.drawFallen(c, s);
     const k = s.at === null ? 0 : Math.min(1, (clock - s.at) / SHELF_FALL);
-    const lean = s.hits && !vault.heavyOpened() ? SHELF_LEAN : 0;
+    const lean = s.hits && !vault.has('weight') ? SHELF_LEAN : 0;
     const shake = Math.max(0, 1 - (clock - s.hitAt) / SHELF_RUMBLE);
     // It turns about its far foot, settling as it goes into where it will lie.
     const down = k * k, wide = SHELF_W - (SHELF_W - SHELF_DEEP) * down;
@@ -225,7 +225,7 @@ const library = {
     const [x, y, w] = p.rect;
     const k = p.sunk ? Math.min(1, (clock - p.sunk) / (p.heavy ? PAGE_DROWN : 0.5)) : 0;
     if (k === 1) return;
-    // Under the Heavy Orb it keeps beneath it all the way, for the ink to hide.
+    // Under the Ember Orb it keeps beneath it all the way, for the ink to hide.
     const bob = p.heavy ? PAGE_DEPTH * k * k : Math.sin(time * 2 + x) * 1.5 + k * 24;
     c.globalAlpha = p.heavy ? 1 : 1 - k;
     if (p.dry) {

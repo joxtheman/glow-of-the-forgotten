@@ -3,52 +3,99 @@
 // into the second seat of the relic circle. That happens once. After it the room
 // stays, to be walked into: Level 10 lies to its left, Level 11 to its right.
 
-// The second relic: dense and deep, a fire shut inside dark glass.
+// The second relic: a living coal. Molten at the heart, crusted over with black
+// rock that cracks to show it, wrapped in flame and throwing sparks.
 function drawEmberOrb(c, x, y, r, time) {
-  const pulse = 0.5 + 0.5 * Math.sin(time * 2.2);
+  const pulse = 0.5 + 0.5 * Math.sin(time * 3.1) * Math.sin(time * 1.7 + 1);
   const disc = (px, py, radius, fill) => {
     c.fillStyle = fill;
     c.beginPath();
     c.arc(px, py, radius, 0, Math.PI * 2);
     c.fill();
   };
-  const fade = (px, py, from, to, stops) => {
-    const g = c.createRadialGradient(px, py, from, x, y, to);
+  const glow = (px, py, radius, stops) => {
+    const g = c.createRadialGradient(px, py, 0, px, py, radius);
     for (const [at, colour] of stops) g.addColorStop(at, colour);
-    return g;
+    disc(px, py, radius, g);
   };
-  disc(x, y, r * 2.6, fade(x, y, r * 0.6, r * 2.6, [
-    [0, `rgba(255, 120, 70, ${0.42 + 0.16 * pulse})`], [0.45, 'rgba(190, 50, 90, 0.16)'], [1, 'rgba(120, 30, 90, 0)']]));
-  disc(x, y, r, fade(x - r * 0.15, y + r * 0.1, r * 0.05, r, [
-    [0, '#fff1c9'], [0.22, '#ffb23f'], [0.5, '#e4532a'], [0.78, '#8c1d3c'], [1, '#32082a']]));
-  // the fire turning slowly inside
+  c.save();
+  glow(x, y, r * 3.2, [[0, `rgba(255, 140, 40, ${0.5 + 0.2 * pulse})`], [0.4, 'rgba(255, 70, 20, 0.2)'], [1, 'rgba(160, 20, 10, 0)']]);
+
+  // Tongues of flame, all leaning upward, three skins one inside another.
+  c.globalCompositeOperation = 'lighter';
+  for (const [colour, reach, wide, speed] of [['rgba(190, 35, 10, 0.75)', 1.85, 0.62, 2.3],
+    ['rgba(255, 105, 15, 0.65)', 1.35, 0.46, 3.1], ['rgba(255, 196, 60, 0.6)', 0.85, 0.3, 4.2]]) {
+    c.fillStyle = colour;
+    for (let i = 0; i < 7; i++) {
+      const a = -Math.PI / 2 + (i - 3) * 0.55; // about the upper half
+      const flick = 0.55 + 0.45 * Math.sin(time * speed * 2 + i * 2.6) * Math.sin(time * speed + i);
+      const bx = x + Math.cos(a) * r * 0.66, by = y + Math.sin(a) * r * 0.66;
+      const high = r * reach * (1 - Math.abs(i - 3) * 0.16) * (0.65 + 0.6 * Math.abs(flick));
+      const sway = Math.sin(time * speed * 1.6 + i * 1.9) * r * 0.45;
+      const tx = bx + Math.cos(a) * r * 0.35 + sway, ty = by - high;
+      c.beginPath();
+      c.moveTo(bx - r * wide, by + r * 0.15);
+      c.quadraticCurveTo(bx - r * wide * 0.9, by - high * 0.45, tx, ty);
+      c.quadraticCurveTo(bx + r * wide * 0.35 + sway * 0.4, by - high * 0.4, bx + r * wide, by + r * 0.15);
+      c.quadraticCurveTo(bx, by + r * 0.55, bx - r * wide, by + r * 0.15);
+      c.fill();
+    }
+  }
+  c.globalCompositeOperation = 'source-over';
+
+  // The molten ball.
+  const heat = c.createRadialGradient(x, y + r * 0.15, 0, x, y, r);
+  for (const [at, colour] of [[0, '#fffbe0'], [0.3, '#ffd23c'], [0.6, '#ff7a10'], [0.85, '#d22c08'], [1, '#6e1004']]) {
+    heat.addColorStop(at, colour);
+  }
+  disc(x, y, r, heat);
+
+  // Soft patches of char drifting over it, and bright veins splitting them.
   c.save();
   c.beginPath();
   c.arc(x, y, r, 0, Math.PI * 2);
   c.clip();
-  for (let i = 0; i < 3; i++) {
-    const a = time * 0.7 + i * 2.1;
-    const px = x + Math.cos(a) * r * 0.42, py = y + Math.sin(a) * r * 0.34;
-    const g = c.createRadialGradient(px, py, 0, px, py, r * 0.55);
-    g.addColorStop(0, `rgba(255, 214, 120, ${0.3 + 0.15 * pulse})`);
-    g.addColorStop(1, 'rgba(255, 214, 120, 0)');
-    disc(px, py, r * 0.55, g);
+  for (let i = 0; i < 5; i++) {
+    const a = i * 1.9 + time * (0.3 + (i % 2) * 0.15), far = r * (0.45 + 0.3 * Math.abs(Math.sin(i * 2.7)));
+    glow(x + Math.cos(a) * far, y + Math.sin(a) * far * 0.8, r * (0.5 + 0.18 * (i % 3)),
+      [[0, 'rgba(60, 6, 0, 0.8)'], [0.55, 'rgba(90, 12, 0, 0.4)'], [1, 'rgba(90, 12, 0, 0)']]);
+  }
+  c.lineCap = c.lineJoin = 'round';
+  for (const [width, colour] of [[0.17, `rgba(255, 120, 20, ${0.5 + 0.3 * pulse})`], [0.06, '#fff0a8']]) {
+    c.strokeStyle = colour;
+    c.lineWidth = r * width;
+    for (let i = 0; i < 5; i++) {
+      const a = i * 1.31 + time * 0.25 + Math.sin(i * 5) * 0.3;
+      const at = (turn, far) => [x + Math.cos(a + turn) * r * far, y + Math.sin(a + turn) * r * far];
+      c.beginPath();
+      c.moveTo(...at(0, 0.1));
+      c.lineTo(...at(0.45, 0.42));
+      c.lineTo(...at(0.05, 0.7));
+      c.lineTo(...at(0.3, 1.02));
+      c.moveTo(...at(0.05, 0.7));
+      c.lineTo(...at(-0.4, 0.95));
+      c.stroke();
+    }
   }
   c.restore();
-  c.lineWidth = Math.max(0.8, r * 0.09); // light caught on the glass
-  c.strokeStyle = `rgba(255, 196, 140, ${0.65 + 0.25 * pulse})`;
+
+  c.globalCompositeOperation = 'lighter';
+  glow(x, y + r * 0.1, r * 0.9, [[0, `rgba(255, 220, 130, ${0.4 + 0.3 * pulse})`], [1, 'rgba(255, 120, 20, 0)']]);
+  c.lineWidth = r * 0.11; // its burning edge
+  c.strokeStyle = `rgba(255, 150, 40, ${0.5 + 0.3 * pulse})`;
   c.beginPath();
-  c.arc(x, y, r * 0.95, Math.PI * 0.12, Math.PI * 0.82);
+  c.arc(x, y, r * 0.98, 0, Math.PI * 2);
   c.stroke();
-  c.fillStyle = 'rgba(255, 252, 240, 0.9)';
-  c.beginPath();
-  c.ellipse(x - r * 0.4, y - r * 0.45, r * 0.24, r * 0.14, -0.7, 0, Math.PI * 2);
-  c.fill();
-  if (r < 6.5) return;
-  for (let i = 0; i < 3; i++) { // embers that cannot leave it
-    const a = time * (0.9 + i * 0.25) + i * 2.4;
-    disc(x + Math.cos(a) * r * 1.45, y + Math.sin(a) * r * 1.15, Math.max(0.8, r * 0.09), '#ffd08a');
+
+  if (r >= 6.5) {
+    for (let i = 0; i < 9; i++) { // sparks going up
+      const k = (time * (0.7 + (i % 3) * 0.22) + i * 0.381) % 1;
+      const px = x + Math.sin(i * 7.3) * r * 0.9 + Math.sin(time * 3 + i) * r * 0.35 * k;
+      const py = y - r * 0.4 - k * r * 3;
+      disc(px, py, r * 0.11 * (1 - k * 0.7), `rgba(255, ${Math.round(225 - 130 * k)}, 80, ${1 - k})`);
+    }
   }
+  c.restore();
 }
 
 // The hero exactly as in the levels, for the scenes told outside them: feet at
@@ -389,7 +436,7 @@ const ceremony = (() => {
     if (at('enter')) words(c, t('Ten memories have found their way home.'), 60, 26, '#ffe3a3', Math.min((since - 0.8) * 1.5, (4.4 - since) * 2), true);
     if (at('wait')) words(c, t('The old stone remembers them.'), 500, 22, '#cfe0ff', since * 1.5, true);
     if (at('birth')) {
-      words(c, t('The Heavy Orb'), 66, 40, '#ffc98a', (since - 1.4) * 1.5);
+      words(c, t('The Ember Orb'), 66, 40, '#ffc98a', (since - 1.4) * 1.5);
       words(c, t(HEAVY_STORY), 106, 21, '#f4ead2', (since - 2.4) * 1.2, true);
     }
     const flash = at('forge') ? clamp((since - 5.3) * 2) : at('birth') ? clamp(1 - since / 0.9) : 0;
@@ -467,7 +514,7 @@ const ceremony = (() => {
         if (k < 1) disc(c, bx + Math.cos(a) * k * (50 + (i % 5) * 18), by + Math.sin(a) * k * (50 + (i % 5) * 18), 2.5 * (1 - k), '#ffce90');
       }
       drawEmberOrb(c, bx, by, 16 + 7 * clamp(1 - after * 2), time);
-      words(c, t('The Heavy Orb'), 488, 28, '#ffc98a', after * 2);
+      words(c, t('The Ember Orb'), 488, 28, '#ffc98a', after * 2);
       words(c, t('It takes its place beside your orb.'), 517, 18, '#cfe0ff', after * 1.5 - 0.4, true);
     }
   }
@@ -517,7 +564,7 @@ const ceremony = (() => {
       disc(c, MID + Math.sin(i * 1.9 + time * 0.2) * (30 + (i * 23) % 120), p * FLOOR, 1.2,
         `rgba(200, 215, 255, ${0.5 * Math.sin(p * Math.PI)})`);
     }
-    // The heart of the room: the Heavy Orb, hanging in the middle of the circle.
+    // The heart of the room: the Ember Orb, hanging in the middle of the circle.
     drawEmberOrb(c, MID, RING_Y + Math.sin(time * 1.6) * 4, 44, time);
     // On a phone the wheel sits close under the top: the name goes aside.
     if (document.body.classList.contains('touch')) {
@@ -635,7 +682,7 @@ const ceremony = (() => {
     backdrop,
     get active() { return !!phase; },
     earned: () => had,
-    unlock: earn, // for testing: the Heavy Orb without the offering
+    unlock: earn, // for testing: the Ember Orb without the offering
     forget() {
       had = false;
       try { localStorage.removeItem(SAVE); } catch {}

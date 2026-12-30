@@ -57,28 +57,34 @@ const relics = (() => {
   function tell() {
     const heavyHere = ceremony.earned();
     seats.forEach((button, i) => {
-      button.setAttribute('aria-label', i === 0 ? t('The Light Orb') : i === 1 && heavyHere ? t('The Heavy Orb') : t('Sealed'));
+      button.setAttribute('aria-label', i === 0 ? t('The Light Orb') : i === 1 && heavyHere ? t('The Ember Orb') : t('Sealed'));
       button.setAttribute('aria-pressed', i === chosen);
     });
     // The same card for each orb: its name and where it comes from, then what
-    // the chest gave it, once opened.
+    // its shrines have given it.
     const light = make('div', '', 'upgrade' + (vault.opened() ? '' : ' light'));
+    // The shrines of one orb that have been used.
+    const awoken = (which) => SHRINES.filter((s) => POWERS[s.power] === which && vault.hasShrine(s.power))
+      .flatMap((s) => [make('strong', '◆ ' + t(s.title)), make('small', t('From a memory shrine')), make('p', t(s.story))]);
     const about = make('div', '');
     about.append(make('strong', t('The Light Orb')), make('small', t('With you from the very first step')), make('p', t('It holds forgotten memories.')));
-    if (vault.opened()) about.append(make('strong', '◆ ' + t('Orb upgraded')), make('small', t('From the sealed chest')), make('p', t(VAULT_STORY)));
+    about.append(...awoken('light'));
     light.append(make('span', '', 'upgrade-orb'), about);
     const orb = [light];
     if (!vault.opened()) orb.push(make('small', '◇ ' + t('Upgrade waiting'), 'waiting'));
     const always = ['Stand on it where it rests.', 'Leave it to hold down a plate.',
       'Its light reveals hidden platforms.', 'Soft creatures are dazed by it.'];
-    orb.push(vault.opened()
-      ? facts(always, ['Its light is wider.', 'Lit stairs stay two seconds longer.', 'It brings memory fragments home to you.', 'Fire and ice no longer harm it.',
-        'Shades that touch its light are destroyed.',
-        'Shells, hides and horns walking into it are stopped.', 'Thrown at them, it glances off and hangs there.',
-        'It alone stops lifts and swinging blades.',
-        'Iron blades and the creature of the dark still break it.'])
-      : facts([...always, 'Its light traps shades, and bursts with them.', 'Shells, hides and horns break it.', 'Swinging blades break it.',
-        'Fire melts it and ice breaks it.']));
+    // What each power changes, or what happens without it.
+    const gained = [], lacking = [];
+    const by = (power, got, without = []) => vault.has(power) ? gained.push(...got) : lacking.push(...without);
+    by('lasting', ['Its light is wider.', 'Lit stairs stay two seconds longer.']);
+    by('gather', ['It brings memory fragments home to you.']);
+    by('warm', ['Fire and ice no longer harm it.'], ['Fire melts it and ice breaks it.']);
+    by('banish', ['Shades that touch its light are destroyed.'], ['Its light traps shades, and bursts with them.']);
+    by('shield', ['Shells, hides and horns walking into it are stopped.', 'Thrown at them, it glances off and hangs there.'], ['Shells, hides and horns break it.']);
+    by('still', ['It alone stops lifts and swinging blades.'], ['Swinging blades break it.']);
+    if (vault.has('shield') || vault.has('still')) gained.push('Iron blades and the creature of the dark still break it.');
+    orb.push(facts([...always, ...lacking], gained));
     const sealed = [make('strong', t('Sealed')), make('p', t('Its time has not come yet.'))];
     // Both lie in the same place, one of them unseen, so the panel keeps the
     // height of the taller and never jumps from seat to seat.
@@ -87,18 +93,17 @@ const relics = (() => {
     if (heavyHere) {
       const card = make('div', '', 'upgrade ember');
       const text = make('div', '');
-      text.append(make('strong', t('The Heavy Orb')), make('small', t('Forged from the memories of chapter one')), make('p', t('Its weight will matter in the chapters to come.')));
+      text.append(make('strong', t('The Ember Orb')), make('small', t('Forged from the memories of chapter one')), make('p', t('Its weight will matter in the chapters to come.')));
       card.append(make('span', '', 'upgrade-orb'), text);
-      if (vault.heavyOpened()) {
-        text.append(make('strong', '◆ ' + t('Orb upgraded')), make('small', t('From the sealed chest')), make('p', t(VAULT_STORY_2)));
-        pages.push([card]);
-        pages[2].push(facts(['It drops fast and breaks cracked stone.', 'Shades and moths pass through it.',
-          'Both orbs can be out at once.'], ['It flies farther.', 'It breaks every cracked floor in its way, not just one.',
-          'One hit brings down a bookcase, not two.', 'Armoured creatures no longer survive it.']));
-      } else pages.push([card, make('small', '◇ ' + t('Upgrade waiting'), 'waiting'),
-        facts(['It drops fast and breaks cracked stone.', 'A bookcase takes two hits to fall.',
-          'It crushes the soft and dazes the armoured.', 'Shades and moths pass through it.',
-          'Both orbs can be out at once.'])]);
+      text.append(...awoken('heavy'));
+      const can = ['It drops fast and breaks cracked stone.', 'Shades and moths pass through it.', 'Both orbs can be out at once.'];
+      const grown = [];
+      if (vault.has('longArm')) grown.push('It flies farther.');
+      if (vault.has('weight')) grown.push('It breaks every cracked floor in its way, not just one.',
+        'One hit brings down a bookcase, not two.', 'Armoured creatures no longer survive it.');
+      else can.push('A bookcase takes two hits to fall.', 'It crushes the soft and dazes the armoured.');
+      pages.push([card, ...(vault.heavyOpened() ? [] : [make('small', '◇ ' + t('Upgrade waiting'), 'waiting')]),
+        facts(can, grown)]);
       if (chosen === 1) shown = 2;
     }
     $('relic-info').replaceChildren(...pages.map((words, i) => {
@@ -179,7 +184,7 @@ const relics = (() => {
   }
 
   // Under every relic the hero owns, a socket for its one upgrade: an empty one
-  // blinks until the chest is found, then a gold stone sits in it.
+  // blinks until a shrine is used, then a gold stone sits in it.
   function socket(c, x, y, filled, time) {
     const diamond = (size) => {
       c.beginPath();

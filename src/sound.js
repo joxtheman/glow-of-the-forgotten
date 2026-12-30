@@ -354,6 +354,16 @@ const sound = (() => {
       hiss(c, d, 4200, 1200, 0, 0.3, 0.45);
       [1760, 2350, 3100].forEach((note, i) => tone(c, d, 'sine', note, note * 0.55, i * 0.03, 0.5, 0.14));
     },
+    // An orb waking: a low swell, a climb of bells, then a bright chord.
+    awaken(c, d) {
+      tone(c, d, 'sine', 65, 196, 0, 2.3, 0.35);
+      tone(c, d, 'triangle', 98, 294, 0, 2.3, 0.12);
+      [392, 494, 587, 740, 784, 988, 1175].forEach((note, i) => tone(c, d, 'sine', note, note, 0.3 + i * 0.25, 0.7, 0.16));
+      [523, 659, 784, 1047, 1568].forEach((note) => {
+        tone(c, d, 'sine', note, note, 2.1, 2.6, 0.2);
+        tone(c, d, 'triangle', note * 2, note * 2, 2.1, 1.4, 0.04);
+      });
+    },
     memory(c, d) {
       [523, 659, 784, 1047].forEach((note, i) => { // a slow rising chord
         tone(c, d, 'sine', note, note, i * 0.18, 1.8, 0.3);
@@ -478,7 +488,7 @@ const sound = (() => {
     label, toggleMute,
 
     play(name) {
-      if (audio && !muted) effects[name](audio, out);
+      if (audio && !muted) effects[name]?.(audio, out);
     },
 
     // For a scene told outside the game: 'cave', 'library', 'hush', or null to

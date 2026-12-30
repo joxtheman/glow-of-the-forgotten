@@ -358,7 +358,7 @@ function drawOrbSlots(right, middle, time) {
       drawFirstOrb(x, y, time);
     } else if (i === 1 && level.heavy) {
       hudGlow(x, y, 17, 'rgba(255, 140, 60, 0.6)', 'rgba(255, 140, 60, 0)');
-      drawEmberOrb(ctx, x, y, 6.8, time);
+      drawEmberOrb(ctx, x, y, 5.6, time);
     } else if (i === 1 && ceremony.earned()) { // owned, but of no use back here: grey
       // The same orb with its fire out: larger than its socket, pale enough to
       // read against the dark, its glass and glint still on it.

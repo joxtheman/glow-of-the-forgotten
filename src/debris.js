@@ -166,7 +166,7 @@ const debris = {
       }
     }
     this.pieces = this.pieces.filter((p) =>
-      p.y < level.height + 60 &&
+      p.y < pitDepth(p.x) + 60 &&
       (p.landed === null ? p.age < DEBRIS_MAX_AIR : p.age - p.landed < PUDDLE_LIFE));
 
     for (const m of this.motes) {

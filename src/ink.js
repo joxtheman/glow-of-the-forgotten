@@ -1,16 +1,16 @@
 // Black water, and the Inkling that crawls beside it.
 // level.ink holds pools as [x, surface, width]: touching one breaks the hero,
-// the Heavy Orb sinks in it, and the light orb must not fall in. Over a pool
+// the Ember Orb sinks in it, and the light orb must not fall in. Over a pool
 // the ink pulls at a floating orb: it still shines, but bears no weight.
 // level.inklings crawl under a book-cover shell no thrown light gets through. The
-// Heavy Orb, dropped on one, dazes it for a moment; upgraded, it smashes it.
+// Ember Orb, dropped on one, dazes it for a moment; upgraded, it smashes it.
 const INKLING_W = 42, INKLING_H = 24;
 const INKLING_CREEP = 45;  // speed on its round
 const INKLING_HUNT = 110;  // and after the hero
 const INKLING_SIGHT = 420;
 const INKLING_NOTICE = 220;  // how far past its own ground it already minds the hero
-const INK_SINK = 0.7;      // seconds the Heavy Orb goes down before it comes back
-const INKLING_DAZE = 2;    // seconds the plain Heavy Orb leaves one senseless
+const INK_SINK = 0.7;      // seconds the Ember Orb goes down before it comes back
+const INKLING_DAZE = 2;    // seconds the plain Ember Orb leaves one senseless
 
 const ink = {
   list: [],
@@ -125,7 +125,7 @@ const ink = {
       i.hunting = false;
       return;
     }
-    // Struck by the Heavy Orb, falling or just landed.
+    // Struck by the Ember Orb, falling or just landed.
     const struck = (heavy.state === 'flying' || (heavy.state === 'resting' && heavy.landedAt === clock)) &&
                    touches(heavy, i.x, i.y, INKLING_W, INKLING_H);
     if (!struck && reeling(i)) {
@@ -133,7 +133,7 @@ const ink = {
       if (playerOverlaps([i.x + 4, i.y + 4, INKLING_W - 8, INKLING_H - 4])) player.hurt();
       return;
     }
-    const met = struck ? (vault.heavyOpened() ? 'smashed' : 'dazed')
+    const met = struck ? (vault.has('weight') ? 'smashed' : 'dazed')
       : meets(i, [i.x, i.y, INKLING_W, INKLING_H], dt, true);
     if (met === 'smashed') {
       sound.play('squelch');

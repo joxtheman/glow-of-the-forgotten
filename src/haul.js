@@ -1,6 +1,5 @@
-// What each chapter has to collect: a rune from every level's door, and the
-// keys and sealed chests hidden along the way. Counts belong to one chapter
-// and never carry into the next.
+// What each chapter has to collect: a rune from every level's door. Counts
+// belong to one chapter and never carry into the next.
 const RUNES_PER_CHAPTER = 10;
 // One stone colour to a chapter: light, body, shade, glow.
 const RUNE_STONES = [
@@ -101,38 +100,6 @@ function drawRune(ctx, x, y, r, n, { lit = 1, turn = 0, squash = 1 } = {}) {
   ctx.restore();
 }
 
-// A small sealed chest, or an open one.
-function drawChestIcon(ctx, x, y, size, open = false) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(size / 10, size / 10);
-  ctx.lineJoin = 'round';
-  ctx.strokeStyle = '#111a2e';
-  ctx.lineWidth = 2;
-  ctx.fillStyle = '#8a604a';
-  ctx.beginPath();
-  ctx.rect(-10, -1, 20, 9);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#a5765a';
-  ctx.beginPath();
-  if (open) ctx.rect(-10, -10, 20, 4);
-  else {
-    ctx.moveTo(-10, -1);
-    ctx.quadraticCurveTo(-9, -8, 0, -8);
-    ctx.quadraticCurveTo(9, -8, 10, -1);
-    ctx.closePath();
-  }
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#ffd97a'; // its padlock, or the light inside
-  ctx.beginPath();
-  ctx.rect(-3, -2, 6, 6);
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
-}
-
 const haul = {
   flights: [], // prizes on their way to a counter
   landedAt: {},
@@ -142,24 +109,11 @@ const haul = {
     this.landedAt = {};
   },
 
-  // A chest has no prize to fly: its counter swells where it is.
-  opened() {
-    this.landedAt.chest = clock;
-  },
-
   // What a chapter holds, as [had, in all] for each kind.
   count(chapter) {
     const inIt = (index) => Math.floor(index / RUNES_PER_CHAPTER) === chapter;
     const runes = LEVELS.filter((_, i) => inIt(i) && objects.doorOpened(i)).length;
-    const tally = (what, saved) => {
-      const mine = vault.all.filter((v) => inIt(v[what].level));
-      return [mine.filter((v) => vaultSaved[v[saved]]).length, mine.length];
-    };
-    return {
-      rune: [runes, RUNES_PER_CHAPTER],
-      key: tally('key', 'has'),
-      chest: tally('chest', 'is'),
-    };
+    return { rune: [runes, RUNES_PER_CHAPTER] };
   },
 
   // From a place in the level up to its counter.
@@ -171,9 +125,7 @@ const haul = {
 
   // One icon of a kind, centred; r is half its height.
   icon(ctx, kind, x, y, r, n, how) {
-    if (kind === 'rune') drawRune(ctx, x, y, r, n, how);
-    else if (kind === 'key') vault.key(ctx, x - r * 0.15, y - r * 0.15, r / 11);
-    else drawChestIcon(ctx, x, y, r * 1.05, !!how?.open);
+    drawRune(ctx, x, y, r, n, how);
   },
 
   // The chapter's counters in a row, from x rightwards.
@@ -183,7 +135,7 @@ const haul = {
     const k = (menu.touch ? 0.85 : 0.72) * hudFit;
     const places = {};
     ctx.save();
-    for (const kind of ['rune', 'key', 'chest']) {
+    for (const kind of ['rune']) {
       let [had, total] = counts[kind];
       if (!total) continue;
       const flying = this.flights.filter((f) => f.kind === kind && clock - f.at < f.time);
@@ -196,7 +148,7 @@ const haul = {
       const icon = { x: x + PLATE_R * k, y: middle };
       places[kind] = icon;
       const halo = kind === 'rune' ? runeStone(level.index)[3] : '255, 214, 130';
-      const seed = ['rune', 'key', 'chest'].indexOf(kind) + 1;
+      const seed = 1;
       // Not drawn at all while hidden: Safari lets some of it show at no opacity.
       if (hudShown) {
         ctx.save();

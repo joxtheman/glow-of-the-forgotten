@@ -14,6 +14,7 @@ const input = (() => {
   const phoneTest = new URLSearchParams(location.search).has('phone');
 
   function trackMouse(e) {
+    if (typeof view === 'undefined') return; // still loading: main.js sets the screen up
     const box = canvasEl.getBoundingClientRect();
     mouse = {
       x: (e.clientX - box.left) * (view.width / box.width),

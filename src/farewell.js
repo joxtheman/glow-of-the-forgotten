@@ -258,7 +258,7 @@
     arm(0, 0, raised * raised * (3 - 2 * raised), time);
     c.restore();
 
-    // The light orb hovering near, and the Heavy Orb at rest.
+    // The light orb hovering near, and the Ember Orb at rest.
     const bob = Math.sin(time * 1.5), ox = x + 40 * s, oy = floor - (52 + bob * 4) * s;
     glow(c, ox, oy, (40 + bob * 5) * s, orbColour('halo', 0.34), orbColour('halo', 0));
     art.orb(c, ox, oy, 8 * s, time);

@@ -19,7 +19,7 @@ const AFTERGLOW = 2; // seconds the golden orb's light stays on a platform it ha
 const CHIME_R = 18;
 const PRESS_H = 150;    // how tall a book press's block is
 const PRESS_HELD = 96;  // how high a jammed one is held, room to walk under
-const PRESS_GRIP = 1.5;  // seconds the plain Heavy Orb can hold one
+const PRESS_GRIP = 1.5;  // seconds the plain Ember Orb can hold one
 const PRESS_WARN = 0.6;  // the last of them, with the alarm going
 const PRESS_SHAKE = 0.45, PRESS_FALL = 0.12, PRESS_DOWN = 0.7, PRESS_RISE = 0.9;
 const FLAME_W = 36;
@@ -191,7 +191,7 @@ const objects = {
 
   // Only the golden orb, resting, is warm enough to melt ice.
   warms(rect) {
-    return vault.opened() && orb.state === 'resting' && lightReaches(rect);
+    return vault.has('warm') && orb.state === 'resting' && lightReaches(rect);
   },
 
   // How far each sliver of ice has melted, 0 to 1. Only for the eye: the grip
@@ -285,8 +285,8 @@ const objects = {
       const struck = i.state !== 'gone' && (orb.state === 'flying'
         ? Math.abs(orb.x - i.x) < 20 && orb.y > i.top - 8 && orb.y < i.top + ICICLE_LEN + 8
         : orb.state === 'resting' && touches(orb, i.x - 8, i.top, 16, ICICLE_LEN));
-      if (struck && !vault.opened()) orb.shatter();
-      if (struck && vault.opened()) {
+      if (struck && !vault.has('warm')) orb.shatter();
+      if (struck && vault.has('warm')) {
         this.shatterIcicle(i, orb.vx * 0.2);
       } else if (i.state === 'hang') {
         const under = !player.dead && Math.abs(middle - i.x) < ICICLE_SIGHT && player.y > i.y && player.y < i.floor;
@@ -365,7 +365,7 @@ const objects = {
     const resting = orb.state === 'resting';
     for (const m of this.movers) {
       const [x, y, w, h] = m.rect;
-      const held = resting && vault.opened() && touches(orb, x - 2, y - 2, w + 4, h + 4);
+      const held = resting && vault.has('still') && touches(orb, x - 2, y - 2, w + 4, h + 4);
       if (held && !m.held) this.stops++;
       m.held = held;
       if (held) continue;
@@ -380,10 +380,10 @@ const objects = {
     }
     for (const b of this.blades) {
       // It cuts an ordinary orb to pieces, and an iron one cuts the golden too.
-      if ((b.iron || !vault.opened()) && ['flying', 'resting', 'returning'].includes(orb.state) &&
+      if ((b.iron || !vault.has('still')) && ['flying', 'resting', 'returning'].includes(orb.state) &&
           Math.hypot(orb.x - b.bx, orb.y - b.by) < BLADE_R + orb.r - 3) orb.shatter();
       // Iron takes no notice of the light.
-      const held = !b.iron && resting && vault.opened() && Math.hypot(orb.x - b.bx, orb.y - b.by) < BLADE_R + orb.r;
+      const held = !b.iron && resting && vault.has('still') && Math.hypot(orb.x - b.bx, orb.y - b.by) < BLADE_R + orb.r;
       if (held && !b.held) this.stops++;
       b.held = held;
       if (!held) {
@@ -398,7 +398,7 @@ const objects = {
   },
 
   // Book presses: an iron block that slams down on a beat and crushes whatever
-  // is under it, either light included. Only the Heavy Orb beneath one jams it:
+  // is under it, either light included. Only the Ember Orb beneath one jams it:
   // the block stops halfway, held up on the orb's ember, for as long as it stays.
   resetPresses() {
     for (const p of this.presses) setSolid(p.body, false);
@@ -438,7 +438,7 @@ const objects = {
   },
 
   // Has something stepped under it: the hero, a light come to rest, or a shell?
-  // Not the Heavy Orb, which waits there for the press to come to it.
+  // Not the Ember Orb, which waits there for the press to come to it.
   underPress(p) {
     const column = [p.x + 4, p.floor - p.low, p.w - 8, p.low];
     return (!player.dead && playerOverlaps(column)) ||
@@ -451,15 +451,15 @@ const objects = {
     for (const p of this.presses) {
       const prop = heavy.state === 'resting' && heavy.x + heavy.r > p.x && heavy.x - heavy.r < p.x + p.w && heavy.y < p.floor + 20;
       const was = p.phase, wasLow = p.low;
-      // Freed of the Heavy Orb, it winds up, shakes and comes down.
+      // Freed of the Ember Orb, it winds up, shakes and comes down.
       if (p.jammed && !prop) {
         p.jammed = false;
         p.phase = 'shake';
         p.t = 0;
       }
-      // The plain Heavy Orb cannot hold it for good: it breaks free, crushing
+      // The plain Ember Orb cannot hold it for good: it breaks free, crushing
       // the orb. The upgraded one holds as long as it lies there.
-      const left = p.jammed && !vault.heavyOpened() ? PRESS_GRIP - (clock - p.hitAt) : Infinity;
+      const left = p.jammed && !vault.has('weight') ? PRESS_GRIP - (clock - p.hitAt) : Infinity;
       p.warning = left < PRESS_WARN;
       if (left <= 0) {
         p.jammed = p.warning = p.fromIdle = false;
@@ -515,7 +515,7 @@ const objects = {
           debris.burst(p.x, p.floor - 6, p.w, 6);
         }
       }
-      // Slamming down from its raised rest onto the Heavy Orb, it is caught and
+      // Slamming down from its raised rest onto the Ember Orb, it is caught and
       // held. One already part way down when the orb arrives goes on past it.
       if (p.fromIdle && prop && wasLow > PRESS_HELD && p.low <= PRESS_HELD && (p.phase === 'fall' || p.phase === 'down')) {
         p.jammed = true;
@@ -543,7 +543,7 @@ const objects = {
         ink.crush(...hit);
         deep.crush(...hit);
       }
-      // Down, only just off the floor, or held up by the Heavy Orb, it is solid
+      // Down, only just off the floor, or held up by the Ember Orb, it is solid
       // iron: under a jammed one, a jump ends against it.
       setSolid(p.body, p.phase === 'down' || (p.phase === 'rise' && p.low < 40) ||
                        p.jammed || (p.phase === 'shake' && p.low <= PRESS_HELD));
@@ -577,7 +577,7 @@ const objects = {
     }
     if (orb.state !== 'resting') orb.heat = 0; // recalled in time, or thrown anew
     orb.pooled = onMouth;
-    orb.fired = (onMouth || inFlame) && !vault.opened();
+    orb.fired = (onMouth || inFlame) && !vault.has('warm');
     if (orb.fired) orb.cook(STEP);
     for (const c of this.crumbles) {
       const [x, y, w] = c.rect;
@@ -688,7 +688,7 @@ const objects = {
   // once more, so start empty too) or, with no index, in all.
   resetFragments(from = 0) {
     if (from < 10) ceremony.forget(), opening.forget(); // the relic of a chapter being redone
-    vault.forget(); // its key and chest lie in levels that are being shut or redone
+    vault.forget(); // its shrines stand in levels that are being shut or redone
     this.flights = [];
     this.carried = [];
     for (let i = from; i < LEVELS.length; i++) {
@@ -774,7 +774,7 @@ const objects = {
   // The ordinary orb slips through a fragment: it only stirs, once each pass.
   brushFragment() {
     const loose = orb.state !== 'held' && orb.state !== 'broken';
-    const i = !loose || vault.opened() || player.dead ? -1 : (level.fragments?.spots ?? []).findIndex((spot, n) => {
+    const i = !loose || vault.has('gather') || player.dead ? -1 : (level.fragments?.spots ?? []).findIndex((spot, n) => {
       const { x, y, free } = this.fragmentAt(n);
       return free && !this.hasFragment(n) && Math.hypot(orb.x - x, orb.y - y) < orb.r + FRAGMENT_SIZE / 2;
     });
@@ -798,7 +798,7 @@ const objects = {
       }
       return;
     }
-    if (!vault.opened() || player.dead || orb.state === 'held' || orb.state === 'broken') return;
+    if (!vault.has('gather') || player.dead || orb.state === 'held' || orb.state === 'broken') return;
     const i = (level.fragments?.spots ?? []).findIndex((spot, n) => {
       const { x, y, free } = this.fragmentAt(n);
       return free && !this.hasFragment(n) && Math.hypot(orb.x - x, orb.y - y) < orb.r + FRAGMENT_SIZE / 2;
@@ -931,7 +931,7 @@ const objects = {
     this.updateChimes();
     for (const p of this.hidden) {
       const shone = orb.state === 'resting' && lightReaches(p.rect);
-      if (shone) p.until = vault.opened() ? clock + AFTERGLOW : 0;
+      if (shone) p.until = vault.has('lasting') ? clock + AFTERGLOW : 0;
       p.left = shone ? 0 : Math.max(0, p.until - clock); // of the afterglow
       p.lit = shone || p.left > 0;
       // Don't appear inside the hero; wait until they are clear.

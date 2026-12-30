@@ -46,7 +46,7 @@ const FISH_LEAP = 1.1;  // seconds in the air
 const FISH_WARN = 0.6;  // the water stirs first
 const FISH_DEEP = 575;  // where it waits, out of sight
 const FISH_DAZE = 5;
-const HEAVY_DAZE = 2;    // the plain Heavy Orb's knock: they are soon up again
+const HEAVY_DAZE = 2;    // the plain Ember Orb's knock: they are soon up again
 const RAM_W = 40, RAM_H = 28;
 const RAM_WALK = 40;
 const RAM_EDGE = 10;   // how far past its ground it still minds the hero
@@ -109,12 +109,12 @@ function inReach(floor) {
 }
 
 // Three kinds of creature, one rule each, thrown at or walked into alike.
-// Soft (mite, hopper, spider, fish): the light orb dazes it, the Heavy Orb
+// Soft (mite, hopper, spider, fish): the light orb dazes it, the Ember Orb
 // destroys it.
 // Armoured (turtle, mine creature, ram): the light orb breaks on it, the Heavy
 // Orb dazes it. The golden light does not break when walked into: it is a wall.
 // Shadow (shade, moth): only light touches it.
-// The upgraded Heavy Orb destroys the armoured too.
+// The upgraded Ember Orb destroys the armoured too.
 const BUMP_DAZE = 3;   // seconds a creature reels from walking into an orb
 const TURN_BACK = 1.5; // and afterwards walks away from it, minding nobody
 
@@ -142,7 +142,7 @@ function meets(creature, rect, dt, armoured = false) {
     const stuck = woke || creature.clinging;
     creature.clinging = true;
     const light = s === orb;
-    if (armoured && light && (!vault.opened() || creature.dark)) {
+    if (armoured && light && (!vault.has('shield') || creature.dark)) {
       if (creature.dark) crush(creature);
       s.shatter();
       continue;
@@ -157,7 +157,7 @@ function meets(creature, rect, dt, armoured = false) {
       if (!player.dead && (player.x + player.w / 2 - s.x) * side > s.r + 4) continue;
       return 'held';
     }
-    if (!light && (!armoured || vault.heavyOpened())) return 'smashed';
+    if (!light && (!armoured || vault.has('weight'))) return 'smashed';
     if (creature.away > 0 && stuck) { // only just up, it turns its back and leaves
       creature.dir = side;
       continue;
@@ -189,7 +189,7 @@ function deflect(x, y, w, h, voice, dark) {
   if ((orb.state !== 'flying' && !arriving) || clock - orb.glancedAt < 0.3 ||
       !touches({ x: orb.x, y: orb.y, r: orb.r }, x, y, w, h)) return false;
   sound.play(voice);
-  if (vault.opened() && !dark) orb.glance(y);
+  if (vault.has('shield') && !dark) orb.glance(y);
   else orb.shatter();
   return true;
 }
@@ -401,7 +401,7 @@ const enemies = {
     };
     if (s.met && orb.state === 'broken') return perish(); // caught in the burst
     const dx = s.x - orb.x, dy = s.y - orb.y, away = Math.hypot(dx, dy);
-    if (lit && vault.opened() && away < reach) return perish();
+    if (lit && vault.has('banish') && away < reach) return perish();
     if (lit && !s.met && away < reach + 14) { // caught
       s.met = true;
       s.shudder = s.fury = s.veer = 0;
@@ -795,7 +795,7 @@ const enemies = {
     for (const c of this.hoppers) flat(c, HOPPER_W, HOPPER_H);
   },
 
-  // The Heavy Orb, falling or just landed, destroys what is soft and knocks the
+  // The Ember Orb, falling or just landed, destroys what is soft and knocks the
   // rest senseless; upgraded it destroys those too. Shades and moths pass
   // through it.
   knock() {
@@ -808,7 +808,7 @@ const enemies = {
     };
     const strike = (foe, x, y, w, h, soft) => {
       if (foe.dead || !hit(x, y, w, h)) return false;
-      if (!soft && !vault.heavyOpened()) return daze(foe);
+      if (!soft && !vault.has('weight')) return daze(foe);
       smash(foe, x, y, w, h);
       return false;
     };
@@ -819,7 +819,7 @@ const enemies = {
     for (const l of this.lurkers) strike(l, l.x, l.y, LURKER_W, LURKER_H);
     for (const r of this.rams) {
       if (r.state === 'dead' || !hit(r.x, r.y, RAM_W, RAM_H)) continue;
-      if (vault.heavyOpened()) this.burstRam(r);
+      if (vault.has('weight')) this.burstRam(r);
       else if (daze(r)) r.state = 'walk';
     }
     for (const b of this.magpies) {
@@ -884,7 +884,7 @@ const enemies = {
     if (orb.state !== 'resting') orb.drain = 0;
     else if (!this.shades.some((s) => s.met && !s.gone)) orb.drain = Math.max(0, orb.drain - dt);
     for (const s of this.shades) {
-      if (!s.gone && thrown && vault.opened() && Math.hypot(orb.x - s.x, orb.y - s.y) < ORB_FLY_RADIUS + SHADE_R + SHADE_AIM) {
+      if (!s.gone && thrown && vault.has('banish') && Math.hypot(orb.x - s.x, orb.y - s.y) < ORB_FLY_RADIUS + SHADE_R + SHADE_AIM) {
         s.gone = true;
         s.fade = SHADE_FADE;
       }

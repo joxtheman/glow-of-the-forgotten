@@ -4,7 +4,7 @@
 // level.flood: black ink that climbs once the hero is inside; a weighed sluice
 //   plate slows it.
 // level.scales: [{ a: [x, y, w], b: [x, y, w], travel }] two pans on one beam:
-//   the Heavy Orb on one lowers it and raises the other.
+//   the Ember Orb on one lowers it and raises the other.
 // level.blanks: pale pages that drift after the hero and keep out of the light.
 // level.silverfish: small, quick and soft, in groups.
 // level.dread: the Dread Shade, which an ordinary light holds only briefly.
@@ -49,7 +49,7 @@ const deep = {
       // It never shoves into the hero: it waits for them to move.
       if (k > was && !player.dead && playerOverlaps([x, d.y, wide, 16])) continue;
       if (was === 0 && k > 0) sound.play('rattle');
-      // Drawn out from under the Heavy Orb, it lets the orb fall.
+      // Drawn out from under the Ember Orb, it lets the orb fall.
       if (k < was && heavy.state === 'resting' && Math.abs(heavy.y + heavy.r - d.y) < 3 &&
           heavy.x > d.rect[0] && heavy.x < d.rect[0] + d.rect[2] && (heavy.x < x || heavy.x > x + wide)) {
         Object.assign(heavy, { state: 'flying', r: ORB_FLY_RADIUS, vx: 0, vy: 0 });
@@ -104,7 +104,7 @@ const deep = {
     const cx = player.x + player.w / 2, cy = player.y + player.h / 2;
     const lit = orb.state === 'resting', dx = b.x - orb.x, dy = b.y - orb.y, away = Math.hypot(dx, dy) || 1;
     // Thrown, the golden light burns it away; an ordinary one passes through.
-    if (vault.opened() && orb.state === 'flying' && Math.hypot(dx, dy) < BLANK_R + orb.r + 6) {
+    if (vault.has('banish') && orb.state === 'flying' && Math.hypot(dx, dy) < BLANK_R + orb.r + 6) {
       b.gone = true;
       sound.play('wail');
       debris.burst(b.x - 14, b.y - 16, 28, 32);
@@ -155,7 +155,7 @@ const deep = {
     const cx = player.x + player.w / 2, cy = player.y + player.h / 2;
     const dx = d.x - orb.x, dy = d.y - orb.y, away = Math.hypot(dx, dy) || 1;
     const out = orb.state === 'flying' || orb.state === 'resting';
-    if (out && vault.opened() && away < (orb.state === 'resting' ? lightRadius() : orb.r + 6) + DREAD_R) {
+    if (out && vault.has('banish') && away < (orb.state === 'resting' ? lightRadius() : orb.r + 6) + DREAD_R) {
       d.gone = true;
       sound.play('wail');
       debris.burst(d.x - 24, d.y - 30, 48, 60);

@@ -17,7 +17,7 @@ const menu = (() => {
   if (new URLSearchParams(location.search).has('phone')) useTouch(); // phone.html
   const isTouch = () => document.body.classList.contains('touch');
 
-  const CARDS = ['menu-home', 'menu-levels', 'menu-lock', 'menu-test', 'menu-how', 'menu-memories', 'menu-relics', 'menu-pause', 'menu-leave', 'menu-go', 'menu-done'];
+  const CARDS = ['menu-home', 'menu-levels', 'menu-lock', 'menu-test', 'menu-tree', 'menu-how', 'menu-memories', 'menu-relics', 'menu-pause', 'menu-leave', 'menu-go', 'menu-done'];
   let card = 'menu-home';
 
   let started = false;
@@ -78,7 +78,7 @@ const menu = (() => {
   // What the chapter on this page has to collect, and how much of it is had.
   function drawHaul() {
     const counts = haul.count(chapter);
-    const names = { rune: 'Runes', key: 'Keys', chest: 'Chests opened' };
+    const names = { rune: 'Runes' };
     const built = first() < LEVELS.length;
     const items = Object.keys(names).filter((kind) => built && counts[kind][1]).map((kind) => {
       const [had, total] = counts[kind];
@@ -159,39 +159,37 @@ const menu = (() => {
     heading.textContent = t('Unlock a level');
     row.replaceChildren(all, heading, ...LEVELS.map((_, i) => arrive(i)),
       label, ...LEVELS.map((_, i) => button(t('L{n}', { n: i + 1 }), i)),
-      button(t('All')), ...keyRows());
+      button(t('All')), ...powerRows());
   }
 
-  // Each chapter's key and chest: take the key, open the chest with it, or put
-  // both back, which takes the upgrade away again.
-  function keyRows() {
+  // Each power on its own, on or off for this visit, and the shrines made new.
+  function powerRows() {
+    const names = { gather: 'Gathering', lasting: 'Lasting', warm: 'Warm', shield: 'Shield', still: 'Still', banish: 'Banishing', longArm: 'Comet', weight: 'Meteor' };
     const heading = document.createElement('span');
-    heading.textContent = t('Keys and chests');
-    return [heading, ...vault.all.map((_, n) => {
-      const line = document.createElement('div');
-      line.className = 'test-keys';
-      const now = vault.state(n);
-      const status = document.createElement('small');
-      status.textContent = t({ none: 'Chapter {n}: no key', key: 'Chapter {n}: key, chest locked', open: 'Chapter {n}: chest open' }[now], { n: NUMERALS[n] });
-      const button = (id, text, to, off, done) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.id = 'test-' + id + '-' + (n + 1);
-        b.textContent = t(text);
-        b.disabled = off;
-        b.addEventListener('click', () => {
-          vault.set(n, to);
-          refresh();
-          $('test-done').textContent = t(done);
-        });
-        return b;
+    heading.textContent = t('Powers');
+    const toggles = Object.entries(names).map(([power, name]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.id = 'test-power-' + power;
+      const show = () => {
+        const on = vault.has(power);
+        b.textContent = (on ? '◆ ' : '◇ ') + t(name);
+        b.setAttribute('aria-pressed', on);
       };
-      line.append(status,
-        button('key', 'Get key', 'key', now !== 'none', 'Key taken. The chest is still locked.'),
-        button('open', 'Open chest', 'open', now !== 'key', 'Chest opened. The upgrade is yours.'),
-        button('relock', 'Reset key', 'none', now === 'none', 'Key reset. The upgrade is gone.'));
-      return line;
-    })];
+      b.addEventListener('click', () => { vault.togglePower(power); drawTestRow(); });
+      show();
+      return b;
+    });
+    const again = document.createElement('button');
+    again.type = 'button';
+    again.id = 'test-shrines';
+    again.textContent = t('Reset shrines (plain orb)');
+    again.addEventListener('click', () => {
+      vault.forgetShrines();
+      refresh();
+      $('test-done').textContent = t('Shrines are new again. The light orb is plain.');
+    });
+    return [heading, ...toggles, again];
   }
 
   let levelsFrom = 'menu-home'; // where the level map was opened from
@@ -229,18 +227,12 @@ const menu = (() => {
           ? make('p', '◆ ' + t(data.fragments.text), 'whole')
           : make('p', '◆ ' + t('Still forgotten') + ' · ' + found + ' / ' + total, 'forgotten'));
       }
-      // What the sealed chest gave stands apart: an upgrade, with its story.
-      if (i === VAULT_CHEST.level && vault.opened()) {
-        const card = make('div', '', 'upgrade');
+      // What a shrine gave.
+      for (const s of SHRINES) {
+        if (i !== s.level || !vault.hasShrine(s.power)) continue;
+        const card = make('div', '', shrine.ember(s) ? 'upgrade ember' : 'upgrade');
         const words = make('div', '');
-        words.append(make('strong', t('Orb upgraded · Wider light')), make('small', t('From the sealed chest')), make('p', t(VAULT_STORY)));
-        card.append(make('span', '', 'upgrade-orb'), words);
-        entry.append(card);
-      }
-      if (i === VAULT_CHEST_2.level && vault.heavyOpened()) {
-        const card = make('div', '', 'upgrade ember');
-        const words = make('div', '');
-        words.append(make('strong', t('Orb upgraded · Longer, harder throw')), make('small', t('From the sealed chest')), make('p', t(VAULT_STORY_2)));
+        words.append(make('strong', '◆ ' + t(s.title)), make('small', t('From a memory shrine')), make('p', t(s.story)));
         card.append(make('span', '', 'upgrade-orb'), words);
         entry.append(card);
       }
@@ -259,6 +251,7 @@ const menu = (() => {
     drawChapter();
     drawMemories();
     relics.refresh();
+    if (card === 'menu-tree') powerTree.tell();
   }
 
   let atHome = true; // the scene stands behind everything reached from the main menu
@@ -272,6 +265,7 @@ const menu = (() => {
       pen.setTransform(2, 0, 0, 2, 0, 0);
       pen.clearRect(0, 0, 30, 30);
       if (kind === 'fragment') drawDrop(pen, 15, 15, 8, 0, 0, { plain: true });
+      else if (kind === 'shrine') drawPowerIcon(pen, 'lasting', 15, 15, 12, '#ffe3a3');
       else haul.icon(pen, kind, 15, 15, 11, 0, { lit: 1 });
     }
   }
@@ -354,6 +348,11 @@ const menu = (() => {
     relics.open();
   });
   onClick('relics-back', () => show('menu-home'));
+  onClick('show-powers', () => {
+    show('menu-tree');
+    powerTree.open();
+  });
+  onClick('tree-back', () => show('menu-home'));
   onClick('back', () => show('menu-home'));
   const openLevels = (from) => {
     levelsFrom = from;
@@ -465,13 +464,13 @@ const menu = (() => {
   i18n.apply();
   sound.label();
   window.addEventListener('keydown', (e) => {
-    if (e.code !== 'Escape' || e.repeat || crossing || ceremony.active || opening.active) return;
+    if (e.code !== 'Escape' || e.repeat || crossing || ceremony.active || opening.active || awakening.active) return;
     if (!open) show('menu-pause');
     else if (card === 'menu-pause') play();
     else if (card === 'menu-leave') show('menu-pause');
     else if (card === 'menu-go') show('menu-levels');
     else if (card === 'menu-memories') show(memoriesFrom);
-    else if (card === 'menu-how') show('menu-home');
+    else if (card === 'menu-how' || card === 'menu-tree') show('menu-home');
     else if (card === 'menu-levels') show(levelsFrom);
     else if (card === 'menu-test' || card === 'menu-lock') show('menu-home');
   });
@@ -479,7 +478,7 @@ const menu = (() => {
   // Looking away pauses the game: another window or tab, the phone's home
   // screen, a call. Coming back, it waits on Resume.
   function away() {
-    if (!open && !ceremony.active && !opening.active) show('menu-pause');
+    if (!open && !ceremony.active && !opening.active && !awakening.active) show('menu-pause');
   }
   window.addEventListener('blur', away);
   window.addEventListener('pagehide', away);
@@ -494,7 +493,7 @@ const menu = (() => {
     complete,
     refresh,
     home: () => show('menu-home'),
-    get paused() { return open || ceremony.active || opening.active || (isTouch() && portrait.matches); },
+    get paused() { return open || ceremony.active || opening.active || awakening.active || (isTouch() && portrait.matches); },
     get touch() { return isTouch(); },
   };
 })();

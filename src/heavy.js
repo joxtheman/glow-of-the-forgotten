@@ -1,11 +1,11 @@
-// The Heavy Orb, and switching between it and the light one. It falls in a short
+// The Ember Orb, and switching between it and the light one. It falls in a short
 // arc, stays where it lands, is a step there, holds any plate (the broad ones
 // only it can), and breaks weak floors: one to a throw, or, once chapter
-// two's chest is opened, every one on the way down. Its own light shows nothing.
+// two's shrine gives it Meteor, every one on the way down. Its own light shows nothing.
 const HEAVY_GRAVITY = 2200;
 const HEAVY_RANGE = 250;  // how far off it can be aimed
 const HEAVY_SPEED = 800;  // strongest possible throw
-const HEAVY_FARTHER = 90; // added to both once chapter two's chest is opened
+const HEAVY_FARTHER = 90; // added to both once it has learned Comet
 const HEAVY_SMASH = 200;  // falling faster than this, it breaks a weak floor
 const HEAVY_RECALL = 900;
 
@@ -33,7 +33,7 @@ const heavy = {
     const from = orb.origin();
     let x = input.mouse.x + cameraX(), y = input.mouse.y - Math.round(rise);
     const far = Math.hypot(x - from.x, y - from.y);
-    const more = vault.heavyOpened() ? HEAVY_FARTHER : 0;
+    const more = vault.has('longArm') ? HEAVY_FARTHER : 0;
     const range = HEAVY_RANGE + more, strongest = HEAVY_SPEED + more * 2;
     if (far > range) {
       x = from.x + (x - from.x) * range / far;
@@ -60,7 +60,7 @@ const heavy = {
     for (let i = 1; i <= 360; i++) {
       const { floor, speed } = heavyStep(ghost, STEP, through);
       if (i % 6 === 0) points.push({ x: ghost.x, y: ghost.y });
-      if (floor && vault.heavyOpened() && level.weak.includes(floor) && (through.length || speed > HEAVY_SMASH)) {
+      if (floor && vault.has('weight') && level.weak.includes(floor) && (through.length || speed > HEAVY_SMASH)) {
         through.push(floor);
         ghost.vy = speed * 0.5;
         continue;
@@ -118,7 +118,7 @@ const heavy = {
       const { floor, speed } = heavyStep(this, dt);
       // The first floor takes a hard fall to break. Past that the plain orb has
       // nothing left, and the upgraded one does not slow for any.
-      const harder = vault.heavyOpened();
+      const harder = vault.has('weight');
       const breaks = floor && level.weak.includes(floor) &&
                      (this.spent ? harder : speed > HEAVY_SMASH);
       if (breaks) this.smash(floor, speed);
@@ -160,6 +160,30 @@ const heavy = {
     sound.play('thud');
   },
 
+  // Flying, it drags its fire behind it like a falling star.
+  trail: [],
+  fireTrail(c, time) {
+    const moving = this.state === 'flying' || this.state === 'returning';
+    const last = this.trail[this.trail.length - 1];
+    if (moving && (!last || Math.hypot(this.x - last.x, this.y - last.y) > 2)) this.trail.push({ x: this.x, y: this.y });
+    else if (!moving) this.trail.shift();
+    while (this.trail.length > 16) this.trail.shift();
+    if (last && Math.hypot(this.x - last.x, this.y - last.y) > 90) this.trail = []; // it was moved, not thrown
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    // Filled in between the points, so it streams rather than beads.
+    const long = (this.trail.length - 1) * 4;
+    for (let n = 0; n < long; n++) {
+      const i = Math.floor(n / 4), from = this.trail[i], to = this.trail[i + 1], f = (n % 4) / 4;
+      const k = (n + 1) / long, jitter = Math.sin(time * 23 + n * 1.3) * 3.5 * (1 - k);
+      c.fillStyle = `rgba(255, ${Math.round(30 + 150 * k)}, 10, ${0.04 + 0.16 * k})`;
+      c.beginPath();
+      c.arc(from.x + (to.x - from.x) * f + jitter, from.y + (to.y - from.y) * f - jitter, this.r * (0.15 + 0.95 * k), 0, Math.PI * 2);
+      c.fill();
+    }
+    c.restore();
+  },
+
   // Weak floors, the broad plates, and the orb itself.
   draw(c, time) {
     for (const rect of level.weak) {
@@ -191,10 +215,11 @@ const heavy = {
     if (this.state === 'held') {
       if (orbs.selected !== 'heavy') return;
       const { x, y } = orb.hand();
-      drawEmberOrb(c, x, y, 7, time);
+      drawEmberOrb(c, x, y, 8.5, time);
       return;
     }
-    drawEmberOrb(c, this.x, this.y, this.r, time);
+    this.fireTrail(c, time);
+    drawEmberOrb(c, this.x, this.y, this.r * 1.2, time);
     const since = clock - this.landedAt;
     if (this.state === 'resting' && since >= 0 && since < 0.35) { // the thud
       const k = since / 0.35;
@@ -207,7 +232,7 @@ const heavy = {
   },
 };
 
-// The Heavy Orb's own colours, for when it is in pieces.
+// The Ember Orb's own colours, for when it is in pieces.
 function emberColour(part, alpha = 1) {
   const tone = { halo: '255, 120, 60', body: '201, 85, 47', shine: '255, 214, 160' }[part];
   return `rgba(${tone}, ${alpha})`;

@@ -101,6 +101,10 @@ function fit() {
 
 // Inside a tower the view follows the hero up: how far it has risen.
 let rise = 0;
+// The leaves at the foot of the screen belong to the street. They fade as the
+// view goes down, and return only once the hero stands up there again.
+let footLeaves = 1, below = false;
+let stoodAt = 0; // where the hero last stood, or has since fallen to
 function followUp(dt) {
   const tower = level.climb, middle = player.x + player.w / 2;
   const inside = tower && middle > tower.left && middle < tower.right;
@@ -115,8 +119,18 @@ function followUp(dt) {
     const { x, y } = objects.fragmentAt(i);
     if (y >= 0 && y < player.y && Math.abs(x - middle) < 460) target = Math.max(target, Math.min(70, 70 + view.top - y));
   });
+  // Down in a cellar the view goes with them, until its floor stands where the
+  // ground does. A jump leaves it still: it moves on a landing or a fall.
+  const cellar = level.cellar, feet = player.y + player.h;
+  if (player.grounded || feet > stoodAt) stoodAt = feet;
+  if (cellar && middle > cellar.left && middle < cellar.right + 40 && stoodAt > 480) {
+    target = -Math.min(cellar.floor - 440, stoodAt - 440);
+  }
   const falling = !player.dead && player.vy > 300; // keep a falling hero in sight
   rise += (target - rise) * Math.min(1, dt * (falling ? 16 : 5));
+  if (cellar && middle > cellar.left && middle < cellar.right && feet > 480) below = true;
+  else if (!cellar || (player.grounded && !player.dead && feet <= 441)) below = false;
+  footLeaves = below ? Math.max(0, Math.min(footLeaves, 1 + rise / 100)) : Math.min(1, footLeaves + dt * 2);
 }
 
 function cameraX() {
@@ -227,13 +241,6 @@ function draw() {
     drawMemory(gate.told === 'hint'
       ? t('Aim at a hollow to give back what you remember.')
       : t('The door opens only to a whole memory. Shards still lost: {n}. Go back and find them.', { n: gate.missing() }), view.top + 92, '#bff6f6');
-    ctx.globalAlpha = 1;
-  }
-  // What a chest or a key has to say.
-  const chestWords = messageFade(clock - vault.saidAt);
-  if (chestWords > 0 && !menu.paused) {
-    ctx.globalAlpha = chestWords;
-    drawMemory(vault.words.map((w) => t(w)).join(' '), view.top + 92, '#ffedc2');
     ctx.globalAlpha = 1;
   }
   // Arrows at the ways out: onward at the far end, back at the start.
@@ -850,6 +857,40 @@ function drawGathering(broken = orb, colour = orbColour) {
   }
 }
 
+// A small light circles the orb for each power it has learned, and with the
+// gathering one, threads of it reach for any fragment close by.
+function drawCharms(x, y, r) {
+  const held = BRANCHES[0].powers.filter((p) => vault.has(p));
+  if (!held.length) return;
+  ctx.save();
+  drawGlow(x, y, 30 + 5 * Math.sin(clock * 3), true, 0.45); // warmer than it was
+  held.forEach((power, n) => {
+    for (let tail = 5; tail >= 0; tail--) {
+      const a = clock * 2.6 + (n / held.length) * Math.PI * 2 - tail * 0.16;
+      const px = x + Math.cos(a) * (r + 13), py = y + Math.sin(a) * (r + 13) * 0.6;
+      ctx.fillStyle = `rgba(255, 228, 160, ${1 - tail * 0.17})`;
+      ctx.beginPath();
+      ctx.arc(px, py, 3.8 - tail * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+  if (vault.has('gather')) {
+    (level.fragments?.spots ?? []).forEach((_, i) => {
+      if (objects.hasFragment(i)) return;
+      const at = objects.fragmentAt(i), far = Math.hypot(at.x - x, at.y - y);
+      if (!at.free || far > 190 || far < 14) return;
+      for (let n = 0; n < 9; n++) {
+        const k = (clock * 0.8 + n / 9) % 1; // beads running from it to the orb
+        ctx.fillStyle = `rgba(255, 226, 150, ${Math.sin(k * Math.PI) * (1 - far / 220)})`;
+        ctx.beginPath();
+        ctx.arc(at.x + (x - at.x) * k, at.y + (y - at.y) * k - Math.sin(k * Math.PI) * 22, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+  }
+  ctx.restore();
+}
+
 function drawOrb() {
   const held = orb.state === 'held';
   if (orb.state === 'broken') drawGathering();
@@ -857,7 +898,7 @@ function drawOrb() {
   if (held && orbs.selected === 'heavy') return; // put away while the other is in hand
   const { x, y } = held ? orb.hand() : orb;
 
-  drawGlow(x, y, held ? (vault.opened() ? 115 : 90) : lightRadius(), true,
+  drawGlow(x, y, held ? (vault.has('lasting') ? 115 : 90) : lightRadius(), true,
            held ? 0.35 : (0.35 - 0.17 * vault.brightened())); // gold is softened out in the world
   if (orb.state === 'resting') {
     ctx.strokeStyle = orbColour('halo', 0.25 - 0.08 * vault.brightened());
@@ -894,6 +935,7 @@ function drawOrb() {
     ctx.arc(x, y, 8 + 52 * k, 0, Math.PI * 2);
     ctx.stroke();
   }
+  drawCharms(x, y, r);
   vault.wave(ctx, x, y);
   if (held && slotAim) drawDrop(ctx, x, y - 19, 7, clock, 0); // ready to be given back
 }

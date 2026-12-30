@@ -131,7 +131,7 @@ const player = {
       this.lit.set(c, clock);
       sound.play('checkpoint');
     }
-    if (this.y > level.height) this.die(); // fell down a pit
+    if (this.y > pitDepth(this.x + this.w / 2)) this.die(); // fell down a pit
   },
 
   // Remember what the hero stands on. A fall counts from its highest point, so

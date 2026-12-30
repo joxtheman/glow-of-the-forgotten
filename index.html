@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Glow of the Forgotten</title>
-  <link rel="stylesheet" href="style.css?v=425">
+  <link rel="stylesheet" href="style.css?v=455">
 </head>
 <body>
   <main>
@@ -15,7 +15,7 @@
   </main>
   <nav id="toolbar">
     <button id="test-light" class="test-orb" type="button" aria-label="Test: Light Orb, ordinary or upgraded" title="Light Orb: ordinary or upgraded (1)" hidden><span></span></button>
-    <button id="test-heavy" class="test-orb" type="button" aria-label="Test: Heavy Orb, ordinary or upgraded" title="Heavy Orb: ordinary or upgraded (2)" hidden><span></span></button>
+    <button id="test-heavy" class="test-orb" type="button" aria-label="Test: Ember Orb, ordinary or upgraded" title="Ember Orb: ordinary or upgraded (2)" hidden><span></span></button>
     <button id="hud-toggle" type="button" aria-pressed="false" aria-label="Show or hide the display (H)" title="Show or hide the display (H)">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/>
@@ -78,7 +78,10 @@
         <button id="show-how" type="button">How to play</button>
         <button id="show-memories" type="button">Memories</button>
       </div>
-      <button id="show-test" type="button">Test tools</button>
+      <div class="second">
+        <button id="show-powers" type="button">Powers</button>
+        <button id="show-test" type="button">Test tools</button>
+      </div>
       <div id="langs" role="group" aria-label="Language / Jezik">
         <button type="button" data-lang="en" lang="en">English</button>
         <button type="button" data-lang="sr" lang="sr-Latn">Srpski</button>
@@ -109,6 +112,16 @@
       <button type="submit">Open</button>
       <button id="lock-back" type="button">Back</button>
     </form>
+    <div id="menu-tree" class="card" hidden>
+      <canvas id="tree-canvas"></canvas>
+      <div class="tree-head">
+        <h2>The Tree of Memories</h2>
+      </div>
+      <button id="tree-back" type="button">Back</button>
+      <div id="tree-info" aria-live="polite">
+        <div id="tree-words"></div>
+      </div>
+    </div>
     <div id="menu-test" class="card panel" hidden>
       <h2>Test tools</h2>
       <div id="test-reset" hidden></div>
@@ -137,8 +150,7 @@
       <ul class="treasures">
         <li><canvas data-icon="fragment" width="60" height="60" aria-hidden="true"></canvas><div><strong>Memory fragments</strong><span>Three in each level. Together they open its door.</span></div></li>
         <li><canvas data-icon="rune" width="60" height="60" aria-hidden="true"></canvas><div><strong>Runes</strong><span>One for each door you open.</span></div></li>
-        <li><canvas data-icon="key" width="60" height="60" aria-hidden="true"></canvas><div><strong>Keys</strong><span>Hidden along the way. Each one opens a sealed chest.</span></div></li>
-        <li><canvas data-icon="chest" width="60" height="60" aria-hidden="true"></canvas><div><strong>Sealed chests</strong><span>Each one upgrades an orb.</span></div></li>
+        <li><canvas data-icon="shrine" width="60" height="60" aria-hidden="true"></canvas><div><strong>Memory shrines</strong><span>Each one wakes a new power in an orb.</span></div></li>
       </ul>
       <p class="pages">The Memories page keeps what you have remembered. Relics shows the orbs and powers you have earned.</p>
       </section>
@@ -237,32 +249,46 @@
 
   <!-- Plain scripts (no modules) so the file also opens by double-click. Order matters.
        Raise ?v= (here and on style.css) when releasing, so phones do not mix old and new files. -->
-  <script src="src/config.js?v=425"></script>
-  <script src="src/input.js?v=425"></script>
-  <script src="src/lang.js?v=425"></script>
-  <script src="src/level.js?v=425"></script>
-  <script src="src/orbroom.js?v=425"></script>
-  <script src="src/player.js?v=425"></script>
-  <script src="src/debris.js?v=425"></script>
-  <script src="src/orb.js?v=425"></script>
-  <script src="src/objects.js?v=425"></script>
-  <script src="src/chapter2.js?v=425"></script>
-  <script src="src/gate.js?v=425"></script>
-  <script src="src/vault.js?v=425"></script>
-  <script src="src/haul.js?v=425"></script>
-  <script src="src/enemies.js?v=425"></script>
-  <script src="src/art.js?v=425"></script>
-  <script src="src/heavy.js?v=425"></script>
-  <script src="src/ink.js?v=425"></script>
-  <script src="src/library.js?v=425"></script>
-  <script src="src/sound.js?v=425"></script>
-  <script src="src/ceremony.js?v=425"></script>
-  <script src="src/opening.js?v=425"></script>
-  <script src="src/menu.js?v=425"></script>
-  <script src="src/hud.js?v=425"></script>
-  <script src="src/relics.js?v=425"></script>
-  <script src="src/main.js?v=425"></script>
-  <script src="src/backdrop.js?v=425"></script>
-  <script src="src/farewell.js?v=425"></script>
+  <script src="src/config.js?v=455"></script>
+  <script src="src/input.js?v=455"></script>
+  <script src="src/lang.js?v=455"></script>
+  <script src="src/level.js?v=455"></script>
+  <script src="src/orbroom.js?v=455"></script>
+  <script src="src/player.js?v=455"></script>
+  <script src="src/debris.js?v=455"></script>
+  <script src="src/orb.js?v=455"></script>
+  <script src="src/objects.js?v=455"></script>
+  <script src="src/chapter2.js?v=455"></script>
+  <script src="src/gate.js?v=455"></script>
+  <script src="src/vault.js?v=455"></script>
+  <div id="awaken" hidden>
+    <canvas id="awaken-canvas"></canvas>
+    <div id="awaken-card">
+      <p class="kicker">New power</p>
+      <h2 id="awaken-name"></h2>
+      <p id="awaken-story"></p>
+      <p id="awaken-what"></p>
+      <p id="awaken-how"></p>
+      <button id="awaken-go" type="button">Continue</button>
+    </div>
+  </div>
+  <script src="src/shrine.js?v=455"></script>
+  <script src="src/haul.js?v=455"></script>
+  <script src="src/enemies.js?v=455"></script>
+  <script src="src/art.js?v=455"></script>
+  <script src="src/heavy.js?v=455"></script>
+  <script src="src/ink.js?v=455"></script>
+  <script src="src/library.js?v=455"></script>
+  <script src="src/sound.js?v=455"></script>
+  <script src="src/ceremony.js?v=455"></script>
+  <script src="src/opening.js?v=455"></script>
+  <script src="src/powers.js?v=455"></script>
+  <script src="src/tree.js?v=455"></script>
+  <script src="src/menu.js?v=455"></script>
+  <script src="src/hud.js?v=455"></script>
+  <script src="src/relics.js?v=455"></script>
+  <script src="src/main.js?v=455"></script>
+  <script src="src/backdrop.js?v=455"></script>
+  <script src="src/farewell.js?v=455"></script>
 </body>
 </html>

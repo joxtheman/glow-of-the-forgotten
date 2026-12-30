@@ -368,7 +368,10 @@ const LEVEL_5 = {
     ground: ['#6b5258', '#332428'],
     moss: '#a8502c', mossTop: '#ffb27a',
   },
-  width: 5600,
+  width: 7040,
+  // Under the fallen wall, a cellar: the only way on, and out again only by
+  // stairs that stay lit after the orb has left them. The view follows down.
+  cellar: { left: 3900, right: 5040, floor: 760, bottom: 860 },
   height: 540,
   spawn: { x: 80, y: 400 },
   solids: [
@@ -380,14 +383,21 @@ const LEVEL_5 = {
     [2420, -600, 60, 940],   // wall above the door
     // Room 3: the shade over two pits
     [3190, 440, 130, 100],   // island
+    // The fallen wall, and the cellar that leads round it
+    [3600, 440, 300, 100],   // the road, up to the drop
+    [4060, -600, 80, 1220],  // the fallen wall
+    [4140, 440, 340, 100],   // the cellar's roof
+    [3860, 540, 40, 220],
+    [3860, 760, 1220, 100],  // its floor
+    [5040, 540, 40, 220],
     // Room 4: the furnace floor, and the high road over it
-    [3600, 440, 1180, 100],
-    [3700, 340, 60, 14],     // step up to the high road
-    [3810, 250, 60, 14],     // its start
+    [5040, 440, 1180, 100],
+    [5140, 340, 60, 14],     // step up to the high road
+    [5250, 250, 60, 14],     // its start
     // Room 5: the last crossing
-    [5080, 440, 520, 100],
-    [5300, 300, 300, 140],   // last ledge: needs the orb as a step
-    [5600, 0, 40, 540],
+    [6520, 440, 520, 100],
+    [6740, 300, 300, 140],   // last ledge: needs the orb as a step
+    [7040, 0, 40, 540],
   ],
   switches: [[2300, 432, 60, 8]],
   doors: [{ rect: [2435, 340, 30, 100], switchIndex: 0 }],
@@ -395,7 +405,10 @@ const LEVEL_5 = {
   hidden: [
     [2840, 440, 80, 16], [3010, 440, 80, 16], // one light reaches both
     // The high road: too long for one light, even a golden one.
-    [4000, 250, 80, 14], [4210, 250, 80, 14], [4420, 250, 80, 14],
+    [5440, 250, 80, 14], [5650, 250, 80, 14], [5860, 250, 80, 14],
+    // The way out of the cellar: too far apart for one light, so each step must
+    // stay while the orb is thrown on to the next.
+    [4610, 680, 70, 14], [4760, 600, 70, 14], [4910, 520, 70, 14],
   ],
   // Fire from the floor: `on` seconds of every `period`, starting `offset` in.
   flames: [
@@ -403,10 +416,12 @@ const LEVEL_5 = {
     { x: 560, y: 440, h: 150, period: 2.6, on: 1.1, offset: 1.3 },
     { x: 880, y: 440, h: 190, period: 1, on: 1 },  // never rests: smother it
     { x: 2302, y: 440, h: 150, period: 3, on: 1.6 }, // over the plate
-    { x: 3840, y: 440, h: 140, period: 2.4, on: 1.3 },
-    { x: 3990, y: 440, h: 140, period: 2.4, on: 1.3, offset: 1.6 },
-    { x: 4140, y: 440, h: 140, period: 2.4, on: 1.3, offset: 0.8 },
-    { x: 4910, y: 440, h: 130, period: 2, on: 0.7 }, // across the last bridge
+    { x: 4090, y: 760, h: 130, period: 2.6, on: 1.1 }, // the cellar
+    { x: 4180, y: 760, h: 130, period: 2.6, on: 1.1, offset: 1.3 },
+    { x: 5280, y: 440, h: 140, period: 2.4, on: 1.3 },
+    { x: 5430, y: 440, h: 140, period: 2.4, on: 1.3, offset: 1.6 },
+    { x: 5580, y: 440, h: 140, period: 2.4, on: 1.3, offset: 0.8 },
+    { x: 6350, y: 440, h: 130, period: 2, on: 0.7 }, // across the last bridge
   ],
   // Ledges that give way under the hero, and grow back.
   crumbles: [
@@ -416,12 +431,12 @@ const LEVEL_5 = {
   // Leapers: sit, then spring along their patch. They can be run under.
   hoppers: [
     { x: 2130, floor: 440, range: [1900, 2230], hunt: [1790, 2430], through: { door: 0, max: 2740 } },
-    { x: 4300, floor: 440, range: [4250, 4640], hunt: [3600, 4780], over: { chime: 0, max: 5300 } }, // well off the lamp
+    { x: 5740, floor: 440, range: [5690, 6080], hunt: [5040, 6220], over: { chime: 0, max: 6740 } }, // well off the lamp
   ],
   shades: [{ x: 3050, y: 300, range: [2630, 3670] }], // lamp to lamp, in reach of a throw from the near side
-  chimes: [{ x: 4940, y: 260, time: 2.6, bridge: [4780, 440, 300, 14] }],
+  chimes: [{ x: 6380, y: 260, time: 2.6, bridge: [6220, 440, 300, 14] }],
   memory: {
-    rect: [5500, 268, 20, 24],
+    rect: [6940, 268, 20, 24],
     text: 'You kept the great furnace here, and every lamp in the city was lit from its fire.',
   },
   // Three finds: over the smothered fire, over the breaking bridge, over the shade.
@@ -433,7 +448,8 @@ const LEVEL_5 = {
     { x: 1080, y: 440 }, // before the breaking bridge
     { x: 1830, y: 440 }, // before the leaper
     { x: 2640, y: 440 }, // before the shade
-    { x: 3640, y: 440 }, // before the furnace floor
+    { x: 3640, y: 440 }, // before the fallen wall
+    { x: 5080, y: 440 }, // out of the cellar, before the furnace floor
   ],
   signs: [
     { x: 40, y: 300, text: 'The old fires still breathe.' },
@@ -442,8 +458,10 @@ const LEVEL_5 = {
     { x: 690, y: 215, text: 'A light on its mouth smothers it.' },
     { x: 1150, y: 300, text: 'Do not linger.' },
     { x: 2180, y: 230, text: 'The plate burns. Let your light stand there.' },
-    { x: 3710, y: 200, text: 'A high road, for a light that lingers.' },
-    { x: 4790, y: 200, text: 'Ring, watch the fire, run.' },
+    { x: 5150, y: 200, text: 'A high road, for a light that lingers.' },
+    { x: 6230, y: 200, text: 'Ring, watch the fire, run.' },
+    { x: 3670, y: 330, text: 'The road has fallen. The only way is down.' },
+    { x: 4470, y: 560, text: 'Only a light that lingers will hold these stairs.' },
   ],
 };
 
@@ -857,7 +875,7 @@ const LEVEL_10 = {
   ],
 };
 
-// Level 11: the first of chapter II. It starts with the Heavy Orb alone, gives
+// Level 11: the first of chapter II. It starts with the Ember Orb alone, gives
 // the light back, and then asks for both.
 // The cracked floors, listed once so solids and `weak` name the same ones.
 const CRACKED_11 = [[1300, 440, 100, 14], [5350, 440, 100, 14], [5350, 478, 100, 10]];
@@ -957,7 +975,7 @@ const LEVEL_11 = {
 
 // Level 12: the room where books were made, its machines still running. Book
 // presses on a beat, the iron-bound Clasp, and a mite that is not one.
-// Two planks over a little hollow: two throws of the plain Heavy Orb, one of
+// Two planks over a little hollow: two throws of the plain Ember Orb, one of
 // the upgraded.
 const CRACKED_12 = [[3270, 440, 100, 14], [3270, 478, 100, 10]];
 const LEVEL_12 = {
@@ -1282,17 +1300,32 @@ function lengthen(data, at, by, add) {
 // The Old Foundry: three pits, fire, spikes and a leaper under the high road.
 // The leaper that crosses the chime's bridge is now the one beside it.
 delete LEVEL_5.hoppers[1].over;
-lengthen(LEVEL_5, 4780, 1200, {
-  solids: [[4880, 440, 280, 100], [5260, 440, 280, 100], [5640, 440, 340, 100]],
-  hidden: [4630, 4840, 5050, 5260, 5470, 5680].map((x) => [x, 250, 80, 14]),
+lengthen(LEVEL_5, 6220, 1200, {
+  solids: [[6320, 440, 280, 100], [6700, 440, 280, 100], [7080, 440, 340, 100]],
+  hidden: [6070, 6280, 6490, 6700, 6910, 7120].map((x) => [x, 250, 80, 14]),
   flames: [
-    { x: 5020, y: 440, h: 140, period: 2.4, on: 1.4 },
-    { x: 5500, y: 440, h: 150, period: 2.2, on: 1.2, offset: 1 },
+    { x: 6460, y: 440, h: 140, period: 2.4, on: 1.4 },
+    { x: 6940, y: 440, h: 150, period: 2.2, on: 1.2, offset: 1 },
   ],
-  hazards: [[5380, 428, 48, 12]],
-  hoppers: [{ x: 5740, floor: 440, range: [5660, 5820], hunt: [5640, 5840], over: { chime: 0, max: 6500 } }],
-  checkpoints: [{ x: 6390, y: 440 }], // past the long road and the chime's bridge
+  hazards: [[6820, 428, 48, 12]],
+  hoppers: [{ x: 7180, floor: 440, range: [7100, 7260], hunt: [7080, 7280], over: { chime: 0, max: 7940 } }],
+  checkpoints: [{ x: 7830, y: 440 }], // past the long road and the chime's bridge
 });
+
+// The cellar under its fallen wall is a long one: a fire that never rests, a
+// floor that gives way, a leaper and spikes, and only then the shrine.
+lengthen(LEVEL_5, 4140, 1000, {
+  solids: [[4140, 440, 1000, 100]], // the roof goes on
+  flames: [{ x: 4290, y: 760, h: 190, period: 1, on: 1 }], // smother it
+  crumbles: [[4460, 760, 60, 16], [4570, 760, 60, 16]],
+  hoppers: [{ x: 4850, floor: 760, range: [4760, 4960], hunt: [4680, 5040] }],
+  hazards: [[5060, 748, 48, 12]],
+  checkpoints: [{ x: 3990, y: 760 }], // where the drop ends
+});
+// Its floor, broken by the pit.
+LEVEL_5.solids = LEVEL_5.solids.filter(([x, y]) => !(x === 3860 && y === 760))
+  .concat([[3860, 760, 560, 100], [4660, 760, 1420, 100]]);
+LEVEL_5.cellar = { ...LEVEL_5.cellar, right: 6040 };
 
 // The Old Harbor: another tide full of pike, then a dock with spikes, fire and a mite.
 lengthen(LEVEL_6, 5300, 1300, {
@@ -1342,7 +1375,13 @@ const level = {};
 function loadLevel(index, data = LEVELS[index]) {
   // Emptied first, so nothing of the level played before is ever left lying in this one.
   for (const key in level) delete level[key];
-  Object.assign(level, { theme: {}, hazards: [], mites: [], shades: [], moths: [], chimes: [], vents: [], magpies: [], flames: [], crumbles: [], hoppers: [], movers: [], blades: [], spiders: [], tides: [], floats: [], fish: [], ice: [], icicles: [], rams: [], crystals: [], lurkers: [], springs: [], presses: [], drawers: [], scales: [], flood: null, blanks: [], silverfish: [], dread: [], chase: null, dark: false, hiddenLamps: false, hidden: [], stillSeals: [], heavy: false, heavyPlates: [], weak: [], ink: [], inklings: [], shelves: [], pages: [], lampSeals: [], books: [], lostLight: null, testRoom: false, fragments: null, climb: null, deadlyFalls: false, relic: false }, data,
+  Object.assign(level, { theme: {}, hazards: [], mites: [], shades: [], moths: [], chimes: [], vents: [], magpies: [], flames: [], crumbles: [], hoppers: [], movers: [], blades: [], spiders: [], tides: [], floats: [], fish: [], ice: [], icicles: [], rams: [], crystals: [], lurkers: [], springs: [], presses: [], drawers: [], scales: [], flood: null, blanks: [], silverfish: [], dread: [], chase: null, dark: false, hiddenLamps: false, hidden: [], stillSeals: [], heavy: false, heavyPlates: [], weak: [], ink: [], inklings: [], shelves: [], pages: [], lampSeals: [], books: [], lostLight: null, testRoom: false, fragments: null, climb: null, cellar: null, deadlyFalls: false, relic: false }, data,
     { index, solids: [...data.solids] }); // doors add to solids, so copy it
 }
 loadLevel(0);
+
+// How far down a fall can go here before it is a pit's: a cellar lies deeper.
+function pitDepth(x) {
+  const c = level.cellar;
+  return c && x > c.left && x < c.right ? c.bottom : level.height;
+}

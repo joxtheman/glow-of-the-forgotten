@@ -310,10 +310,23 @@ const art = (() => {
   }
 
   headroom = level.climb ? level.climb.height + 80 : 0;
-  ground = layer(END, headroom + H + DEEP, (g) => {
+  const cellar = level.cellar;
+  const depth = cellar ? cellar.bottom - H : 0; // how far a cellar goes under
+  ground = layer(END, headroom + H + depth + DEEP, (g) => {
     g.translate(0, headroom);
+    if (cellar) { // its back wall, up to street level: no city shows underground
+      const wide = cellar.right - cellar.left;
+      g.fillStyle = '#140d12';
+      g.fillRect(cellar.left, 440, wide, cellar.bottom - 440); // dark in its pit too
+      g.strokeStyle = 'rgba(255, 178, 122, 0.08)';
+      g.lineWidth = 2;
+      for (let y = 454, row = 0; y < cellar.floor; y += 34, row++) {
+        for (let x = cellar.left + (row % 2) * 35; x < cellar.right - 70; x += 70) g.strokeRect(x, y, 70, 34);
+      }
+    }
     for (const [x, y, w, h] of roomSolids) {
-      const deep = y + h >= H; // stands on the bottom of the level
+      const under = cellar && x < cellar.right && x + w > cellar.left;
+      const deep = y + h >= (under ? cellar.bottom : H); // stands on the bottom of the level
       const tall = deep ? h + DEEP : h;
       const grad = g.createLinearGradient(0, y, 0, y + h);
       grad.addColorStop(0, t.ground[0]);
@@ -913,7 +926,11 @@ const art = (() => {
       if (view.top < 0) ctx.drawImage(roof, -camera * 1.15, 1 - DEEP);
       ctx.drawImage(front, -camera * 1.15, Math.max(0, view.top));
       // Only where the level ends at the screen's edge, or they would float on the stone.
-      if (view.top + view.height <= H + 1) ctx.drawImage(bushes, -camera * 1.15, up);
+      if (view.top + view.height <= H + 1 && footLeaves > 0) {
+        ctx.globalAlpha = footLeaves;
+        ctx.drawImage(bushes, -camera * 1.15, Math.max(0, up));
+        ctx.globalAlpha = 1;
+      }
       ctx.fillStyle = ctx.createPattern(grain, 'repeat');
       ctx.fillRect(0, view.top, view.width, view.height);
     },
@@ -1049,7 +1066,7 @@ const art = (() => {
         }
         circle(ctx, mid + 24, cy, 13, hot, INK, 2);
         circle(ctx, mid + 24, cy, 4, INK);
-        if (p.jammed) { // held up on the Heavy Orb's ember, plain to see
+        if (p.jammed) { // held up on the Ember Orb's ember, plain to see
           const top = y + h, foot = p.floor - 30, ox = p.propX;
           glow(ctx, ox, (top + foot) / 2, 46, '255, 120, 60', 0.45);
           ctx.lineCap = 'round';
@@ -1392,7 +1409,7 @@ const art = (() => {
         const [x, y, w, h] = p.rect;
         if (p.lit) {
           const fading = p.left > 0; // only remembered now: it pales, and blinks before it goes
-          const gold = fading || vault.opened(); // golden light makes golden stone
+          const gold = fading || vault.has('lasting'); // golden light makes golden stone
           ctx.save();
           if (fading) {
             unseen(ctx, x, y, w, h, '255, 214, 130', time);
