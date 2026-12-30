@@ -3,12 +3,12 @@
 const POWER_INFO = {
   gather: { name: 'Gathering Light', what: 'Your light brings memory fragments home.', how: 'Throw it through a fragment, then call it back.' },
   lasting: { name: 'Lasting Light', what: 'Your light shines wider, and lit stairs stay two seconds longer.' },
-  warm: { name: 'Warm Light', what: 'Fire and ice can no longer harm your light.' },
+  warm: { name: 'Warm Light', what: 'Fire and ice cannot harm your light, and it melts ice.' },
   shield: { name: 'Shield Light', what: 'Shells, hides and horns stop at your light.' },
   still: { name: 'Still Light', what: 'Your light stops lifts and swinging blades.' },
-  banish: { name: 'Banishing Light', what: 'Shades that touch your light are destroyed.' },
+  banish: { name: 'Banishing Light', what: 'Shades that touch your light come apart into light.' },
   longArm: { name: 'Comet', what: 'The Ember Orb flies farther.' },
-  weight: { name: 'Meteor', what: 'The Ember Orb breaks every floor in its way.' },
+  weight: { name: 'Meteor', what: 'The Ember Orb breaks every cracked floor in its way.' },
   // Named but not yet in the game, this and the Memory Orb's.
   kindle: { name: 'Kindle', what: 'It burns through thick ice and old wood, and lights cold forges.', later: true },
   remember: { name: 'Remembrance', what: 'Where it rests, a ruined bridge or stair returns as it once was.' },

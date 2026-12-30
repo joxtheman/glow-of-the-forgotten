@@ -137,7 +137,6 @@ const objects = {
   exitOpen: false, // the way to the next level
 
   load() {
-    this.dropCarried(); // a level left behind keeps only what was saved
     this.switches = level.switches.map((rect, i) => ({ rect, pressed: false, still: level.stillSeals.includes(i) }));
     orbs.load();
     this.doors = level.doors.map((d) => ({ rect: d.rect, switchIndex: d.switchIndex, also: d.also, open: false, fromBehind: false,
@@ -688,9 +687,9 @@ const objects = {
   // once more, so start empty too) or, with no index, in all.
   resetFragments(from = 0) {
     if (from < 10) ceremony.forget(), opening.forget(); // the relic of a chapter being redone
+    if (from === 0) waking.forget(); // the orb waits to be found again
     vault.forget(); // its shrines stand in levels that are being shut or redone
     this.flights = [];
-    this.carried = [];
     for (let i = from; i < LEVELS.length; i++) {
       delete fragmentsFound[i];
       gate.forget(i);
@@ -702,7 +701,6 @@ const objects = {
   // `before` stops short: only the levels ahead of that one are finished.
   unlockAll(before = LEVELS.length) {
     this.flights = [];
-    this.carried = [];
     LEVELS.slice(0, before).forEach((data, i) => {
       if (data.fragments) fragmentsFound[i] = data.fragments.spots.map((_, spot) => spot);
       this.keepDoor(i);
@@ -711,35 +709,10 @@ const objects = {
     this.storeFragments();
   },
 
-  // Fragments picked up since the last save: counted, but lost with the hero.
-  carried: [], // { level, spot }
-
-  // What is remembered: everything found, less what is only being carried.
+  // What is remembered. A fragment is kept from the moment it is picked up:
+  // neither a fall nor leaving the level takes it back.
   storeFragments() {
-    const saved = {};
-    for (const [index, spots] of Object.entries(fragmentsFound)) {
-      saved[index] = spots.filter((spot) => !this.carried.some((c) => c.level === Number(index) && c.spot === spot));
-    }
-    try { localStorage.setItem(FRAGMENT_KEY, JSON.stringify(saved)); } catch {}
-  },
-
-  // A lamp or the door has them now. Says whether there was anything to save.
-  saveCarried() {
-    if (!this.carried.length) return false;
-    this.carried = [];
-    this.storeFragments();
-    return true;
-  },
-
-  // The hero died or walked away: they are back where they lay.
-  dropCarried() {
-    if (!this.carried.length) return;
-    for (const { level: index, spot } of this.carried) {
-      fragmentsFound[index] = (fragmentsFound[index] ?? []).filter((i) => i !== spot);
-    }
-    this.carried = [];
-    this.flights = [];
-    this.recalledAt = -Infinity;
+    try { localStorage.setItem(FRAGMENT_KEY, JSON.stringify(fragmentsFound)); } catch {}
   },
 
   hasFragment(spot) {
@@ -758,11 +731,11 @@ const objects = {
     return { x: b.x + b.facing * 24, y: b.y + 4, free: false };
   },
 
-  // Carried from the moment it is touched; safe only once saved.
+  // Saved the moment it is touched.
   take(i, x, y) {
     (fragmentsFound[level.index] ??= []).push(i);
     this.flights.push({ x, y, at: clock });
-    this.carried.push({ level: level.index, spot: i });
+    this.storeFragments();
     const { found, total } = this.fragmentCount(level.index);
     if (found === total) this.recalledAt = clock;
     sound.play(found === total ? 'memory' : 'checkpoint');

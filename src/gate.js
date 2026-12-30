@@ -39,7 +39,7 @@ const gate = {
     this.height = Math.min(236, this.floor - 14);
     this.block = [this.x + 72, -600, 30, this.floor + 600]; // the hero stands before the hollows
     level.solids.push(this.block);
-    Object.assign(this, { state: 'shut', t: 0, openFor: 0, quiet: false, toldAt: -Infinity, told: '', flights: [], threw: null, spoken: false, thrownFrom: 0, warning: 0 });
+    Object.assign(this, { state: 'shut', t: 0, openFor: 0, quiet: false, toldAt: -Infinity, told: '', flights: [], threw: null, spoken: false, greeted: false, thrownFrom: 0, warning: 0 });
     // A door once opened stays open. Its memory has been read, so not again.
     if (objects.doorOpened(level.index)) {
       objects.memoryFound = objects.revisit = true;
@@ -90,6 +90,11 @@ const gate = {
   },
 
   // Words already on screen are left as they are, so they never start over.
+  // When the way out shows, counted from the door standing open.
+  wayOutAt() {
+    return Math.max(GATE_ARROW, waking.lasts);
+  },
+
   say(told) {
     if (this.warning > 0 && this.told === told) return;
     this.told = told;
@@ -134,7 +139,6 @@ const gate = {
 
   // It flies as the orb would, along the arc that was shown.
   throwFragment({ point, velocity, slot }) {
-    objects.saveCarried(); // what the door is given stays found
     (slotsFilled[level.index] ??= []).push(slot);
     try { localStorage.setItem(SLOT_KEY, JSON.stringify(slotsFilled)); } catch {}
     const body = { r: ORB_FLY_RADIUS, ...orb.origin(), ...velocity };
@@ -175,7 +179,7 @@ const gate = {
         objects.memoryFound = true; // read out, and kept in Memories
         objects.keepEnding(level.index);
       }
-      if (this.openFor >= GATE_ARROW && !objects.exitOpen) objects.openExit();
+      if (this.openFor >= this.wayOutAt() && !objects.exitOpen) objects.openExit();
       return;
     }
     if (this.state === 'opening') {
@@ -214,6 +218,13 @@ const gate = {
       this.toldAt = -Infinity;
       return;
     }
+    // In the first level the door also speaks up by itself, once each time the
+    // hero walks up to it: nobody has met a door like it yet.
+    if (level.index === 0 && near && !this.greeted && !this.flights.length && this.filled().length < 3) {
+      this.greeted = true;
+      this.say(this.inHand() ? 'hint' : 'missing');
+    }
+    if (player.x < this.x - 3 * GATE_NEAR) this.greeted = false;
   },
 
   // ---------- Drawing, in world coordinates ----------

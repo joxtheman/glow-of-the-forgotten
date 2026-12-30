@@ -433,7 +433,6 @@ const menu = (() => {
   }
   // Into the Relic Room, from the level map.
   function enterRoom() {
-    objects.dropCarried();
     play();
     enterRelicRoom('menu');
   }
@@ -448,7 +447,6 @@ const menu = (() => {
   onClick('go-back', () => show('menu-levels')); // on the same page of the map
   onClick('stay', () => show('menu-pause'));
   onClick('leave', () => cross(() => {
-    objects.dropCarried(); // the counts on the menus show only what was saved
     show('menu-home');
   }));
   onClick('done-quit', () => cross(() => show('menu-home')));

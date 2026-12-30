@@ -19,3 +19,10 @@ const config = {
   orbRollFriction: 3000,
   recallSpeed: 1100,
 };
+
+// `?wake` plays as a new player would, to try the opening, and saves nothing.
+if (new URLSearchParams(location.search).has('wake')) {
+  const read = Storage.prototype.getItem;
+  Storage.prototype.getItem = function (key) { return /lang|sound|mute/i.test(key) ? read.call(this, key) : null; };
+  Storage.prototype.setItem = Storage.prototype.removeItem = () => {};
+}

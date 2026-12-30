@@ -1,0 +1,1200 @@
+// A prototype, in Level 1 only: the city has forgotten itself and stands grey,
+// its people turned to stone. The hero starts with empty hands, follows a
+// little girl made of light to the orb, and when the door opens the view goes
+// back down the whole road as it wakes.
+const waking = (() => {
+  const FOUND = 'glow-found-orb';
+  const ORB = { x: 1230, y: 420 };   // where it waits
+  // The glide back down the road: seconds after the door stands open.
+  const SET_OUT = 0.7, OUT = 7.5, REST = 2.6, BACK = 1.8;
+  const END = SET_OUT + OUT + REST + BACK;
+  // Townsfolk, standing where they were when the city forgot.
+  // Each has one thing left of what they forgot.
+  const PEOPLE = [
+    { x: 1180, name: 'Oren', line: 'I teach someone to light these. Who?' },
+    { x: 2560, name: 'Tilde', line: 'White flowers. Who wears them?' },
+    { x: 4105, name: 'Bruno', line: 'One small loaf extra. Every morning.' },
+    { x: 5000, name: 'Mara', line: 'I keep a lamp in the window. I don\'t know why.' },
+    { x: 5370, name: 'Nela', line: 'I fold boats. They\'re for somebody.' },
+  ];
+  // Level 1's hints: each belongs to one stretch of the road, known by where
+  // its sign stands. One shows at a time.
+  const AREA = {
+    40: [0, 300], 470: [390, 640], 1130: [1090, 1440], 1500: [1440, 1990], 2020: [1990, 2400],
+    2440: [2400, 3080], 3090: [3080, 3720], 3970: [3900, 4420], 4700: [4660, 5090], 5220: [5200, 5560],
+  };
+  const EARLY = [40, 470];  // those that make sense before the orb is found
+  const SLACK = 60;         // a step or two over the line changes nothing
+  // How far along the road each lesson is proven learnt. From then on that hint
+  // is gone, however often the hero walks back.
+  const LEARNT = {
+    40: 300, 470: 700, 1130: 1460, 1500: 1990, 2020: 2440,
+    2440: 2740, 3090: 3740, 3970: 4960, 4700: 5140, 5220: 5450,
+  };
+  // Level 2's, the same way.
+  const AREA_2 = {
+    40: [0, 300], 500: [400, 900], 1360: [1250, 2370], 2480: [2390, 2900],
+    3660: [3450, 4040], 4830: [4760, 5200],
+  };
+  const LEARNT_2 = { 40: 420, 500: 1000, 1360: 2430, 2480: 3200, 3660: 4770, 4830: 5220 };
+  const FOUNTAIN = { x: 5150, y: 440 };
+  // Chalk on the stone, under the road: a child's drawings.
+  const CHALK = [{ x: 180, art: 'home' }, { x: 1290, art: 'gift' }, { x: 2500, art: 'sky' }, { x: 4060, art: 'lamps' }, { x: 5080, art: 'one' }];
+  // Where the little girl shows herself, just ahead: her feet.
+  const GLIMPSES = [{ x: 390, y: 400 }, { x: 1230, y: 406 }, { x: 2350, y: 270 }, { x: 3550, y: 345 }, { x: 4640, y: 350 }];
+
+  let active = false, orbless = false, woken = false, began = false;
+  let foundAt = -Infinity, seen = [], rung = 0, burst = false;
+  let lit = [], far = 0, thrown = false;
+  // The hint on show (where its sign stands) and how solid it is.
+  let hint = null, hintAlpha = 0;
+  // Who is speaking, for how much longer and how solidly; who has been heard;
+  // and whose stone the orb was already resting on.
+  const SAY = 4;
+  let voice = { i: -1, left: 0, alpha: 0 }, heard = [], shone = [];
+
+  const here = () => level.index === 0 && !level.relic && !level.testRoom;
+  const found = () => { try { return !!localStorage.getItem(FOUND); } catch { return false; } };
+
+  const clamp = (v) => Math.max(0, Math.min(1, v));
+  const ease = (v) => { const k = clamp(v); return k * k * (3 - 2 * k); };
+  const mix = (a, b, k) => a + (b - a) * k;
+  const noise = (n) => { const v = Math.sin(n * 91.7 + 13.1) * 4375.5; return v - Math.floor(v); };
+
+  const origin = () => ({ x: gate.x + 100, y: gate.floor - 100 });
+  const opened = () => active && !woken && gate.state === 'open' && !gate.quiet;
+  const touring = () => opened() && gate.openFor < END;
+
+  // How far the colour has come from the door, in pixels.
+  function radius() {
+    if (woken || (gate.state === 'open' && gate.quiet)) return 1e6;
+    if (!opened()) return 0;
+    const t = gate.openFor;
+    if (t >= END) return 1e6;
+    return Math.min(t, SET_OUT) * 260 + ease((t - SET_OUT) / OUT) * (level.width + 200);
+  }
+  const reached = (x, y) => { const o = origin(); return Math.hypot(x - o.x, y - o.y) < radius(); };
+  // How fully something there has woken, 0 to 1.
+  const wakeAt = (x, y) => clamp((radius() - Math.hypot(x - origin().x, y - origin().y)) / 240);
+
+  function lamp() {
+    if (!active || orbless || player.dead || orb.state === 'broken') return null;
+    if (orb.state === 'held') return { x: player.x + player.w / 2, y: player.y + player.h / 2, r: 85, rests: false };
+    return { x: orb.x, y: orb.y, r: orb.state === 'resting' ? lightRadius() * 1.15 : 75, rests: orb.state === 'resting' };
+  }
+  const lampOn = (x, y) => { const l = lamp(); return l && l.rests ? clamp((l.r - Math.hypot(x - l.x, y - l.y)) / 45) : 0; };
+
+  // ---------- Small drawing helpers ----------
+  function disc(c, x, y, r, fill) {
+    c.fillStyle = fill;
+    c.beginPath();
+    c.arc(x, y, r, 0, Math.PI * 2);
+    c.fill();
+  }
+  function oval(c, x, y, rx, ry, fill, turn = 0) {
+    c.fillStyle = fill;
+    c.beginPath();
+    c.ellipse(x, y, rx, ry, turn, 0, Math.PI * 2);
+    c.fill();
+  }
+  function glow(c, x, y, r, rgb, alpha) {
+    const g = c.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(${rgb}, ${alpha})`);
+    g.addColorStop(1, `rgba(${rgb}, 0)`);
+    disc(c, x, y, r, g);
+  }
+  // A shape from a path written as SVG, which keeps the art readable.
+  function path(c, d, fill, stroke, width = 1) {
+    const p = new Path2D(d);
+    if (fill) { c.fillStyle = fill; c.fill(p); }
+    if (stroke) { c.strokeStyle = stroke; c.lineWidth = width; c.lineCap = c.lineJoin = 'round'; c.stroke(p); }
+  }
+  // A spare canvas, so a figure can be drawn whole and then faded or greyed.
+  function sheet(w, h, fine = 4) {
+    const canvas = document.createElement('canvas');
+    canvas.width = w * fine;
+    canvas.height = h * fine;
+    return { canvas, w, h, fine, ctx: canvas.getContext('2d') };
+  }
+  function fresh(s) {
+    s.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    s.ctx.globalCompositeOperation = 'source-over';
+    s.ctx.clearRect(0, 0, s.canvas.width, s.canvas.height);
+    s.ctx.setTransform(s.fine, 0, 0, s.fine, (s.w / 2) * s.fine, (s.h - 6) * s.fine); // feet at (0, 0)
+    return s.ctx;
+  }
+  const put = (c, s, x, y) => c.drawImage(s.canvas, x - s.w / 2, y - (s.h - 6), s.w, s.h);
+
+  // ---------- The little sister ----------
+  // Drawn as a real child is built: a head about a sixth of her height, small
+  // eyes under soft lids, hair in strands, and light and shade on her skin.
+  const ghost = sheet(110, 110, 8);
+  const shading = (c, x0, y0, x1, y1, ...stops) => {
+    const g = c.createLinearGradient(x0, y0, x1, y1);
+    stops.forEach((colour, i) => g.addColorStop(i / (stops.length - 1), colour));
+    return g;
+  };
+  function strands(c, n, from, to, colour, width, sway) {
+    for (let i = 0; i < n; i++) {
+      const k = i / (n - 1), drift = sway * (0.6 + noise(i + 3));
+      const at = (p) => [mix(p[0][0], p[1][0], k), mix(p[0][1], p[1][1], k)];
+      const [a, b, m, e] = [at(from), at(to[0]), at(to[1]), at(to[2])];
+      c.strokeStyle = colour;
+      c.lineWidth = width * (0.6 + noise(i) * 0.8);
+      c.beginPath();
+      c.moveTo(a[0], a[1]);
+      c.bezierCurveTo(b[0], b[1], m[0] + drift * 0.5, m[1], e[0] + drift, e[1] + noise(i + 9) * 5 - 2.5);
+      c.stroke();
+    }
+  }
+  function paintGirl(time) {
+    const c = fresh(ghost);
+    const sway = Math.sin(time * 1.7) * 2.2, lift = Math.sin(time * 2.3 + 1);
+    c.lineCap = c.lineJoin = 'round';
+    // Long hair behind her, lifting though there is no wind.
+    path(c, `M 0 -65 C -8 -64 -8 -55 -9 -49 C -11 -42 -15 -38 ${-19 + sway} -33 C -13 -34 -11 -33 ${-13 + sway} -29 C -7 -34 -5 -39 -4 -46 L 6 -49 C 8 -55 8 -65 0 -65 Z`,
+      shading(c, 0, -65, -14, -30, '#54719a', '#7c9cc4', 'rgba(150, 185, 220, 0.3)'));
+    strands(c, 16, [[-3, -64], [2, -62]], [[[-10, -60], [-6, -50]], [[-7, -44], [-5, -40]], [[-20, -31], [-9, -33]]], 'rgba(205, 228, 248, 0.55)', 0.35, sway);
+    // Slender legs, the knees just showing, and bare feet.
+    for (const [hip, knee, foot] of [[-2.6, -2.9, -3.4], [2.4, 3, 3.2]]) {
+      path(c, `M ${hip - 1.9} -20 C ${knee - 1.9} -13 ${knee - 1.6} -11 ${knee - 1.5} -9.5 C ${knee - 1.8} -6 ${foot - 1} -4 ${foot - 0.9} -1.8 C ${foot - 1.2} 0 ${foot} 0.4 ${foot + 2.6} 0.2 C ${foot + 3.6} -0.4 ${foot + 2} -1.4 ${foot + 1} -2 C ${foot + 0.9} -4.5 ${knee + 1.6} -6.5 ${knee + 1.4} -9.5 C ${knee + 1.7} -12 ${hip + 2.1} -15 ${hip + 1.9} -20 Z`,
+        shading(c, hip - 2, 0, hip + 2, 0, '#9dbbd8', '#dcebf6', '#b4cde4'));
+    }
+    // A simple summer dress: close at the shoulders, falling in folds.
+    const hem = `C ${-12 + sway} -16 ${-10 + sway} -17 -6.5 ${-14.5 + lift} Q -3 -17.5 0 ${-14 - lift} Q 3.5 -17.5 7 -15 Q 10 -17.5 ${12 + sway * 0.5} -16`;
+    path(c, `M -6.2 -48.4 C -5.8 -44 -4.6 -40 -4.6 -36.5 C -7 -30 -9 -23 ${-12.5 + sway} -17 ${hem} C 9 -24 7 -31 4.8 -36.5 C 5 -40 6 -44 6.4 -48.2 C 3 -50.6 -3 -50.6 -6.2 -48.4 Z`,
+      shading(c, -12, 0, 12, 0, '#8fb0d2', '#e6f2fb', '#bcd5ec', '#eef7ff', '#9cbbda'));
+    for (const [x0, x1, x2, dark] of [[-3, -6, -8.5, 1], [-0.5, -1.5, -2, 0], [2, 3, 4.5, 1], [3.6, 6.5, 9, 0]]) {
+      path(c, `M ${x0} -35.5 C ${x1} -29 ${x1} -23 ${x2 + sway * 0.6} -16`, null, dark ? 'rgba(84, 120, 160, 0.55)' : 'rgba(255, 255, 255, 0.7)', dark ? 1.1 : 0.7);
+    }
+    path(c, 'M -4.8 -37.4 Q 0 -35.4 5 -37.4 L 4.9 -35.6 Q 0 -33.6 -4.7 -35.6 Z', '#7597bd'); // sash
+    path(c, `M -4 -35.5 C -7 -32 -7.5 -28 ${-9 + sway} -24 M -3 -35.4 C -4 -31 -4 -28 ${-5 + sway} -25`, null, '#7597bd', 0.9);
+    // Neck, with the shadow of her chin on it.
+    path(c, 'M -1.3 -54 L -1.5 -49.6 Q 0.6 -47.8 2.8 -49.6 L 2.5 -54 Z', shading(c, 0, -54, 0, -49, '#8fabc9', '#d6e7f4'));
+    path(c, 'M -2.8 -49.9 Q 0.6 -46.6 4 -49.9', null, '#f4fbff', 0.9); // collar
+    // Her face, turned a little aside; a child's, so a touch large and round.
+    c.save();
+    c.translate(1, -53);
+    c.scale(1.12, 1.06);
+    c.translate(-1, 53);
+    const face = 'M -3.7 -59.5 C -4 -54.6 -1.4 -52.4 1.8 -52.2 C 4.6 -52.6 5.9 -55 5.8 -58 C 6.2 -62.5 4 -65 0.8 -65 C -2.2 -65 -3.5 -62.5 -3.6 -59.5 Z';
+    path(c, face, shading(c, -4, -62, 6, -54, '#a9c4de', '#e8f4fc', '#dbeaf6'));
+    for (const [x, wide] of [[0.1, 1.35], [3.9, 1.05]]) {
+      oval(c, x, -58.5, wide + 0.55, 1.05, 'rgba(110, 140, 180, 0.28)'); // the socket
+      path(c, `M ${x - wide} -58.2 Q ${x} -59.25 ${x + wide} -58.3 Q ${x} -57.5 ${x - wide} -58.2 Z`, '#f2f9ff');
+      disc(c, x + 0.15, -58.3, 0.66, '#2e4568');
+      disc(c, x + 0.32, -58.52, 0.17, '#ffffff');
+      path(c, `M ${x - wide - 0.2} -58.2 Q ${x} -59.45 ${x + wide + 0.15} -58.35`, null, '#3c567c', 0.42);
+      path(c, `M ${x - wide - 0.1} -60.2 Q ${x} -60.9 ${x + wide} -60.25`, null, 'rgba(80, 108, 146, 0.65)', 0.35);
+    }
+    path(c, 'M 2.3 -58 C 2.5 -56.9 3.3 -56.3 3 -55.9 Q 2.4 -55.6 1.8 -55.9', null, 'rgba(95, 125, 165, 0.75)', 0.35);
+    path(c, 'M 0.7 -54.5 Q 1.6 -55.1 2.3 -54.75 Q 3 -55.05 3.7 -54.55 Q 2.3 -54.05 0.7 -54.5 Z', '#93b0d0');
+    for (const x of [-1.6, 4.4]) oval(c, x, -55.8, 1.3, 0.9, 'rgba(150, 170, 215, 0.3)');
+    // Hair over her brow and down past one shoulder.
+    path(c, 'M 1.6 -65.6 C -2 -65.8 -5 -63 -4.9 -58 C -5 -54 -6 -50 -7 -46 C -4.6 -48 -3.2 -52 -3.2 -57 C -2.6 -61 -0.4 -63 1.6 -63.6 C 2.8 -61.6 4.6 -60.8 5.8 -59 C 6.8 -63 5 -65.6 1.6 -65.6 Z',
+      shading(c, -2, -66, -6, -46, '#6c89b2', '#8aa8cd', '#a9c6e2'));
+    strands(c, 11, [[0.6, -65], [2.2, -64.6]], [[[-5, -64.5], [-1, -63]], [[-4, -57], [-2.6, -59]], [[-8.5, -46], [-3.4, -52]]], 'rgba(215, 235, 252, 0.6)', 0.3, sway * 0.4);
+    strands(c, 5, [[2, -64.8], [3.2, -64.6]], [[[5, -64], [4.6, -63]], [[6, -61], [6, -59]], [[6.4, -54], [6.2, -52]]], 'rgba(120, 148, 188, 0.85)', 0.45, sway * 0.4);
+    c.restore();
+    // Her arms, bare below short sleeves, cupping the light to her chest.
+    for (const [shoulder, elbow, wrist] of [[[-5.8, -47.5], [-8.2, -38.5], [1, -39.6]], [[6, -47.3], [8.4, -39.5], [5, -40.2]]]) {
+      const d = `M ${shoulder} Q ${elbow[0] * 1.05} ${elbow[1] - 4} ${elbow} Q ${(elbow[0] + wrist[0]) / 2} ${elbow[1] + 1.2} ${wrist}`;
+      path(c, d, null, '#8aa9cb', 2.5);
+      path(c, d, null, '#dfeefa', 1.7);
+      const side = Math.sign(shoulder[0]), [x, y] = shoulder; // a short sleeve
+      path(c, `M ${x - side * 2} ${y - 1} Q ${x + side * 1.6} ${y - 0.8} ${x + side * 2.1} ${y + 3.6} L ${x - side * 0.4} ${y + 4.2} Z`, '#d3e6f6', '#9cbbda', 0.3);
+    }
+    for (const [x, turn] of [[1.8, 0.45], [4.4, -0.45]]) { // hands, with their fingers
+      oval(c, x, -39.4, 1.5, 1.05, '#e6f3fd', turn);
+      path(c, `M ${x - 0.9} -39 L ${x + 0.9} ${-39 + turn} M ${x - 0.7} -38.4 L ${x + 0.8} ${-38.4 + turn}`, null, '#90adcc', 0.25);
+    }
+    // She thins to nothing towards her feet.
+    c.globalCompositeOperation = 'destination-out';
+    c.fillStyle = shading(c, 0, -26, 0, 2, 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0.3)', 'rgba(0, 0, 0, 0.93)');
+    c.fillRect(-50, -26, 100, 40);
+  }
+
+  // `facing` turns her to look; y is where her feet would be.
+  function girl(c, x, y, alpha, time, facing = -1) {
+    if (alpha <= 0) return;
+    paintGirl(time);
+    c.save();
+    c.translate(x, y + Math.sin(time * 2.1) * 3 - 4);
+    glow(c, 0, -34, 62, '160, 205, 255', 0.34 * clamp(alpha));
+    c.scale(facing * 1.12, 1.12);
+    c.shadowColor = 'rgba(190, 228, 255, 0.95)';
+    c.shadowBlur = 14 * view.scale;
+    c.globalAlpha = clamp(alpha) * 0.84;
+    put(c, ghost, 0, 0);
+    c.shadowBlur = 0;
+    c.globalAlpha = clamp(alpha);
+    glow(c, 3, -41, 9, '255, 240, 200', 0.75);
+    disc(c, 3, -41, 1.5 + Math.sin(time * 6) * 0.2, '#fffdf2');
+    for (let i = 0; i < 9; i++) { // motes coming off her
+      const p = (time * 0.35 + i / 9) % 1;
+      disc(c, Math.sin(i * 2.7 + time) * (10 + p * 12) - p * 14, -4 - p * 52, 1.5 * (1 - p), `rgba(220, 240, 255, ${1 - p})`);
+    }
+    c.restore();
+  }
+
+  // ---------- The townsfolk ----------
+  const folk = sheet(100, 110);
+  const LINE = '#1a1f33';
+  function head(c, x, y, skin, eyes) {
+    path(c, `M ${x - 3} ${y + 7} L ${x - 3} ${y + 13} L ${x + 3} ${y + 13} L ${x + 3} ${y + 7} Z`, skin);
+    oval(c, x, y, 8.4, 9.4, skin);
+    c.strokeStyle = LINE;
+    c.lineWidth = 0.9;
+    c.stroke();
+    for (const dx of [-3, 3.2]) {
+      if (eyes) {
+        disc(c, x + dx, y - 0.6, 1.25, LINE);
+        disc(c, x + dx + 0.4, y - 1, 0.4, '#fff');
+      } else path(c, `M ${x + dx - 1.6} ${y - 0.4} Q ${x + dx} ${y + 0.8} ${x + dx + 1.6} ${y - 0.4}`, null, LINE, 0.9);
+      path(c, `M ${x + dx - 1.8} ${y - 3.6} Q ${x + dx} ${y - 4.6} ${x + dx + 1.8} ${y - 3.6}`, null, '#6b4a3c', 0.8);
+      oval(c, x + dx * 1.45, y + 2.6, 1.8, 1.1, 'rgba(220, 110, 100, 0.35)');
+    }
+    path(c, `M ${x + 0.4} ${y} Q ${x + 1.6} ${y + 2.4} ${x - 0.2} ${y + 2.8}`, null, 'rgba(120, 70, 50, 0.7)', 0.7);
+    path(c, eyes ? `M ${x - 2.6} ${y + 4.8} Q ${x} ${y + 7} ${x + 2.8} ${y + 4.8}` : `M ${x - 2} ${y + 5.6} L ${x + 2} ${y + 5.6}`, null, '#7a3b38', 1);
+  }
+  function legs(c, trousers, shoe, top) {
+    for (const x of [-5.5, 5.5]) {
+      path(c, `M ${x - 3.4} ${top} L ${x - 2.8} -3 L ${x + 2.8} -3 L ${x + 3.4} ${top} Z`, trousers, LINE);
+      path(c, `M ${x - 3.4} -4 Q ${x + 1} -5.5 ${x + 6} -2 L ${x + 6} 0 L ${x - 3.4} 0 Z`, shoe, LINE);
+    }
+  }
+  // An arm from the shoulder, through the elbow, to a hand.
+  function arm(c, sleeve, skin, [sx, sy], [ex, ey], [hx, hy]) {
+    path(c, `M ${sx} ${sy} Q ${ex} ${ey} ${hx} ${hy}`, null, LINE, 6.6);
+    path(c, `M ${sx} ${sy} Q ${ex} ${ey} ${hx} ${hy}`, null, sleeve, 5);
+    disc(c, hx, hy, 2.7, skin);
+  }
+  // The free arm: at rest, or up and waving by as much as `k`.
+  function freeArm(c, sleeve, skin, [sx, sy], rest, k, time) {
+    const hand = [mix(rest[0], 18 + Math.sin(time * 8) * 4, k), mix(rest[1], -54, k)];
+    const elbow = [mix((sx + rest[0]) / 2 + 3, 19, k), mix((sy + rest[1]) / 2, -38, k)];
+    arm(c, sleeve, skin, [sx, sy], elbow, hand);
+  }
+
+  // Each is drawn with feet at (0, 0), facing out; `w` is how much they wave.
+  const FOLK = {
+    Oren(c, eyes, w, time) { // the old lamp keeper: hat, long coat, cane and lantern
+      const coat = '#5b6248', skin = '#c98f6e', brass = '#b8863c';
+      path(c, 'M -19 -36 L -21 0', null, LINE, 3.6);
+      path(c, 'M -19 -36 L -21 0', null, '#8a6a45', 2);
+      for (const x of [-7, 7]) {
+        path(c, `M ${x - 4} -30 L ${x - 3.6} -16 L ${x + 3.6} -16 L ${x + 4} -30 Z`, '#3d3430', LINE);
+        path(c, `M ${x - 4.6} -19 L ${x + 4.6} -19 L ${x + 4} -4 L ${x + 8} -2 L ${x + 8} 0 L ${x - 4.4} 0 Z`, '#6b4a30', LINE);
+        path(c, `M ${x - 4.6} -15 L ${x + 4.6} -15`, null, '#8a6440', 1.4);
+      }
+      path(c, 'M -12 -58 Q 0 -63 12 -58 L 19 -13 L 6 -11 L 3 -44 L -3 -44 L -6 -11 L -19 -13 Z', coat, LINE);
+      path(c, 'M -6 -56 L 6 -56 L 5 -28 L -5 -28 Z', '#7a5c3e', LINE);
+      path(c, 'M -9 -30 L 9 -30', null, '#3a2a1e', 3);
+      path(c, 'M -2 -32 L 2 -32 L 2 -28 L -2 -28 Z', null, '#e8b86a', 1);
+      for (const y of [-44, -38]) disc(c, 0, y, 1.1, '#e8b86a');
+      path(c, 'M -12 -58 L -4 -44 L -5 -58 Z M 12 -58 L 4 -44 L 5 -58 Z', '#6f765a', LINE);
+      arm(c, coat, skin, [-10, -55], [-20, -50], [-19, -36]);
+      // Head, beard and the wide weather hat.
+      disc(c, 0, -68, 9.5, skin);
+      for (const x of [-3.4, 3.4]) {
+        if (eyes) disc(c, x, -69, 1.2, LINE);
+        else path(c, `M ${x - 1.7} -69 Q ${x} -67.6 ${x + 1.7} -69`, null, LINE, 0.9);
+        path(c, `M ${x - 2.6} -72.6 Q ${x} -74 ${x + 2.6} -72`, null, '#f1efe8', 2);
+      }
+      disc(c, 0, -65.5, 2, '#b9785a');
+      path(c, 'M -10 -67 Q -13 -53 -6 -49 Q -3 -44 0 -47 Q 3 -44 6 -49 Q 13 -53 10 -67 Q 6 -61 2.5 -63.5 Q 0 -60.5 -2.5 -63.5 Q -6 -61 -10 -67 Z', '#e8e6e0', LINE, 1);
+      path(c, 'M -4 -56 Q -3 -52 -4 -50 M 4 -56 Q 3 -52 4 -50 M 0 -57 L 0 -51', null, '#bdbab2', 0.8);
+      path(c, 'M -10 -74 Q -10 -86 0 -86 Q 10 -86 10 -74 Z', '#8d7c3a', LINE);
+      path(c, 'M -17 -71 Q -10 -77 0 -76.5 Q 10 -77 17 -71 Q 8 -73.5 0 -73 Q -8 -73.5 -17 -71 Z', '#a5924a', LINE);
+      path(c, 'M -9.6 -77.5 Q 0 -80 9.6 -77.5', null, '#5e5226', 2);
+      // The lantern arm: held out, and raised high to whoever woke him.
+      const up = -w * (12 + Math.sin(time * 4) * 3);
+      arm(c, coat, skin, [10, -55], [21, -48 + up * 0.5], [28.5, -60.5 + up]);
+      c.save();
+      c.translate(0, up);
+      if (eyes) {
+        const g = c.createRadialGradient(29, -42, 0, 29, -42, 20);
+        g.addColorStop(0, 'rgba(255, 196, 96, 0.7)');
+        g.addColorStop(1, 'rgba(255, 180, 80, 0)');
+        c.fillStyle = g;
+        c.fillRect(9, -62, 40, 40);
+      }
+      path(c, 'M 23 -52 Q 29 -63 35 -52', null, LINE, 1.4);
+      path(c, 'M 24 -52 L 34 -52 L 32 -48 L 26 -48 Z', brass, LINE);
+      path(c, 'M 25 -48 Q 21 -42 25 -35 L 33 -35 Q 37 -42 33 -48 Z', eyes ? '#ffd77a' : '#5d6474', LINE);
+      if (eyes) path(c, 'M 29 -46 Q 32.5 -40 29 -37.5 Q 25.5 -40 29 -46 Z', '#fff5cf');
+      path(c, 'M 27 -48 Q 25 -41.5 27 -35 M 31 -48 Q 33 -41.5 31 -35', null, '#8a6428', 0.9);
+      path(c, 'M 23 -35 L 35 -35 L 34 -31 L 24 -31 Z', brass, LINE);
+      c.restore();
+    },
+    Tilde(c, eyes, w, time) { // on her way back from the flower stall
+      legs(c, '#8a5f4a', '#3b2b26', -12);
+      path(c, 'M -9 -44 Q 0 -48 9 -44 L 7 -30 Q 14 -18 17 -8 Q 0 -3 -17 -8 Q -14 -18 -7 -30 Z', '#a8495f', LINE);
+      path(c, 'M -5 -28 L -9 -9 M 3 -28 L 5 -7', null, '#7d3146', 1.2);
+      head(c, 0, -55, '#f0c4a2', eyes);
+      path(c, 'M -10 -52 Q -13 -68 0 -68 Q 13 -68 10 -52 Q 9 -61 3 -62 Q -5 -60 -8 -58 Z', '#e8c069', LINE);
+      path(c, 'M -8.6 -58 Q -6 -63 -1 -62 M 8.6 -58 Q 8 -62 4 -62.5', null, '#7a4a2c', 2);
+      path(c, 'M -10 -45 Q 0 -39 10 -45 L 6 -36 L 0 -31 L -6 -36 Z', '#3f7f7a', LINE);
+      arm(c, '#a8495f', '#f0c4a2', [-9, -42], [-17, -33], [-12, -25]);
+      path(c, 'M -20 -23 Q -13 -34 -6 -23', null, '#7a5a34', 1.8);
+      path(c, 'M -21 -23 L -5 -23 L -8 -12 L -18 -12 Z', '#b88a4e', LINE);
+      path(c, 'M -19 -19 L -7 -19 M -18 -16 L -8 -16', null, '#7a5a34', 0.9);
+      for (const [x, y, hue] of [[-17, -25, '#f2a3b8'], [-13, -27, '#fff0a8'], [-9, -25, '#b9c8ff']]) disc(c, x, y, 2.6, hue);
+      freeArm(c, '#a8495f', '#f0c4a2', [9, -42], [11, -25], w, time);
+    },
+    Bruno(c, eyes, w, time) { // the baker
+      legs(c, '#4a4350', '#2b2320', -18);
+      path(c, 'M -13 -45 Q 0 -51 13 -45 Q 18 -30 14 -14 Q 0 -10 -14 -14 Q -18 -30 -13 -45 Z', '#b56a43', LINE);
+      path(c, 'M -8 -40 L 8 -40 L 11 -12 Q 0 -9 -11 -12 Z', '#efe8da', LINE);
+      path(c, 'M -8 -40 L -11 -47 M 8 -40 L 11 -47 M -10 -29 L 10 -29', null, '#c9bfae', 1.4);
+      arm(c, '#b56a43', '#e8b48c', [-12, -42], [-20, -28], [-8, -27]);
+      head(c, 0, -58, '#e8b48c', eyes);
+      path(c, 'M -5 -54.5 Q -2.5 -57.5 0 -55 Q 2.5 -57.5 5.4 -54.5 Q 2.5 -53.4 0 -54.2 Q -2.5 -53.4 -5 -54.5 Z', '#5c3a28');
+      path(c, 'M -9 -65 Q -16 -70 -9 -76 Q -8 -83 0 -80 Q 9 -83 10 -76 Q 16 -70 9 -65 Z', '#f6f2ea', LINE);
+      oval(c, -2, -26, 12, 5.4, '#d9a05a', -0.18);
+      path(c, 'M -8 -28 L -5 -24 M -2 -29 L 1 -25 M 4 -30 L 7 -26', null, '#a86f34', 1.2);
+      freeArm(c, '#b56a43', '#e8b48c', [12, -42], [9, -24], w, time);
+    },
+    Mara(c, eyes, w, time) { // who kept a lantern lit
+      legs(c, '#31405c', '#2b2320', -12);
+      path(c, 'M -13 -50 Q -16 -35 -9 -33 Q -14 -46 -6 -62 Z M 13 -50 Q 15 -35 9 -33 Q 14 -46 6 -62 Z', '#5b3524');
+      path(c, 'M -9 -46 Q 0 -50 9 -46 L 7 -32 L 15 -7 Q 0 -3 -15 -7 L -7 -32 Z', '#3f7a78', LINE);
+      path(c, 'M -7 -32 L 7 -32 M -12 -13 Q 0 -9 12 -13', null, '#e0b45c', 1.6);
+      head(c, 0, -58, '#c98e6c', eyes);
+      disc(c, 0, -71, 5, '#5b3524');
+      path(c, 'M -9 -56 Q -12 -70 0 -69 Q 12 -70 9 -56 Q 6 -65 0 -63 Q -5 -59 -9 -56 Z', '#5b3524', LINE);
+      arm(c, '#3f7a78', '#c98e6c', [-9, -44], [-16, -35], [-16, -28]);
+      path(c, 'M -16 -28 L -16 -24', null, LINE, 1);
+      if (eyes) glow(c, -16, -18, 16, '255, 200, 110', 0.75);
+      path(c, 'M -20 -23 L -12 -23 L -13 -13 L -19 -13 Z', eyes ? '#ffd77a' : '#8a8f9c', LINE);
+      path(c, 'M -21 -23 L -16 -27 L -11 -23 Z', '#4a3a2c', LINE);
+      freeArm(c, '#3f7a78', '#c98e6c', [9, -44], [10, -26], w, time);
+    },
+    Nela(c, eyes, w, time) { // a friend of the little girl's, still holding a paper boat
+      legs(c, '#f0c4a2', '#7a3b38', -12);
+      path(c, 'M -7 -32 Q 0 -35 7 -32 L 12 -9 Q 0 -5 -12 -9 Z', '#e0a53f', LINE);
+      path(c, 'M -9 -16 Q 0 -13 9 -16', null, '#a86f22', 1.4);
+      arm(c, '#e0a53f', '#f0c4a2', [-7, -29], [-13, -23], [-5, -19]);
+      for (const side of [-1, 1]) {
+        oval(c, side * 11.5, -37, 3.4, 7, '#3d2a22', -side * 0.45);
+        disc(c, side * 9.4, -42, 2, '#d9556a');
+      }
+      head(c, 0, -43, '#f0c4a2', eyes);
+      path(c, 'M -9 -43 Q -11 -55 0 -54 Q 11 -55 9 -43 Q 7 -50 2 -49 Q -2 -46 -6 -48 Z', '#3d2a22', LINE);
+      path(c, 'M -10 -20 L 6 -20 L 2 -14 L -6 -14 Z M -5 -20 L -2 -27 L 1 -20 Z', '#f4f1e6', LINE, 0.8);
+      freeArm(c, '#e0a53f', '#f0c4a2', [7, -29], [6, -18], w, time);
+    },
+  };
+
+  function person(c, { x, name }, i, time) {
+    // Awake once the door is open, or for as long as the orb rests by them.
+    const city = wakeAt(x, 400), k = Math.max(city, lit[i] ?? 0), awake = k > 0.35;
+    // They wave for a while at whoever woke the city.
+    const greet = city <= 0.35 || woken ? 0 : city < 1 ? clamp((city - 0.5) * 2) : clamp(Math.sin(time * 0.5 + x) * 3);
+    const f = fresh(folk);
+    f.save();
+    f.translate(0, awake ? Math.sin(time * 2 + x) * 0.5 : 0);
+    FOLK[name](f, awake, greet, time);
+    f.restore();
+    if (k < 1) { // turned to stone, until the colour reaches them
+      f.globalCompositeOperation = 'source-atop';
+      f.fillStyle = `rgba(104, 110, 126, ${0.9 * (1 - k)})`;
+      f.fillRect(-50, -104, 100, 120);
+      f.strokeStyle = `rgba(30, 34, 48, ${0.7 * (1 - k)})`;
+      f.lineWidth = 0.7;
+      f.stroke(new Path2D('M -6 -40 L -2 -33 L -5 -26 L 0 -19 M 7 -30 L 3 -24 L 6 -18 M -3 -8 L 1 -13'));
+    }
+    oval(c, x, 440, 19, 3.5, 'rgba(0, 0, 0, 0.35)'); // shadow under their feet
+    if (awake) glow(c, x, 404, 56, '255, 205, 130', 0.3 * k);
+    put(c, folk, x, 440);
+  }
+
+  // A sleeper wakes and speaks when the orb comes to rest on them, not merely
+  // near: each new throw that lands there brings the words again.
+  const TALL = { Oren: 90, Nela: 60 };
+  const resting = (p) => !orbless && !player.dead && orb.state === 'resting'
+    && Math.abs(orb.x - p.x) < 28 && orb.y < 448 && orb.y > 440 - (TALL[p.name] ?? 76) - 8;
+  function talk() {
+    const mid = player.x + player.w / 2;
+    // The words never stand in the hero's way, and wait until there is room.
+    const p = PEOPLE[voice.i];
+    const covering = p && Math.abs(p.x - mid) < 135 && player.y < 358 && player.y + player.h > 262;
+    if (!covering) voice.left = Math.max(0, voice.left - STEP);
+    // Gone before it was read: they will say it next time. A throw can wake
+    // them from as far as the orb flies, so only going beyond that counts.
+    if (p && voice.left > 0 && Math.abs(p.x - mid) > config.throwRange + 60) {
+      if (voice.left > SAY - 1.5) heard[voice.i] = false;
+      voice.left = 0;
+      voice.i = -1;
+    }
+    const wanted = voice.left > 0 && !covering && !touring() ? 1 : 0;
+    voice.alpha = clamp(voice.alpha + (wanted ? STEP * 4 : -STEP * 6));
+  }
+
+  // Before it wakes, the stone answers a light that comes near: a slow warm
+  // heartbeat inside it, and sparks that leave the orb for its chest.
+  function stir(c, { x }, i, time) {
+    const l = lamp();
+    if (!l || heard[i] || touring() || wakeAt(x, 400) > 0) return;
+    const near = clamp((190 - Math.hypot(x - l.x, 410 - l.y)) / 90) * (1 - (lit[i] ?? 0));
+    if (near <= 0) return;
+    const beat = Math.max(0, Math.sin(time * 4.2)) ** 3, y = i === 0 ? 398 : 411; // Oren stands taller
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    const r = 20 + 16 * beat, g = c.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(255, 196, 96, ${(0.45 + 0.4 * beat) * near})`);
+    g.addColorStop(1, 'rgba(255, 170, 70, 0)');
+    c.fillStyle = g;
+    c.fillRect(x - r, y - r, r * 2, r * 2);
+    for (let n = 0; n < 7; n++) {
+      const u = (time * 0.55 + n / 7) % 1;
+      const sx = l.x + (x - l.x) * u, sy = l.y + (y - l.y) * u - Math.sin(u * Math.PI) * (18 + (n % 3) * 9);
+      c.fillStyle = `rgba(255, 224, 150, ${Math.sin(u * Math.PI) * near})`;
+      c.beginPath();
+      c.arc(sx, sy, 2.2, 0, Math.PI * 2);
+      c.fill();
+    }
+    c.restore();
+  }
+
+  // What a sleeper says: a small warm bubble, one at a time.
+  function speech(c) {
+    const who = PEOPLE[voice.i];
+    if (!who || voice.alpha <= 0) return;
+    plate(c, [who.name, t(who.line)], who.x, who.name === 'Nela' ? 368 : who.name === 'Oren' ? 336 : 348, voice.alpha, true);
+  }
+
+  // Words in a frame: warm for a voice, cut stone for a hint. (x, y) is the
+  // middle of its lower edge.
+  function plate(c, lines, x, y, alpha, voice) {
+    c.save();
+    c.globalAlpha = alpha;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    const body = voice ? 'italic 15px Georgia, serif' : '15px Georgia, serif';
+    const rows = [];
+    c.font = body;
+    for (const [i, text] of lines.entries()) {
+      if (voice && !i) { rows.push({ text, name: true }); continue; }
+      let row = '';
+      for (const word of text.split(' ')) {
+        if (row && c.measureText(row + ' ' + word).width > 210) { rows.push({ text: row }); row = word; }
+        else row = row ? row + ' ' + word : word;
+      }
+      rows.push({ text: row });
+    }
+    const wide = Math.max(...rows.map((r) => c.measureText(r.text).width)) + 26, tall = rows.length * 19 + 14;
+    const left = x - wide / 2, top = y - tall;
+    c.beginPath();
+    c.moveTo(left + 9, top);
+    c.arcTo(left + wide, top, left + wide, y, 9);
+    c.arcTo(left + wide, y, left, y, 9);
+    if (voice) { c.lineTo(x + 7, y); c.lineTo(x, y + 8); c.lineTo(x - 7, y); }
+    c.arcTo(left, y, left, top, 9);
+    c.arcTo(left, top, left + wide, top, 9);
+    c.closePath();
+    // A voice sits in a solid bubble; a hint is faint stone the scene shows through.
+    c.fillStyle = voice ? 'rgba(52, 34, 30, 0.93)' : 'rgba(30, 36, 56, 0.38)';
+    c.fill();
+    c.lineWidth = 1.5;
+    c.strokeStyle = voice ? '#e0b45c' : 'rgba(150, 160, 190, 0.45)';
+    c.stroke();
+    rows.forEach((r, i) => {
+      c.font = r.name ? 'bold 12px Georgia, serif' : body;
+      c.fillStyle = r.name ? '#e0b45c' : voice ? '#ffeccb' : '#e9e4d2';
+      if (!voice) { c.shadowColor = 'rgba(8, 10, 22, 0.95)'; c.shadowBlur = 4 * view.scale; } // readable over anything
+      c.fillText(r.text, x, top + 17 + i * 19);
+    });
+    c.restore();
+  }
+
+  // Which hint belongs to where the hero is. The one on show keeps its place
+  // until they are well outside its area, or have gone far past it for good.
+  function steer() {
+    const mid = player.x + player.w / 2;
+    if (player.grounded && !player.dead) far = Math.max(far, mid);
+    const second = level.index === 1;
+    const areas = second ? AREA_2 : AREA, proof = second ? LEARNT_2 : LEARNT;
+    const learnt = (at) => far >= proof[at] && !(!second && at === 1130 && !heard.some(Boolean));
+    const fits = (at, slack) => at !== null && mid >= areas[at][0] - slack && mid <= areas[at][1] + slack
+      && !learnt(at) && (!orbless || EARLY.includes(at));
+    let wanted = hint;
+    if (!fits(hint, SLACK)) wanted = Object.keys(areas).map(Number).find((at) => fits(at, 0)) ?? null;
+    if (wanted !== hint) {
+      // The old one fades right out before the next comes in.
+      hintAlpha = clamp(hintAlpha - STEP * 5);
+      if (hintAlpha === 0) hint = wanted;
+    } else hintAlpha = clamp(hintAlpha + (hint === null ? -1 : 1) * STEP * 4);
+  }
+
+  // The one hint, its lines together on one stone.
+  function hints(c) {
+    if (touring() || voice.alpha > 0.05) return; // one voice at a time
+    if (level.index === 1 ? read : woken) return; // passed before: nothing left to teach
+    if (hint === null || hintAlpha <= 0) return;
+    if (level.index === 1) {
+      // Lines that share a sign are one sentence. They wait while she is there.
+      const signs = level.signs.filter((sign) => sign.x === hint);
+      const seen = hintAlpha * (word && !word.done ? 1 - presence() : 1);
+      if (signs.length && seen > 0) {
+        plate(c, [signs.map((sign) => t(sign.text)).join(' ')], hint + 90, Math.max(...signs.map((sign) => sign.y)) + 6, seen, false);
+      }
+      return;
+    }
+    // How to throw is told on a stone only until the first throw.
+    const throwing = level.signs.find((s) => s.text.startsWith('Click to throw'));
+    const lesson = thrown ? [] : [t((menu.touch && throwing.touch) || throwing.text)];
+    // The first sleeper's stone stays until someone is woken: walking or
+    // jumping about never trades it for another.
+    if (hint === 1130 && !heard.some(Boolean)) {
+      plate(c, [t('Something stirs in the stone. Rest your light upon it.'), ...lesson], PEOPLE[0].x, 330, hintAlpha, false);
+      return;
+    }
+    const signs = level.signs.filter((sign) => sign.x === hint && sign !== throwing);
+    if (!signs.length) return;
+    const lines = signs.map((sign) => t((menu.touch && sign.touch) || sign.text));
+    if (hint === 1130) lines.push(...lesson);
+    plate(c, lines, hint + 90, Math.max(...signs.map((sign) => sign.y)) + 6, hintAlpha, false);
+  }
+
+  // ---------- Chalk drawings ----------
+  // Lines are wobbly and laid twice, as a small hand with a stick of chalk does.
+  function stroke(c, points, colour, seed) {
+    for (let pass = 0; pass < 2; pass++) {
+      c.strokeStyle = colour;
+      c.lineWidth = pass ? 0.8 : 1.9;
+      c.globalAlpha = pass ? 0.55 : 0.85;
+      c.beginPath();
+      let n = seed + pass * 31;
+      points.forEach(([x, y], i) => {
+        const jx = (noise(n++) - 0.5) * 1.8, jy = (noise(n++) - 0.5) * 1.8;
+        if (!i) return c.moveTo(x + jx, y + jy);
+        const [px, py] = points[i - 1];
+        c.quadraticCurveTo((px + x) / 2 + (noise(n++) - 0.5) * 3.4, (py + y) / 2 + (noise(n++) - 0.5) * 3.4, x + jx, y + jy);
+      });
+      c.stroke();
+    }
+    c.globalAlpha = 1;
+  }
+  const ring = (x, y, r, from = 0, to = Math.PI * 2) =>
+    Array.from({ length: 11 }, (_, i) => [x + Math.cos(mix(from, to, i / 10)) * r, y + Math.sin(mix(from, to, i / 10)) * r]);
+
+  function child(c, x, y, tall, colour, seed, dress) {
+    const neck = y - tall + 11;
+    stroke(c, ring(x, y - tall + 5, 5.5), colour, seed);
+    for (const dx of [-2, 2]) stroke(c, [[x + dx, y - tall + 4], [x + dx, y - tall + 5]], colour, seed + 3 + dx);
+    stroke(c, ring(x, y - tall + 6, 2.6, 0.5, 2.6), colour, seed + 7);
+    if (dress) {
+      stroke(c, [[x, neck], [x - 8, y - 9], [x + 8, y - 9], [x, neck]], colour, seed + 9);
+      for (const side of [-1, 1]) stroke(c, [[x + side * 4, y - tall + 2], [x + side * 10, y - tall + 9]], colour, seed + 11 + side);
+      stroke(c, [[x - 3, y - 9], [x - 4, y]], colour, seed + 13);
+      stroke(c, [[x + 3, y - 9], [x + 4, y]], colour, seed + 15);
+    } else {
+      stroke(c, [[x, neck], [x, y - 10]], colour, seed + 9);
+      stroke(c, [[x - 6, y], [x, y - 10], [x + 6, y]], colour, seed + 13);
+    }
+  }
+
+  function chalk(c, { x, art }) {
+    const k = Math.max(wakeAt(x, 480), lampOn(x, 480)), y = 505;
+    const tone = (rgb) => {
+      const [r, g, b] = rgb;
+      return `rgb(${mix(212, r, k) | 0}, ${mix(216, g, k) | 0}, ${mix(228, b, k) | 0})`;
+    };
+    const white = tone([255, 250, 235]), pink = tone([255, 140, 170]), blue = tone([120, 200, 255]);
+    const gold = tone([255, 214, 90]), green = tone([140, 225, 140]);
+    const hands = (a, b, high, seed) => stroke(c, [[a, y - high], [(a + b) / 2, y - high + 3], [b, y - high]], white, seed);
+    const rays = (sx, sy, r, n, seed) => {
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        stroke(c, [[sx + Math.cos(a) * (r + 3), sy + Math.sin(a) * (r + 3)], [sx + Math.cos(a) * (r + 8), sy + Math.sin(a) * (r + 8)]], gold, seed + i);
+      }
+    };
+    c.save();
+    c.lineCap = c.lineJoin = 'round';
+    c.translate(x, 0);
+    stroke(c, [[-58, y + 2], [-18, y], [22, y + 3], [58, y + 1]], green, 5);
+    if (art === 'home') { // the two of them, and where they lived
+      stroke(c, [[-52, y], [-52, y - 28], [-18, y - 28], [-18, y]], white, 11);
+      stroke(c, [[-56, y - 27], [-35, y - 46], [-14, y - 27]], pink, 12);
+      stroke(c, [[-40, y], [-40, y - 14], [-31, y - 14], [-31, y]], blue, 13);
+      stroke(c, ring(-25, y - 20, 3.5), gold, 14);
+      child(c, 8, y, 36, blue, 20, false);
+      child(c, 32, y, 28, pink, 40, true);
+      hands(8, 32, 20, 60);
+      stroke(c, ring(48, y - 44, 6), gold, 70);
+      rays(48, y - 44, 6, 8, 71);
+    } else if (art === 'gift') { // she holds out a light to him
+      child(c, -30, y, 30, pink, 100, true);
+      child(c, 28, y, 38, blue, 120, false);
+      stroke(c, ring(-2, y - 24, 7), gold, 140);
+      rays(-2, y - 24, 7, 7, 141);
+      stroke(c, [[-30, y - 20], [-12, y - 23]], white, 150);
+      stroke(c, [[28, y - 22], [9, y - 24]], white, 151);
+    } else if (art === 'sky') { // the moon, stars and a kite
+      stroke(c, ring(-34, y - 32, 12, 0.9, 5.4), gold, 200);
+      stroke(c, ring(-28, y - 32, 9, 1.3, 5), gold, 201);
+      for (const [i, sx, sy] of [[0, -8, 44], [1, 8, 30], [2, -16, 16]]) {
+        stroke(c, [[sx - 4, y - sy], [sx + 4, y - sy]], white, 210 + i);
+        stroke(c, [[sx, y - sy - 4], [sx, y - sy + 4]], white, 220 + i);
+      }
+      stroke(c, [[34, y - 50], [46, y - 36], [34, y - 22], [22, y - 36], [34, y - 50], [34, y - 22]], pink, 230);
+      stroke(c, [[34, y - 22], [26, y - 14], [36, y - 8], [24, y - 1]], blue, 231);
+    } else if (art === 'lamps') { // someone tall with a long taper, lighting them
+      for (const [i, lx] of [[0, -44], [1, 40]]) {
+        stroke(c, [[lx, y], [lx, y - 36]], blue, 300 + i);
+        stroke(c, [[lx - 5, y - 36], [lx + 5, y - 36], [lx + 4, y - 46], [lx - 4, y - 46], [lx - 5, y - 36]], gold, 310 + i);
+      }
+      child(c, 0, y, 42, white, 320, false);
+      stroke(c, [[0, y - 22], [18, y - 34], [38, y - 44]], white, 340);
+      child(c, -18, y, 24, pink, 360, true);
+    } else { // one of the two is only half there
+      child(c, -12, y, 36, blue, 400, false);
+      c.setLineDash([2.5, 4]);
+      child(c, 16, y, 28, pink, 420, true);
+      hands(-12, 16, 20, 440);
+      c.setLineDash([]);
+      stroke(c, [[38, y - 40], [42, y - 45], [46, y - 40], [38, y - 30], [30, y - 40], [34, y - 45], [38, y - 40]], pink, 450);
+    }
+    c.restore();
+  }
+
+  // ---------- The waking world ----------
+  function fountain(c, time) {
+    const { x, y } = FOUNTAIN, runs = reached(x, y - 30);
+    c.save();
+    c.translate(x, y);
+    const stone = runs ? '#97a0bd' : '#5a5e6a', dark = runs ? '#6b7392' : '#474b56';
+    path(c, 'M -36 -16 L 36 -16 L 30 0 L -30 0 Z', stone, LINE, 2);
+    path(c, 'M -40 -20 L 40 -20 L 40 -15 L -40 -15 Z', stone, LINE, 1.6);
+    path(c, 'M -5 -20 Q -9 -34 -4 -46 L 4 -46 Q 9 -34 5 -20 Z', dark, LINE, 1.6);
+    path(c, 'M -18 -52 L 18 -52 Q 12 -43 0 -43 Q -12 -43 -18 -52 Z', stone, LINE, 1.6);
+    path(c, 'M -20 -8 Q -10 -4 0 -8 Q 10 -4 20 -8', null, dark, 1.6);
+    if (runs) {
+      glow(c, 0, -40, 68, '150, 225, 255', 0.3);
+      for (let i = 0; i < 34; i++) {
+        const p = (time * 0.9 + i / 34) % 1, side = i % 2 ? 1 : -1, far = 16 + (i % 3) * 7;
+        disc(c, side * p * far, -58 - Math.sin(p * Math.PI) * 24 + p * p * 40, 1.8, `rgba(200, 242, 255, ${1 - p * 0.6})`);
+      }
+      path(c, 'M -37 -18 L 37 -18', null, 'rgba(140, 220, 255, 0.9)', 3);
+    }
+    c.restore();
+  }
+
+  // Flowers come up along the tops of the road behind the colour.
+  function flowers(c, camera, time) {
+    let n = 0;
+    for (const [x, y, w, h] of level.solids) {
+      if (y < 100 || h < 30 || w < 60) continue;
+      for (let at = x + 14; at < x + w - 10; at += 31) {
+        n++;
+        const fx = at + noise(n) * 16;
+        if (fx < camera - 20 || fx > camera + view.width + 20) continue;
+        const k = ease(wakeAt(fx, y));
+        if (k <= 0 || noise(n + 7) < 0.25) continue;
+        const tall = (7 + noise(n + 1) * 11) * k, bend = Math.sin(time * 1.6 + n) * 2;
+        c.strokeStyle = '#4f9b63';
+        c.lineWidth = 1.4;
+        c.beginPath();
+        c.moveTo(fx, y);
+        c.quadraticCurveTo(fx - 2, y - tall * 0.6, fx + bend, y - tall);
+        c.stroke();
+        const colour = ['#ff9db8', '#ffd86b', '#a9bcff', '#fff4e0'][n % 4];
+        for (let p = 0; p < 5; p++) {
+          const a = (p / 5) * Math.PI * 2 + n;
+          disc(c, fx + bend + Math.cos(a) * 2.6 * k, y - tall + Math.sin(a) * 2.6 * k, 2.1 * k, colour);
+        }
+        disc(c, fx + bend, y - tall, 1.4 * k, '#c9741f');
+      }
+    }
+  }
+
+  // Paper lanterns that rise from each of them once they remember.
+  function lanterns(c, time) {
+    c.save();
+    for (const [n, p] of PEOPLE.entries()) {
+      const k = wakeAt(p.x, 400);
+      if (k <= 0) continue;
+      for (let i = 0; i < 3; i++) {
+        const up = (time * (0.045 + 0.012 * i) + noise(n * 3 + i)) % 1;
+        const x = p.x + (i - 1) * 34 + Math.sin(time * 0.8 + n + i * 2) * 9, y = 360 - up * 340;
+        c.globalAlpha = k * Math.sin(up * Math.PI);
+        glow(c, x, y, 17, '255, 185, 100', 0.55);
+        path(c, `M ${x - 5} ${y - 6} Q ${x} ${y - 10} ${x + 5} ${y - 6} L ${x + 3.4} ${y + 5} L ${x - 3.4} ${y + 5} Z`, '#ffc46b', '#c9741f', 0.8);
+        disc(c, x, y + 2, 1.6, '#fff6d8');
+      }
+    }
+    c.restore();
+  }
+
+  // The grey lies over sky, roofs and stone; colour opens in it from the door.
+  function edge(c, r, time) {
+    const o = origin(), bumps = 140;
+    for (let i = 0; i <= bumps; i++) {
+      const a = (i / bumps) * Math.PI * 2;
+      const at = Math.max(0, r + Math.sin(a * 23 + time * 4) * 7 + Math.sin(a * 11 - time * 2.5) * 10);
+      c[i ? 'lineTo' : 'moveTo'](o.x + Math.cos(a) * at, o.y + Math.sin(a) * at);
+    }
+    c.closePath();
+  }
+  function veil(c, camera, up, time) {
+    const r = radius(), o = origin();
+    if (r > level.width + 600) return;
+    const x = camera - 4, y = view.top - up - 4, w = view.width + 8, h = view.height + 8;
+    c.save();
+    c.beginPath();
+    c.rect(x, y, w, h);
+    if (r > 0) edge(c, r, time);
+    c.clip('evenodd');
+    const l = r > 0 ? null : lamp();
+    const grey = (rgb, alpha) => {
+      if (!l) return `rgba(${rgb}, ${alpha})`;
+      const g = c.createRadialGradient(l.x, l.y, l.r * 0.45, l.x, l.y, l.r * 1.15);
+      g.addColorStop(0, `rgba(${rgb}, 0)`);
+      g.addColorStop(1, `rgba(${rgb}, ${alpha})`);
+      return g;
+    };
+    c.globalCompositeOperation = 'saturation';
+    c.fillStyle = grey('128, 128, 128', 0.94);
+    c.fillRect(x, y, w, h);
+    c.globalCompositeOperation = 'source-over';
+    c.fillStyle = grey('14, 18, 34', 0.24);
+    c.fillRect(x, y, w, h);
+    c.restore();
+    if (r <= 0) return;
+    c.save(); // the bright edge of the waking
+    c.globalCompositeOperation = 'lighter';
+    for (const [width, colour] of [[46, 'rgba(255, 190, 110, 0.07)'], [18, 'rgba(255, 214, 140, 0.18)'], [3, 'rgba(255, 244, 214, 0.8)']]) {
+      c.strokeStyle = colour;
+      c.lineWidth = width;
+      c.beginPath();
+      edge(c, r, time);
+      c.stroke();
+    }
+    for (let i = 0; i < 90; i++) { // sparks thrown off it
+      const sy = -60 + noise(i) * 620, dy = sy - o.y;
+      if (Math.abs(dy) >= r) continue;
+      const p = (time * 0.8 + noise(i + 3)) % 1;
+      const sx = o.x - Math.sqrt(r * r - dy * dy) + p * 90 + Math.sin(i + time * 3) * 8;
+      disc(c, sx, sy - p * 36, 2.4 * (1 - p), `rgba(255, 232, 170, ${1 - p})`);
+    }
+    c.restore();
+  }
+
+  // ---------- The door ----------
+  // A moth of light: the memories the door was keeping.
+  function moth(c, x, y, size, flap, alpha) {
+    c.globalAlpha = alpha;
+    glow(c, x, y, size * 4, '255, 214, 130', 0.45);
+    const open = 0.25 + Math.abs(Math.sin(flap)) * 0.75;
+    for (const side of [-1, 1]) {
+      oval(c, x + side * size * 0.8 * open, y - size * 0.35, size * open, size * 0.75, '#ffe6a8', side * 0.5);
+      oval(c, x + side * size * 0.55 * open, y + size * 0.45, size * 0.65 * open, size * 0.45, '#ffc978', -side * 0.4);
+    }
+    oval(c, x, y, size * 0.18, size * 0.75, '#fffdf2');
+    c.globalAlpha = 1;
+  }
+
+  function doorMagic(c, time) {
+    if (gate.state !== 'opening' && !opened()) return;
+    const t = gate.state === 'opening' ? gate.t : GATE_WAKE + GATE_SWING + gate.openFor;
+    const middle = gate.x + GATE_WIDTH / 2, mid = gate.floor - gate.height * 0.52, key = gate.keystone();
+    const fade = clamp(1 - (t - GATE_WAKE - GATE_SWING - 2) / 1.5);
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    if (fade > 0) {
+      // Three golden threads climb out of the hollows and wind up to the keystone.
+      for (let i = 0; i < 3; i++) {
+        const from = gate.socket(i), grown = ease(t / 1.5);
+        for (let n = 0; n < 44 * grown; n++) {
+          const p = n / 44, turn = p * 9 + i * 2.1 - time * 4, wide = Math.sin(p * Math.PI) * 30;
+          disc(c, mix(from.x, key.x, p) + Math.cos(turn) * wide, mix(from.y, key.y, p) + Math.sin(turn) * wide * 0.4, 2.3 - p, `rgba(255, 214, 120, ${0.7 * fade})`);
+        }
+      }
+      // Old letters wake one by one around the arch, and begin to turn.
+      const letters = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊ';
+      c.font = '17px Georgia, serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      for (let i = 0; i < 16; i++) {
+        const lit = ease((t - 0.5 - i * 0.14) / 0.4) * fade;
+        if (lit <= 0) continue;
+        const a = (i / 16) * Math.PI * 2 + Math.max(0, t - 2.6) * 0.5, far = 138 + Math.sin(time * 2 + i) * 4;
+        const x = middle + Math.cos(a) * far, y = mid + Math.sin(a) * far * 0.92;
+        glow(c, x, y, 17, '255, 205, 110', 0.5 * lit);
+        c.fillStyle = `rgba(255, 240, 195, ${lit})`;
+        c.fillText(letters[i], x, y);
+      }
+      // Two rings drawn round it, turning against each other.
+      for (const [far, way] of [[122, 1], [156, -1]]) {
+        c.strokeStyle = `rgba(255, 220, 150, ${0.45 * ease((t - 1) / 1.5) * fade})`;
+        c.lineWidth = 1.5;
+        c.setLineDash([26, 10, 4, 10]);
+        c.lineDashOffset = time * 22 * way;
+        c.beginPath();
+        c.ellipse(middle, mid, far, far * 0.92, 0, 0, Math.PI * 2);
+        c.stroke();
+      }
+      c.setLineDash([]);
+      // Everything loose is drawn in towards the door before it gives.
+      if (t < GATE_WAKE + GATE_SWING) {
+        for (let i = 0; i < 46; i++) {
+          const p = (t * 0.55 + noise(i)) % 1, a = noise(i + 5) * Math.PI * 2, far = (1 - p) * 300;
+          disc(c, middle + Math.cos(a) * far, mid + Math.sin(a) * far * 0.7, 1 + p * 1.8, `rgba(190, 236, 255, ${p})`);
+        }
+      }
+    }
+    // Then it gives: a burst of light, and great beams.
+    const since = t - GATE_WAKE - GATE_SWING * 0.55;
+    if (since > 0 && since < 3.4) {
+      const power = Math.min(1, since / 0.5) * clamp((3.4 - since) / 2);
+      glow(c, middle, mid, 130 + since * 190, '255, 238, 200', 0.85 * power);
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * Math.PI * 2 + since * 0.22 * (i % 2 ? 1 : -1), far = 420, wide = 0.05 + noise(i) * 0.05;
+        const beam = c.createRadialGradient(middle, mid, 10, middle, mid, far);
+        beam.addColorStop(0, `rgba(255, 244, 205, ${0.5 * power})`);
+        beam.addColorStop(1, 'rgba(255, 214, 140, 0)');
+        c.fillStyle = beam;
+        c.beginPath();
+        c.moveTo(middle, mid);
+        c.arc(middle, mid, far, a - wide, a + wide);
+        c.fill();
+      }
+      for (let i = 0; i < 2; i++) {
+        const k = (since - i * 0.35) / 1.4;
+        if (k <= 0 || k >= 1) continue;
+        c.strokeStyle = `rgba(255, 244, 214, ${1 - k})`;
+        c.lineWidth = 10 * (1 - k) + 1;
+        c.beginPath();
+        c.arc(middle, mid, k * 520, 0, Math.PI * 2);
+        c.stroke();
+      }
+    }
+    c.restore();
+  }
+
+  // The flock flies just ahead of the colour, all the way down the road.
+  function flock(c, time) {
+    if (!touring()) return;
+    const t = gate.openFor, o = origin(), r = radius();
+    c.save();
+    for (let i = 0; i < 70; i++) {
+      const out = ease((t - i * 0.022) / 1.1);
+      if (out <= 0) continue;
+      const lead = -70 + noise(i) * 300;
+      const x = mix(o.x, o.x - r - lead, out) + Math.sin(time * 1.7 + i) * 22;
+      const high = 90 + noise(i + 9) * 300 + Math.sin(time * 2.3 + i * 1.3) * 24;
+      const y = mix(o.y, high, out) - Math.max(0, t - SET_OUT - OUT) * (30 + noise(i + 2) * 70);
+      moth(c, x, y, 2.6 + noise(i + 4) * 3, time * 11 + i, clamp((END - t) / 1.5));
+    }
+    c.restore();
+  }
+
+  // ---------- Her words, in the levels after the first ----------
+  // She waits near the start, before anything that can hurt, and speaks once:
+  // in her own hand, pale blue, written as it is said. In the gardens she rings
+  // the first chime too, so its bridge is seen before it is needed.
+  const WORDS = {
+    1: { x: 370, y: 440, line: 'Glim?', write: 1, stay: 6.5 },
+    2: { x: 215, y: 440, line: 'Listen. That one\'s mine.', write: 0.6, stay: 6, rings: 1.9 },
+  };
+  const RINGS_FOR = 2.6; // shorter than a thrown orb's song: hers is to be heard
+  let word = null; // { age, leaving, rung, done } while she is there to be seen
+  const spot = () => WORDS[level.index];
+  const owed = () => !!spot() && !level.relic && !level.testRoom && !objects.revisit && !objects.doorOpened(level.index);
+  const presence = () => (!word || word.done ? 0 : clamp(word.age / 0.8) * (word.leaving === null ? 1 : clamp(1 - word.leaving / 1.4)));
+
+  // Her bridge never drops whoever is standing on it.
+  function holdBridge() {
+    const chime = objects.chimes[0];
+    if (!word?.rung || !chime?.deck || chime.left <= 0) return;
+    const [x, y, w] = chime.deck;
+    if (!player.dead && Math.abs(player.y + player.h - y) < 3 && player.x + player.w > x && player.x < x + w) {
+      chime.left = Math.max(chime.left, 0.5);
+    }
+  }
+
+  function meet() {
+    holdBridge();
+    if (!word || word.done || titleTime !== null) return;
+    if (!owed()) { word.done = true; return; }
+    const her = spot();
+    if (word.age === 0) sound.bell(0);
+    word.age += STEP;
+    if (her.rings && !word.rung && word.age >= her.rings) {
+      word.rung = true;
+      const chime = objects.chimes[0];
+      if (chime && chime.left <= 0) {
+        chime.left = RINGS_FOR;
+        chime.strikes++;
+      }
+    }
+    if (word.leaving !== null) {
+      if ((word.leaving += STEP) > 1.4) word.done = true;
+      return;
+    }
+    // Long enough to read; then she goes, sooner if the hero or the light reach her.
+    const near = Math.abs(player.x + player.w / 2 - her.x) < 70;
+    const touched = orb.state !== 'held' && Math.hypot(orb.x - her.x, orb.y - (her.y - 35)) < 45;
+    if (word.age > her.stay || (word.age > 2.8 && (near || touched))) word.leaving = 0;
+  }
+
+  function firstWord(c, time) {
+    if (!word || word.done || word.age === 0) return;
+    const seen = presence(), her = spot();
+    // She looks to the hero, then turns to her chime and sends a spark to it.
+    const chime = her.rings ? objects.chimes[0] : null;
+    const sent = chime ? (word.age - (her.rings - 0.6)) / 0.6 : -1;
+    girl(c, her.x, her.y, seen, time, sent > 0 && sent < 2.5 ? 1 : -1);
+    if (sent > 0 && sent < 1) {
+      const sx = mix(her.x + 4, chime.x, sent), sy = mix(her.y - 45, chime.y, sent) - Math.sin(sent * Math.PI) * 40;
+      glow(c, sx, sy, 16, '190, 230, 255', 0.9);
+      disc(c, sx, sy, 2.6, '#f4fbff');
+    }
+    const text = t(her.line), written = ease((word.age - her.write) / 1.1);
+    if (written <= 0) return;
+    c.save();
+    c.globalAlpha = seen;
+    c.font = 'italic 27px "Segoe Script", "Bradley Hand", "Snell Roundhand", cursive';
+    c.textAlign = 'left';
+    c.textBaseline = 'alphabetic';
+    const wide = c.measureText(text).width, x = her.x - wide / 2 + 6, y = her.y - 92;
+    c.beginPath();
+    c.rect(x - 8, y - 40, (wide + 18) * written, 58);
+    c.clip();
+    c.shadowColor = 'rgba(120, 205, 255, 0.95)';
+    c.shadowBlur = 10 * view.scale;
+    c.fillStyle = '#d8f1ff';
+    c.fillText(text, x, y);
+    c.restore();
+  }
+
+  // ---------- Level 2: the reading lamps ----------
+  // Where the city sat down to read. Each stand is dark until a resting light is
+  // beside it; when the door opens they all take light again, nearest first.
+  const STANDS = [[230, 440], [880, 440], [1400, 440], [2200, 440], [2720, 440], [3520, 440],
+    [3960, 440], [4640, 440], [4940, 440], [5110, 440], [5300, 300]];
+  const WAKES = 4.3; // seconds from the open door until the last one burns
+  let glows = [], read = false; // how brightly each burns; whether passed before
+
+  const reading = () => level.index === 1 && !level.relic && !level.testRoom;
+  const relighting = () => reading() && !read && gate.state === 'open' && !gate.quiet;
+
+  function tend() {
+    if (!reading()) return;
+    const order = STANDS.map((_, i) => i).sort((a, b) => STANDS[b][0] - STANDS[a][0]); // from the door
+    order.forEach((i, rank) => {
+      const [x, y] = STANDS[i];
+      const beside = orb.state === 'resting' && Math.hypot(orb.x - x, orb.y - (y - 45)) < lightRadius() * 1.15;
+      const awake = read || (gate.state === 'open' && gate.quiet) || (relighting() && gate.openFor > 0.5 + rank * 0.3);
+      const before = glows[i];
+      glows[i] = clamp(before + (awake || beside ? STEP * 2.2 : -STEP * 1.6));
+      if (relighting() && awake && before === 0) sound.bell(rank % 5);
+    });
+  }
+
+  // A lectern with an open book, and a small brass lamp bent over its pages.
+  function stand(c, [x, y], i, time) {
+    const k = ease(glows[i] ?? 0);
+    c.save();
+    c.translate(x, y);
+    path(c, 'M -11 0 L 11 0 L 8 -5 L -8 -5 Z M -4 -5 L 4 -5 L 3 -30 L -3 -30 Z', '#2b2547', '#1a1630', 1);
+    path(c, 'M -19 -30 L 19 -34 L 20 -30 L -18 -26 Z', '#4a3a55', '#1a1630', 1);
+    // The book: two pages, one of them lifting when the lamp is lit.
+    const page = k > 0.02 ? '#f2e6c4' : '#8d87a3';
+    path(c, 'M -16 -32 Q -8 -37 0 -33 L 0 -30 Q -8 -33 -16 -29 Z', page, '#1a1630', 0.8);
+    path(c, 'M 0 -33 Q 8 -39 16 -35 L 16 -32 Q 8 -35 0 -30 Z', page, '#1a1630', 0.8);
+    if (k > 0.02) {
+      const turn = (time * 0.35 + i * 0.29) % 1;
+      if (turn < 0.3) {
+        const a = Math.PI * (turn / 0.3);
+        path(c, `M 0 -32 Q ${Math.cos(a) * 8} ${-36 - Math.sin(a) * 12} ${Math.cos(a) * 14} ${-33 - Math.sin(a) * 9}`, null, `rgba(255, 244, 214, ${k})`, 1.4);
+      }
+    }
+    // The lamp: a curved stem and a green glass shade.
+    path(c, 'M 17 -32 C 25 -44 22 -62 6 -60', null, '#1a1630', 3.6);
+    path(c, 'M 17 -32 C 25 -44 22 -62 6 -60', null, k > 0.02 ? '#c9a55c' : '#6d6488', 1.8);
+    if (k > 0) {
+      c.globalCompositeOperation = 'lighter';
+      const g = c.createLinearGradient(0, -55, 0, -28);
+      g.addColorStop(0, `rgba(255, 214, 130, ${0.5 * k})`);
+      g.addColorStop(1, 'rgba(255, 190, 90, 0)');
+      c.fillStyle = g;
+      c.beginPath();
+      c.moveTo(-5, -55); c.lineTo(11, -57); c.lineTo(22, -30); c.lineTo(-20, -28);
+      c.fill();
+      glow(c, 3, -55, 46, '255, 200, 110', 0.34 * k);
+      for (let m = 0; m < 4; m++) { // a word or two, rising off the page
+        const p = (time * 0.22 + m / 4 + i * 0.13) % 1;
+        disc(c, -9 + m * 6 + Math.sin(time + m * 2) * 3, -36 - p * 38, 1.3 * (1 - p), `rgba(255, 232, 170, ${(1 - p) * k})`);
+      }
+      c.globalCompositeOperation = 'source-over';
+    }
+    path(c, 'M -6 -54 Q 3 -67 12 -56 Z', k > 0.4 ? '#7fd6a2' : '#3f4f63', '#1a1630', 1.2);
+    if (k > 0) disc(c, 3, -55, 2.6, `rgba(255, 244, 205, ${k})`);
+    c.restore();
+  }
+
+  return {
+    // Bare signs keep quiet while she is there: one voice at a time.
+    signsShown: () => 1 - presence(),
+    get orbless() { return orbless; },
+    get touring() { return touring(); },
+
+    load() {
+      active = here();
+      word = WORDS[level.index] ? { age: 0, leaving: null, rung: false, done: false } : null;
+      read = level.index === 1 && objects.doorOpened(1);
+      glows = STANDS.map(() => (read ? 1 : 0));
+      woken = active && objects.doorOpened(0);
+      orbless = active && !woken && !found();
+      began = orbless;
+      burst = false;
+      rung = 0;
+      far = 0;
+      thrown = false;
+      lit = PEOPLE.map(() => 0);
+      hint = null;
+      hintAlpha = 0;
+      far = 0;
+      heard = PEOPLE.map(() => false);
+      shone = PEOPLE.map(() => false);
+      voice = { i: -1, left: 0, alpha: 0 };
+      foundAt = -Infinity;
+      seen = GLIMPSES.map(() => null);
+      if (orbless) player.emptyHanded = true;
+    },
+
+    forget() {
+      try { localStorage.removeItem(FOUND); } catch {}
+    },
+
+    // How long after its door opens the road takes to finish waking. The way
+    // out stays shut until then; it cannot be hurried.
+    get lasts() { return opened() ? END : relighting() ? WAKES : 0; },
+
+    // Where the view goes during the glide; null leaves it with the hero.
+    camera(mine) {
+      if (!touring()) return null;
+      const t = gate.openFor, far = level.width - view.width;
+      const ahead = Math.max(0, Math.min(far, origin().x - radius() - view.width * 0.3));
+      if (t < SET_OUT) return mine;
+      if (t < SET_OUT + OUT) return Math.round(mix(mine, ahead, ease((t - SET_OUT) / 1.2)));
+      return Math.round(mix(0, mine, ease((t - SET_OUT - OUT - REST) / BACK)));
+    },
+
+    // Level 1 sets its own hints in stone (see hints), in place of bare words.
+    hides() { return active || reading(); },
+
+    update() {
+      meet();
+      tend();
+      if (reading() && !player.dead) steer();
+      if (!active || player.dead) return;
+      // The door gives, and then each of them is heard as they wake.
+      if (opened()) {
+        if (!burst) { burst = true; sound.play('reveal'); }
+        const awake = PEOPLE.filter((p) => wakeAt(p.x, 400) > 0.35).length;
+        if (awake > rung) sound.bell(rung++);
+      }
+      const mx = player.x + player.w / 2, my = player.y + player.h / 2;
+      far = Math.max(far, mx);
+      if (!orbless && orb.state !== 'held') thrown = true;
+      PEOPLE.forEach((p, i) => {
+        const under = resting(p);
+        if (under && lit[i] < 0.02) sound.bell(i);
+        lit[i] = clamp(lit[i] + (under ? STEP * 1.6 : -STEP * 0.9));
+        // Each new throw that reaches them brings their words back. An orb
+        // already lying there does not, however often you jump on it.
+        if (under && !shone[i]) {
+          voice = { i, left: SAY, alpha: voice.i === i ? voice.alpha : 0 };
+          heard[i] = true;
+        }
+        shone[i] = under;
+      });
+      talk();
+      steer();
+      if (orbless && Math.hypot(mx - ORB.x, my - ORB.y) < 34) {
+        orbless = false;
+        foundAt = clock;
+        player.emptyHanded = false;
+        input.clear();
+        try { localStorage.setItem(FOUND, '1'); } catch {}
+        sound.play('reveal');
+      }
+      if (woken || gate.state !== 'shut') return;
+      GLIMPSES.forEach((g, i) => {
+        const s = seen[i];
+        const far = g.x - mx;
+        if (!s && far > 60 && far < 420) {
+          seen[i] = { at: clock, gone: null };
+          sound.bell(i);
+        } else if (s && s.gone === null) {
+          // She slips away when you come near, or your light touches her.
+          const touched = !orbless && orb.state !== 'held' && Math.hypot(orb.x - g.x, orb.y - (g.y - 35)) < 45;
+          if (touched || Math.abs(far) < 150 || clock - s.at > 6) s.gone = clock;
+        }
+      });
+    },
+
+    // Behind everything that lives: the grey, and what stands in it.
+    under(c, camera, up, time) {
+      if (reading()) STANDS.forEach((at, i) => stand(c, at, i, time));
+      if (!active) return;
+      if (!woken) veil(c, camera, up, time);
+      for (const mark of CHALK) chalk(c, mark);
+      flowers(c, camera, time);
+      PEOPLE.forEach((p, i) => person(c, p, i, time));
+      fountain(c, time);
+    },
+
+    over(c, time) {
+      firstWord(c, time);
+      if (reading()) hints(c);
+      if (!active) return;
+      if (orbless) {
+        const y = ORB.y + Math.sin(time * 2) * 3;
+        glow(c, ORB.x, y, 70 + Math.sin(time * 3) * 8, '143, 227, 232', 0.55);
+        disc(c, ORB.x, y, 9, orbColour('body'));
+        disc(c, ORB.x - 3, y - 3, 3, orbColour('shine'));
+      }
+      const k = (clock - foundAt) / 1.2;
+      if (k >= 0 && k < 1) {
+        c.strokeStyle = `rgba(190, 246, 246, ${1 - k})`;
+        c.lineWidth = 2 + 6 * (1 - k);
+        c.beginPath();
+        c.arc(ORB.x, ORB.y, 12 + 220 * k, 0, Math.PI * 2);
+        c.stroke();
+      }
+      lanterns(c, time);
+      PEOPLE.forEach((p, i) => stir(c, p, i, time));
+      hints(c);
+      speech(c);
+      if (woken) return;
+      doorMagic(c, time);
+      flock(c, time);
+      GLIMPSES.forEach((g, i) => {
+        const s = seen[i];
+        if (!s || gate.state !== 'shut') return;
+        const leave = s.gone === null ? 0 : (clock - s.gone) / 1.1;
+        if (leave >= 1) return;
+        const come = Math.min(1, (clock - s.at) / 0.8);
+        // She looks back to see she is followed, then turns and drifts away.
+        girl(c, g.x + leave * leave * 150, g.y - leave * 70, come * (1 - leave), time, leave > 0.15 ? 1 : -1);
+      });
+      if (!opened()) return;
+      const t = gate.openFor;
+      // She is at the start of the road to see the colour arrive,
+      girl(c, 330, 440, Math.min(t - SET_OUT - OUT + 2, (SET_OUT + OUT + REST - t) / 0.7), time, 1);
+      // and by the door once more when the view comes home.
+      girl(c, gate.x - 70, gate.floor, Math.min((t - END + 0.6) / 0.8, (END + 4 - t) / 1.2), time, player.x + player.w / 2 < gate.x - 70 ? -1 : 1);
+    },
+
+    // The words for the moment the orb is found.
+    words() {
+      const a = messageFade(clock - foundAt);
+      return a > 0 ? [t('It remembers your hand.'), a] : null;
+    },
+  };
+})();
+

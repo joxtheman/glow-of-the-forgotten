@@ -1658,6 +1658,44 @@ const art = (() => {
         HERO_SCALE * (1 + 0.13 * rise + 0.06 * fall - 0.2 * land + breathe));
       ctx.lineJoin = ctx.lineCap = 'round';
 
+      // The keeper's wick, unlit, slung across the back.
+      const rod = (width, colour, from, to) => {
+        ctx.strokeStyle = colour; ctx.lineWidth = width;
+        ctx.beginPath(); ctx.moveTo(from[0], from[1] - bob); ctx.lineTo(to[0], to[1] - bob); ctx.stroke();
+      };
+      rod(5, INK, [9, -5], [-23, -54]);
+      rod(2.4, '#8a6a42', [9, -5], [-23, -54]);
+      rod(5.5, INK, [-21.5, -51.7], [-25, -57]);
+      rod(2.8, '#e8b86a', [-21.5, -51.7], [-25, -57]);
+
+      // His lamp, empty: its flame is the orb. It hangs from a hook at the top
+      // of the wick and swings; falling, it lifts clear of the hood.
+      const lx = -33 - 5 * fall, ly = -55 - 6 * fall - bob;
+      for (const [width, colour] of [[3.6, INK], [1.8, '#e8b86a']]) {
+        ctx.strokeStyle = colour; ctx.lineWidth = width;
+        ctx.beginPath();
+        ctx.moveTo(-23.5, -54.5 - bob);
+        ctx.quadraticCurveTo(-28 - 3 * fall, -62 - 7 * fall - bob, lx, ly - 3);
+        ctx.stroke();
+      }
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.rotate(Math.sin(time * 2.4) * 0.07 + 0.28 * run + 0.12 * stride + 0.35 * fall
+        + land * Math.sin(time * 30) * 0.3);
+      const part = (d, fill, line, width) => {
+        const path = new Path2D(d);
+        if (fill) { ctx.fillStyle = fill; ctx.fill(path); }
+        ctx.strokeStyle = line; ctx.lineWidth = width; ctx.stroke(path);
+      };
+      const GLASS = 'M -3.4 1 Q -5.6 5.5 -3.4 10 L 3.4 10 Q 5.6 5.5 3.4 1 Z';
+      part('M -3 -1 Q 0 -6 3 -1', null, INK, 1.8);
+      part('M -4.5 -1.5 L 4.5 -1.5 L 3 1 L -3 1 Z', '#e8b86a', INK, 1.2);
+      part(GLASS, '#10162a', INK, 2);
+      part(GLASS, null, '#e8b86a', 0.9);
+      part('M 0 1 L 0 10', null, '#e8b86a', 0.8);
+      part('M -4.5 10 L 4.5 10 L 3.8 12.5 L -3.8 12.5 Z', '#e8b86a', INK, 1.2);
+      ctx.restore();
+
       // Long cape: the tip hangs when idle, streams back when running,
       // trails below on the way up and billows overhead on the way down.
       let tipX = mix(-20, -38, run), tipY = mix(-1, -13, run);
@@ -1745,6 +1783,20 @@ const art = (() => {
       ctx.strokeStyle = '#424f80'; ctx.lineWidth = 3.5;
       ctx.stroke();
       circle(ctx, handX, handY, 3.2, '#1a2138', INK, 1.5);
+      // A pale blue thread round the wrist, with one loose end.
+      const reach = Math.hypot(handX - 1, handY + 21) || 1;
+      const ux = (handX - 1) / reach, uy = (handY + 21) / reach;
+      const wx = handX - ux * 4.6, wy = handY - uy * 4.6;
+      ctx.strokeStyle = '#a9d8ff'; ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(wx + uy * 2.4, wy - ux * 2.4);
+      ctx.lineTo(wx - uy * 2.4, wy + ux * 2.4);
+      ctx.stroke();
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(wx, wy + 1);
+      ctx.quadraticCurveTo(wx - 2.5 - run * 2, wy + 2.5, wx - 2 - run * 3, wy + 5.5 - 2 * fall + wave * 0.25);
+      ctx.stroke();
       if (held && caught < 1) { // ring of light as the orb lands in the hand
         circle(ctx, handX + 6, handY, 6 + 14 * caught, null, `rgba(217, 251, 255, ${1 - caught})`, 2);
       }

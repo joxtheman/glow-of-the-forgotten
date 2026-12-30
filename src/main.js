@@ -28,8 +28,9 @@ function frame(now) {
   last = now;
   if (menu.paused) pending = 0;
   while (pending >= STEP) {
+    if (waking.touring) input.clear(); // the hero watches the road wake
     player.update(STEP);
-    if (!level.relic) { // the Relic Room is walked with empty hands
+    if (!level.relic && !waking.orbless) { // the Relic Room is walked with empty hands
       orbs.update();
       orb.update(STEP);
       heavy.update(STEP);
@@ -43,6 +44,7 @@ function frame(now) {
     vault.update();
     debris.update(STEP);
     sound.update();
+    waking.update();
     followUp(STEP);
     pending -= STEP;
     clock += STEP;
@@ -138,9 +140,10 @@ function cameraX() {
   const share = document.body.classList.contains('touch') ? 0.33 : 0.5;
   // A room narrower than the screen stands in the middle of it.
   if (level.relic && view.width > level.width) return Math.round((level.width - view.width) / 2);
-  return Math.round(Math.max(0, Math.min(
+  const mine = Math.round(Math.max(0, Math.min(
     player.x + player.w / 2 - view.width * share,
     level.width - view.width)));
+  return waking.camera(mine) ?? mine;
 }
 
 function draw() {
@@ -161,6 +164,7 @@ function draw() {
 
   if (level.relic) ceremony.backdrop(ctx, time, camera, camera + view.width, view.top);
   else {
+    waking.under(ctx, camera, up, time);
     art.objects(ctx, time);
     vault.draw(ctx, time);
     gate.draw(ctx, time);
@@ -175,12 +179,17 @@ function draw() {
   ctx.strokeStyle = '#111a2e'; // dark edge keeps signs readable over scenery
   ctx.lineWidth = 4;
   ctx.lineJoin = 'round';
-  for (const s of level.signs) {
+  ctx.globalAlpha = waking.signsShown();
+  for (const sign of level.signs) {
+    // A level once passed has taught what it had to: its hints stay away.
+    if (waking.hides(sign) || objects.doorOpened(level.index)) continue;
+    const s = sign;
     const text = t((menu.touch && s.touch) || s.text);
     ctx.strokeText(text, s.x, s.y);
     ctx.fillStyle = '#e4ddc9';
     ctx.fillText(text, s.x, s.y);
   }
+  ctx.globalAlpha = 1;
 
   library.draw(ctx, time);
   deep.draw(ctx, time);
@@ -188,8 +197,9 @@ function draw() {
   debris.draw(ctx);
   if (!player.dead) drawPlayer();
   if (!level.relic) {
-    drawOrb();
+    if (!waking.orbless) drawOrb();
     drawCargo(clock);
+    waking.over(ctx, time);
     const glanced = (clock - orb.glancedAt) / 0.3; // gold struck off armour
     if (glanced >= 0 && glanced < 1) {
       const { x, y } = orb.hitAt;
@@ -235,19 +245,25 @@ function draw() {
     drawMemory(t(level.memory.text), view.top + 92, '#ffe3a3');
     ctx.globalAlpha = 1;
   }
+  const found = waking.words();
+  if (found && !menu.paused) {
+    ctx.globalAlpha = found[1];
+    drawMemory(found[0], view.top + 92, '#bff6f6');
+    ctx.globalAlpha = 1;
+  }
   // What the door asks for, or why it stays shut: up where all words are read.
   if (gate.warning > 0 && !menu.paused) {
     ctx.globalAlpha = gate.warning;
     drawMemory(gate.told === 'hint'
       ? t('Aim at a hollow to give back what you remember.')
-      : t('The door opens only to a whole memory. Shards still lost: {n}. Go back and find them.', { n: gate.missing() }), view.top + 92, '#bff6f6');
+      : t('The door opens only to a whole memory. Go back and find its shards.'), view.top + 92, '#bff6f6');
     ctx.globalAlpha = 1;
   }
   // Arrows at the ways out: onward at the far end, back at the start.
   // The way onward is pointed out only while its door is on screen: not to a
   // hero who has walked away, or woken at a checkpoint after a fall.
   if (objects.exitOpen && !player.dead && gate.x < camera + view.width) {
-    ctx.globalAlpha = Math.max(0, Math.min(1, (gate.openFor - GATE_ARROW) / 0.5));
+    ctx.globalAlpha = Math.max(0, Math.min(1, (gate.openFor - gate.wayOutAt()) / 0.5));
     drawArrow(time, 1);
     ctx.globalAlpha = 1;
   }
@@ -698,7 +714,7 @@ function drawAimPoint(point, colour) {
 function drawPlayer() {
   const { x, y, w, h } = player;
   // Without the orb the hero has only a faint light.
-  if (orb.state !== 'held' || level.relic) drawGlow(x + w / 2, y + h / 2, 40);
+  if (orb.state !== 'held' || level.relic || waking.orbless) drawGlow(x + w / 2, y + h / 2, 40);
 
   art.hero(ctx, clock);
 }
@@ -944,7 +960,7 @@ let slotAim = null; // the door's hollow being aimed at, if any
 
 function drawAim() {
   const weighty = orbs.selected === 'heavy';
-  const aim = !menu.paused && input.aiming && orbs.active().state === 'held' && !player.dead ? orbs.active().preview() : null;
+  const aim = !menu.paused && !waking.orbless && input.aiming && orbs.active().state === 'held' && !player.dead ? orbs.active().preview() : null;
   slotAim = aim && aim.slot !== undefined ? aim.slot : null;
   objects.aimedAt = aim && [aim.point, ...aim.points]; // what a throw would pass
   // The ring replaces the system cursor; without a path the normal one is back.
@@ -997,6 +1013,7 @@ function enterRelicRoom(from) {
   heavy.reset();
   sound.mood('cave');
   sound.play('hall');
+  waking.load();
 }
 
 // Out of either side of the screen.
@@ -1032,6 +1049,7 @@ function startLevel(index) {
   try {
     localStorage.setItem(SAVE_KEY, index);
   } catch {}
+  waking.load();
 }
 
 // For the test reset: the doors from this level on are shut again and their

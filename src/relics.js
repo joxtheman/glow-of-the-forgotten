@@ -67,7 +67,7 @@ const relics = (() => {
     const awoken = (which) => SHRINES.filter((s) => POWERS[s.power] === which && vault.hasShrine(s.power))
       .flatMap((s) => [make('strong', '◆ ' + t(s.title)), make('small', t('From a memory shrine')), make('p', t(s.story))]);
     const about = make('div', '');
-    about.append(make('strong', t('The Light Orb')), make('small', t('With you from the very first step')), make('p', t('It holds forgotten memories.')));
+    about.append(make('strong', t('The Light Orb')), make('small', t('The first thing that remembered you')), make('p', t('It holds forgotten memories.')));
     about.append(...awoken('light'));
     light.append(make('span', '', 'upgrade-orb'), about);
     const orb = [light];
@@ -80,7 +80,7 @@ const relics = (() => {
     by('lasting', ['Its light is wider.', 'Lit stairs stay two seconds longer.']);
     by('gather', ['It brings memory fragments home to you.']);
     by('warm', ['Fire and ice no longer harm it.'], ['Fire melts it and ice breaks it.']);
-    by('banish', ['Shades that touch its light are destroyed.'], ['Its light traps shades, and bursts with them.']);
+    by('banish', ['Shades that touch its light come apart into light.'], ['Its light traps shades, and bursts with them.']);
     by('shield', ['Shells, hides and horns walking into it are stopped.', 'Thrown at them, it glances off and hangs there.'], ['Shells, hides and horns break it.']);
     by('still', ['It alone stops lifts and swinging blades.'], ['Swinging blades break it.']);
     if (vault.has('shield') || vault.has('still')) gained.push('Iron blades and the creature of the dark still break it.');
@@ -93,7 +93,7 @@ const relics = (() => {
     if (heavyHere) {
       const card = make('div', '', 'upgrade ember');
       const text = make('div', '');
-      text.append(make('strong', t('The Ember Orb')), make('small', t('Forged from the memories of chapter one')), make('p', t('Its weight will matter in the chapters to come.')));
+      text.append(make('strong', t('The Ember Orb')), make('small', t('Forged from the memories of chapter one')), make('p', t('It breaks what light cannot.')));
       card.append(make('span', '', 'upgrade-orb'), text);
       text.append(...awoken('heavy'));
       const can = ['It drops fast and breaks cracked stone.', 'Shades and moths pass through it.', 'Both orbs can be out at once.'];

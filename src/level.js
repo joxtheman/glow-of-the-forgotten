@@ -46,7 +46,9 @@ const LEVEL_1 = {
     { rect: [1935, 340, 30, 100], switchIndex: 0 },
     { rect: [4900, 340, 30, 100], switchIndex: 1 },
   ],
-  hazards: [[4790, 428, 60, 12], [5250, 428, 60, 12]], // spikes
+  // Spikes. The first stand well past the gap before them, clear of where a
+  // jump from it comes down.
+  hazards: [[5070, 428, 50, 12], [5250, 428, 60, 12]],
   memory: {
     rect: [5550, 268, 20, 24],
     text: 'Someone kept this light burning so you could find your way home.',
@@ -634,10 +636,10 @@ const LEVEL_7 = {
   ],
   signs: [
     { x: 40, y: 300, text: 'Ice. Your feet do not stop at once.' },
-    { x: 40, y: 325, text: 'Only a golden light is warm enough to melt it.' },
+    { x: 40, y: 325, text: 'Only a warm light can melt it.' },
     { x: 700, y: 170, text: 'Listen for the crack above.' },
     { x: 2430, y: 250, text: 'It charges at what it sees.' },
-    { x: 2430, y: 275, text: 'Its horns break your light. Golden light holds.' },
+    { x: 2430, y: 275, text: 'Its horns break your light. Keep it away.' },
     { x: 3300, y: 180, text: 'Ring the bell, and rise on the wind.' },
     { x: 5370, y: 190, text: 'A high road, for a light that lingers.' },
   ],
@@ -797,10 +799,10 @@ const LEVEL_9 = {
   signs: [
     { x: 40, y: 300, text: 'The old clockwork still turns.' },
     { x: 40, y: 325, text: 'Step on, and ride.' },
-    { x: 1190, y: 250, text: 'A blade breaks your orb. Only golden light stops it.' },
+    { x: 1190, y: 250, text: 'A blade breaks your orb. Throw between swings.' },
     { x: 1860, y: 150, text: 'Something waits above.' },
     { x: 3540, y: 200, text: 'The light holds the door. The rest is up to you.' },
-    { x: 3960, y: 220, text: 'Only golden light can stop a lift.' },
+    { x: 3960, y: 220, text: 'The lift waits for no one.' },
     { x: 5060, y: 220, text: 'One light, two needs.' },
     { x: 5060, y: 245, text: 'This blade heeds no light, and breaks your orb.' },
     { x: 5770, y: 190, text: 'A high road, for a light that lingers.' },
@@ -1053,7 +1055,7 @@ const LEVEL_12 = {
     { x: 1500, y: 180, text: 'Heavy things can jam it.' },
     { x: 2380, y: 180, text: 'One orb. One press at a time.' },
     { x: 3240, y: 260, text: 'An old friend. Look again.' },
-    { x: 4100, y: 260, text: 'Its iron clasp breaks a plain light.' },
+    { x: 4100, y: 260, text: 'Its iron clasp breaks your light.' },
     { x: 4940, y: 200, text: 'Candles by the glue pots.' },
     { x: 5850, y: 200, text: 'What would a press do to a shell?' },
     { x: 6360, y: 130, text: 'Fly between the beats.' },

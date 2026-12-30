@@ -2,7 +2,7 @@ const WIND_SPEED = 280; // how fast rising air carries the hero
 const WIND_PULL = 2600; // and how quickly it takes hold
 const ICE_ACCEL = 420; // slow to get going on ice
 const ICE_DECEL = 160; // and slower still to stop
-const FATAL_DROP = 330; // falling further than this, from the top of the jump, breaks you
+const FATAL_DROP = 400; // falling further than this, from the top of the jump, breaks you
 
 const player = {
   w: 24,
@@ -28,7 +28,6 @@ const player = {
     this.footing = null; // nothing stood on yet
     this.sprung = false;
     this.peak = Infinity; // the highest the feet have been since then
-    objects.dropCarried(); // before the magpies, who may have one to take back
     orb.reset();
     heavy.reset();
     ink.reset();
@@ -121,12 +120,11 @@ const player = {
     if (this.dead) return;
 
     // Each shrine stands on an invisible upright line. Crossing it at any height,
-    // walking or jumping, makes that shrine your return point, once. It also
-    // saves the fragments being carried, and an old shrine will do that again.
+    // walking or jumping, makes that shrine your return point, once.
     for (const c of level.checkpoints) {
       const line = c.x + 12; // the middle of the shrine
       if (this.x > line || this.x + this.w < line) continue;
-      if (!objects.saveCarried() && this.lit.has(c)) continue;
+      if (this.lit.has(c)) continue;
       this.checkpoint = c;
       this.lit.set(c, clock);
       sound.play('checkpoint');
