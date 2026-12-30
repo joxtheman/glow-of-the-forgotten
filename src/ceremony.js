@@ -5,7 +5,9 @@
 
 // The second relic: a living coal. Molten at the heart, crusted over with black
 // rock that cracks to show it, wrapped in flame and throwing sparks.
-function drawEmberOrb(c, x, y, r, time) {
+// `even` flames ring it alike, above and below; `quiet` keeps them low, for the
+// orb held or thrown. Without `even` they rise, as on the pedestal.
+function drawEmberOrb(c, x, y, r, time, even = false, quiet = false) {
   const pulse = 0.5 + 0.5 * Math.sin(time * 3.1) * Math.sin(time * 1.7 + 1);
   const disc = (px, py, radius, fill) => {
     c.fillStyle = fill;
@@ -19,14 +21,31 @@ function drawEmberOrb(c, x, y, r, time) {
     disc(px, py, radius, g);
   };
   c.save();
-  glow(x, y, r * 3.2, [[0, `rgba(255, 140, 40, ${0.5 + 0.2 * pulse})`], [0.4, 'rgba(255, 70, 20, 0.2)'], [1, 'rgba(160, 20, 10, 0)']]);
+  glow(x, y, r * (quiet ? 2.4 : 3.2), [[0, `rgba(255, 140, 40, ${0.5 + 0.2 * pulse})`], [0.4, 'rgba(255, 70, 20, 0.2)'], [1, 'rgba(160, 20, 10, 0)']]);
 
-  // Tongues of flame, all leaning upward, three skins one inside another.
+  // Tongues of flame, three skins one inside another.
   c.globalCompositeOperation = 'lighter';
+  const whole = c.globalAlpha;
+  if (quiet) c.globalAlpha = whole * 0.7;
   for (const [colour, reach, wide, speed] of [['rgba(190, 35, 10, 0.75)', 1.85, 0.62, 2.3],
     ['rgba(255, 105, 15, 0.65)', 1.35, 0.46, 3.1], ['rgba(255, 196, 60, 0.6)', 0.85, 0.3, 4.2]]) {
     c.fillStyle = colour;
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; even && i < 12; i++) { // straight out, all the way round
+      const flick = Math.sin(time * speed * 2 + i * 2.6) * Math.sin(time * speed + i);
+      const high = r * reach * (0.42 + 0.22 * Math.abs(flick)) * (quiet ? 0.55 : 1);
+      const sway = r * (0.36 + 0.18 * Math.sin(time * speed * 1.6 + i * 1.9)) * (quiet ? 0.6 : 1); // licking round one way
+      const half = r * wide * 0.7, base = -r * 0.7;
+      c.save();
+      c.translate(x, y);
+      c.rotate((i / 12) * Math.PI * 2 + (reach - 1.35) * 0.4); // the skins sit a little askew
+      c.beginPath();
+      c.moveTo(-half, base);
+      c.bezierCurveTo(-half, base - high * 0.55, sway * 0.1, base - high * 0.6, sway, base - high);
+      c.quadraticCurveTo(half * 0.7, base - high * 0.55, half, base);
+      c.fill();
+      c.restore();
+    }
+    for (let i = 0; !even && i < 7; i++) {
       const a = -Math.PI / 2 + (i - 3) * 0.55; // about the upper half
       const flick = 0.55 + 0.45 * Math.sin(time * speed * 2 + i * 2.6) * Math.sin(time * speed + i);
       const bx = x + Math.cos(a) * r * 0.66, by = y + Math.sin(a) * r * 0.66;
@@ -42,6 +61,7 @@ function drawEmberOrb(c, x, y, r, time) {
     }
   }
   c.globalCompositeOperation = 'source-over';
+  c.globalAlpha = whole;
 
   // The molten ball.
   const heat = c.createRadialGradient(x, y + r * 0.15, 0, x, y, r);
@@ -114,7 +134,7 @@ function drawFigure(c, x, feet, { time = 0, scale = 1, turn = 0, facing = 1, vx 
   if (fine) art.portrait(c, clock + time, fine);
   else art.hero(c, clock + time);
   const hand = orb.hand();
-  if (held === 'heavy') drawEmberOrb(c, hand.x, hand.y + drop, 7, time);
+  if (held === 'heavy') drawEmberOrb(c, hand.x, hand.y + drop, 6, time, true, true);
   else if (held === 'light') {
     const g = c.createRadialGradient(hand.x, hand.y, 0, hand.x, hand.y, 40);
     g.addColorStop(0, 'rgba(160, 230, 240, 0.45)');
@@ -455,7 +475,7 @@ const ceremony = (() => {
     c.fillRect(-700, -500, W + 1400, H + 1000);
     const R = 166, cy = 250;
     const seat = (i) => {
-      const a = -Math.PI * 0.3 + (i / ORB_SLOTS) * Math.PI * 2;
+      const a = -Math.PI / 2 + (i / ORB_SLOTS) * Math.PI * 2;
       return [MID + Math.cos(a) * R, cy + Math.sin(a) * R];
     };
     c.lineWidth = 2;

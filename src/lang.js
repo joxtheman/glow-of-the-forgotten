@@ -391,6 +391,8 @@ const i18n = (() => {
     // Memories at the end of each level
     'Someone kept this light burning so you could find your way home.': 'Neko je čuvao ovu svetlost da bi ti pokazala put kući.',
     'Glim?': 'Sjaju?',
+    'Ow! Sing, Glim.': 'Au! Pevaj, Sjaju.',
+    'Higher, Glim!': 'Više, Sjaju!',
     'Listen. That one\'s mine.': 'Slušaj. Ovaj je moj.',
     'You once taught this whole city to read by the light you carry.': 'Uz svetlost koju nosiš, ceo ovaj grad nekada je naučio da čita.',
     'Your sister hung these chimes so you would always know the way back.': 'Tvoja sestra je okačila ova zvona da uvek znaš put natrag.',

@@ -215,11 +215,11 @@ const heavy = {
     if (this.state === 'held') {
       if (orbs.selected !== 'heavy') return;
       const { x, y } = orb.hand();
-      drawEmberOrb(c, x, y, 8.5, time);
+      drawEmberOrb(c, x, y, 7, time, true, true);
       return;
     }
     this.fireTrail(c, time);
-    drawEmberOrb(c, this.x, this.y, this.r * 1.2, time);
+    drawEmberOrb(c, this.x, this.y, this.r * 0.95, time, true, true);
     const since = clock - this.landedAt;
     if (this.state === 'resting' && since >= 0 && since < 0.35) { // the thud
       const k = since / 0.35;

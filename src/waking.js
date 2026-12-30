@@ -897,10 +897,48 @@ const waking = (() => {
   const WORDS = {
     1: { x: 370, y: 440, line: 'Glim?', write: 1, stay: 6.5 },
     2: { x: 215, y: 440, line: 'Listen. That one\'s mine.', write: 0.6, stay: 6, rings: 1.9 },
+    // On the stair she rides the first wind, up and up again, reaching for the
+    // chime tied over it.
+    3: { x: 655, y: 440, line: 'Higher, Glim!', write: 1.9, stay: 7.5, rides: true },
+    // In the foundry she reaches for the first fire, and it bites.
+    4: { x: 270, y: 440, line: 'Ow! Sing, Glim.', write: 0, stay: 11, burns: true },
   };
+  // Where her feet are, this long after she appears: up and over toward the
+  // chime, down, and up again.
+  const ride = (age) => {
+    const path = [[0, 655, 440], [0.7, 655, 440], [1.9, 602, 250], [3, 606, 264], [3.9, 650, 360],
+      [5, 598, 244], [6.1, 602, 258], [9, 602, 258]];
+    let k = path.findIndex(([at]) => at > age);
+    if (k <= 0) k = path.length - 1;
+    const [t0, x0, y0] = path[k - 1], [t1, x1, y1] = path[k], done = ease((age - t0) / (t1 - t0));
+    return { x: mix(x0, x1, done), y: mix(y0, y1, done) };
+  };
+  // Creeping up to the fire, and then the hop back from it.
+  const reach = (age, burnt) => {
+    if (!burnt) return { x: mix(270, 310, ease((age - 0.8) / 1.2)), y: 440 };
+    const k = clamp((age - burnt) / 0.35);
+    return { x: mix(310, 252, ease(k)), y: 440 - Math.sin(k * Math.PI) * 22 };
+  };
+  // She cries out when the real fire next flares, and a pipe answers her.
+  function burn() {
+    const fire = objects.flames[0];
+    if (!word.burnt && word.age > 1.8 && ((fire?.burning && !word.blazing) || word.age > 6)) {
+      word.burnt = word.age;
+      word.sung = 0;
+    }
+    word.blazing = !!fire?.burning;
+    if (word.burnt && word.sung < 4 && word.age > word.burnt + 1.5 + word.sung * 0.55) {
+      sound.play('pipe' + word.sung++);
+      pipes[0] = 1;
+    }
+  }
   const RINGS_FOR = 2.6; // shorter than a thrown orb's song: hers is to be heard
   let word = null; // { age, leaving, rung, done } while she is there to be seen
-  const spot = () => WORDS[level.index];
+  const spot = () => {
+    const her = WORDS[level.index];
+    if (her?.burns) return { ...her, ...reach(word?.age ?? 0, word?.burnt ?? 0) };
+    return her?.rides ? { ...her, ...ride(word?.age ?? 0) } : her;
+  };
   const owed = () => !!spot() && !level.relic && !level.testRoom && !objects.revisit && !objects.doorOpened(level.index);
   const presence = () => (!word || word.done ? 0 : clamp(word.age / 0.8) * (word.leaving === null ? 1 : clamp(1 - word.leaving / 1.4)));
 
@@ -921,6 +959,7 @@ const waking = (() => {
     const her = spot();
     if (word.age === 0) sound.bell(0);
     word.age += STEP;
+    if (her.burns) burn();
     if (her.rings && !word.rung && word.age >= her.rings) {
       word.rung = true;
       const chime = objects.chimes[0];
@@ -936,7 +975,9 @@ const waking = (() => {
     // Long enough to read; then she goes, sooner if the hero or the light reach her.
     const near = Math.abs(player.x + player.w / 2 - her.x) < 70;
     const touched = orb.state !== 'held' && Math.hypot(orb.x - her.x, orb.y - (her.y - 35)) < 45;
-    if (word.age > her.stay || (word.age > 2.8 && (near || touched))) word.leaving = 0;
+    // In the foundry she stays for her tune: nothing sends her off before it.
+    const done = her.burns ? word.burnt && word.age > word.burnt + 4.4 : word.age > her.stay || (word.age > 2.8 && (near || touched));
+    if (done) word.leaving = 0;
   }
 
   function firstWord(c, time) {
@@ -945,20 +986,23 @@ const waking = (() => {
     // She looks to the hero, then turns to her chime and sends a spark to it.
     const chime = her.rings ? objects.chimes[0] : null;
     const sent = chime ? (word.age - (her.rings - 0.6)) / 0.6 : -1;
-    girl(c, her.x, her.y, seen, time, sent > 0 && sent < 2.5 ? 1 : -1);
+    girl(c, her.x, her.y, seen, time, (sent > 0 && sent < 2.5) || (her.burns && !word.burnt) ? 1 : -1);
+    if (her.burns && word.burnt) glow(c, her.x - 6, her.y - 42, 9, '255, 120, 60', seen * (0.55 + 0.35 * Math.sin(time * 9))); // the sore finger
     if (sent > 0 && sent < 1) {
       const sx = mix(her.x + 4, chime.x, sent), sy = mix(her.y - 45, chime.y, sent) - Math.sin(sent * Math.PI) * 40;
       glow(c, sx, sy, 16, '190, 230, 255', 0.9);
       disc(c, sx, sy, 2.6, '#f4fbff');
     }
-    const text = t(her.line), written = ease((word.age - her.write) / 1.1);
+    const text = t(her.line);
+    const written = ease((word.age - (her.burns ? (word.burnt ? word.burnt + 0.35 : Infinity) : her.write)) / 1.1);
     if (written <= 0) return;
     c.save();
     c.globalAlpha = seen;
     c.font = 'italic 27px "Segoe Script", "Bradley Hand", "Snell Roundhand", cursive';
     c.textAlign = 'left';
     c.textBaseline = 'alphabetic';
-    const wide = c.measureText(text).width, x = her.x - wide / 2 + 6, y = her.y - 92;
+    // On the stair the words stand to her other side, clear of the chime.
+    const wide = c.measureText(text).width, x = her.x - wide / 2 + (her.rides ? 140 : 6), y = her.y - (her.rides ? 62 : 92);
     c.beginPath();
     c.rect(x - 8, y - 40, (wide + 18) * written, 58);
     c.clip();
@@ -1087,6 +1131,166 @@ const waking = (() => {
     c.restore();
   }
 
+  // ---------- Level 4: the wind stair ----------
+  // One chime is tied too high for anyone to reach, its mouth bound shut with a
+  // pale blue thread. It will not sound until much later in the story.
+  const TIED = { x: 548, y: 172 }; // beside the wind, and above any jump
+  // Windows in the stone of the stair, dark. A resting light finds someone home;
+  // when the door opens they light up one by one, from the top down.
+  const PANES = [[160, 488], [430, 488], [770, 300], [900, 372], [1200, 488], [1720, 488], [2680, 488],
+    [3120, 488], [4080, 488], [4340, 488], [4620, 488], [4970, 330], [5090, 262], [5220, 346], [5320, 276]];
+  let panes = [], kindled = false;
+
+  const stairs = () => level.index === 3 && !level.relic && !level.testRoom;
+  const windowing = () => stairs() && !read && gate.state === 'open' && !gate.quiet;
+
+  function light() {
+    if (!stairs()) return;
+    const whole = read || (gate.state === 'open' && gate.quiet);
+    if (windowing() && !kindled) { kindled = true; sound.play('kindle'); }
+    PANES.forEach(([x, y], i) => {
+      const beside = orb.state === 'resting' && Math.hypot(orb.x - x, orb.y - y) < lightRadius() * 1.25;
+      const awake = whole || (windowing() && gate.openFor > 0.4 + (PANES.length - 1 - i) * 0.24);
+      const before = panes[i] ?? 0;
+      panes[i] = clamp(before + (awake || beside ? STEP * 2.4 : -STEP * 1.4));
+      if (windowing() && before === 0 && panes[i] > 0) sound.bell(PANES.length - 1 - i);
+    });
+  }
+
+  function pane(c, [x, y], i) {
+    const k = ease(panes[i] ?? 0);
+    c.save();
+    c.translate(x, y);
+    if (k > 0) glow(c, 0, 0, 46, '255, 196, 110', 0.42 * k);
+    const arch = 'M -13 20 L -13 -8 Q -13 -22 0 -22 Q 13 -22 13 -8 L 13 20 Z';
+    path(c, arch, '#241a2c', null);
+    if (k > 0) {
+      c.globalAlpha = k;
+      path(c, arch, '#ffd489', null);
+      // Someone at the sill, in every other one.
+      if (i % 2) path(c, 'M -6 20 Q -6 8 0 7 Q 6 8 6 20 Z M 0 -3 a 4.5 4.5 0 1 0 0.1 0 Z', '#8a5a4e', null);
+      c.globalAlpha = 1;
+    }
+    path(c, arch, null, '#1b1322', 2.2);
+    path(c, 'M 0 -22 L 0 20 M -13 -1 L 13 -1', null, '#1b1322', 1.4);
+    path(c, 'M -16 20 L 16 20 L 14 25 L -14 25 Z', '#6b5366', '#1b1322', 1.2);
+    c.restore();
+  }
+
+  function tiedChime(c, time) {
+    const { x, y } = TIED;
+    // It trembles when a light comes close, and stays silent.
+    const near = !orbless && orb.state !== 'held' && Math.hypot(orb.x - x, orb.y - y) < 80;
+    const sway = near ? Math.sin(time * 13) * 3.5 : Math.sin(time * 1.6) * 2.5;
+    c.save();
+    path(c, `M ${x} -40 Q ${x} ${y - 40} ${x + sway} ${y - 12}`, null, '#1c1422', 1.6);
+    glow(c, x + sway, y, near ? 44 : 26, '190, 230, 255', near ? 0.5 : 0.22);
+    c.translate(x + sway, y - 12);
+    c.rotate(-sway * 0.03);
+    path(c, 'M -4 0 Q -11 3 -11 17 L -14 21 L 14 21 L 11 17 Q 11 3 4 0 Z', '#c9b27a', '#1c1422', 1.5);
+    disc(c, 0, 24, 2.6, '#8d7a50');
+    // The thread, wound round its mouth, with two ends loose in the wind.
+    path(c, 'M -12 16 L 12 13 M -12 19 L 12 17', null, '#bfe9ff', 2);
+    path(c, `M 11 15 q 8 ${2 + sway} 13 ${9 + sway} M 11 15 q 5 7 ${6 + sway} 17`, null, '#bfe9ff', 1.3);
+    c.restore();
+  }
+
+  // ---------- Level 5: the foundry ----------
+  // Copper pipes stand along the works. Each still holds one note of the song
+  // he sang her; a resting light draws it out. When the door opens they give
+  // the whole song back, from the door to the start, and the furnace catches.
+  const PIPES = [[180, 440], [720, 440], [1110, 440], [1880, 440], [2700, 440], [3700, 440],
+    [4390, 760], [5500, 760], [6150, 440], [7370, 440], [8140, 440], [8750, 440]];
+  const PRINT = { x: 372, y: 474 };
+  const FURNACE = { x: 9040, y: 300 }; // on the last ledge, beside the way out
+  let pipes = [], drawn = [], sung = [], furnace = 0;
+
+  const works = () => level.index === 4 && !level.relic && !level.testRoom;
+  const firing = () => works() && !read && gate.state === 'open' && !gate.quiet;
+
+  function forge() {
+    if (!works()) return;
+    const whole = read || (gate.state === 'open' && gate.quiet);
+    PIPES.forEach(([x, y], i) => {
+      const rank = PIPES.length - 1 - i; // its place in the song, sung from the door
+      const beside = orb.state === 'resting' && Math.hypot(orb.x - x, orb.y - (y - 45)) < lightRadius();
+      const waking = firing() && gate.openFor > 0.4 + rank * 0.34;
+      if ((beside && !drawn[i]) || (waking && !sung[i])) {
+        sound.play('pipe' + rank);
+        pipes[i] = 1;
+      }
+      drawn[i] = beside;
+      sung[i] = waking;
+      pipes[i] = Math.max(whole || waking || beside ? 0.6 : 0, (pipes[i] ?? 0) - STEP * 0.7);
+    });
+    furnace = clamp(furnace + (whole || (firing() && gate.openFor > 2.6) ? STEP * 1.2 : -STEP));
+  }
+
+  function pipe(c, [x, y], i, time) {
+    const k = clamp(pipes[i] ?? 0);
+    c.save();
+    c.translate(x, y);
+    const metal = k > 0.05 ? '#d98a4e' : '#7a4a40';
+    path(c, 'M -8 0 L -8 -44 Q -8 -56 4 -58 L 4 -44 Q 6 -44 6 -40 L 6 0 Z', metal, '#1f1215', 1.6);
+    path(c, 'M 2 -62 Q 16 -64 18 -52 L 18 -40 Q 16 -30 2 -40 Z', metal, '#1f1215', 1.6);
+    oval(c, 17, -46, 3.4, 9, '#1f1215');
+    for (const h of [-10, -34]) path(c, `M -10 ${h} L 8 ${h}`, null, '#e8b07a', 2.2);
+    if (k > 0) {
+      glow(c, 18, -46, 34, '255, 180, 100', 0.55 * k);
+      c.strokeStyle = `rgba(255, 224, 180, ${k})`;
+      c.lineWidth = 1.4;
+      for (let n = 0; n < 2; n++) { // notes leaving its mouth
+        const p = (time * 0.6 + n * 0.5 + i * 0.17) % 1, nx = 24 + p * 26, ny = -48 - p * 34 + Math.sin(p * 9) * 4;
+        c.globalAlpha = (1 - p) * k;
+        disc(c, nx, ny, 3, '#ffe0b4');
+        c.beginPath(); c.moveTo(nx + 3, ny); c.lineTo(nx + 3, ny - 11); c.lineTo(nx + 8, ny - 8); c.stroke();
+      }
+    }
+    c.restore();
+  }
+
+  // Her fingerprint in the soot, small, by the first fire.
+  function print(c, time) {
+    const { x, y } = PRINT;
+    const near = orb.state === 'resting' && Math.hypot(orb.x - x, orb.y - y) < lightRadius() * 1.4;
+    c.save();
+    c.translate(x, y);
+    c.rotate(-0.25);
+    oval(c, 0, 0, 11, 14, 'rgba(20, 8, 8, 0.55)');
+    c.strokeStyle = near || read ? `rgba(255, 160, 90, ${0.75 + 0.25 * Math.sin(time * 5)})` : 'rgba(214, 130, 90, 0.6)';
+    c.lineWidth = 1.2;
+    for (let r = 2; r <= 9; r += 2.3) {
+      c.beginPath();
+      c.ellipse(0, 1, r * 0.8, r * 1.1, 0, Math.PI * (0.85 + r * 0.02), Math.PI * (2.5 - r * 0.03));
+      c.stroke();
+    }
+    c.restore();
+  }
+
+  function greatFire(c, time) {
+    const { x, y } = FURNACE;
+    c.save();
+    c.translate(x, y);
+    const mouth = 'M -56 -8 L -56 -68 Q -56 -112 0 -112 Q 56 -112 56 -68 L 56 -8 Z';
+    path(c, mouth, '#160b0d', null);
+    if (furnace > 0) {
+      glow(c, 0, -52, 190, '255, 130, 50', 0.5 * furnace);
+      c.save();
+      c.clip(new Path2D(mouth));
+      for (let n = 0; n < 9; n++) {
+        const fx = -48 + n * 12, tall = (38 + noise(n) * 34 + Math.sin(time * 9 + n * 2) * 12) * furnace;
+        path(c, `M ${fx - 11} -8 Q ${fx - 8} ${-8 - tall * 0.5} ${fx + Math.sin(time * 6 + n) * 5} ${-8 - tall} Q ${fx + 9} ${-8 - tall * 0.5} ${fx + 11} -8 Z`,
+          n % 2 ? '#ffb347' : '#ff7a2e', null);
+      }
+      c.restore();
+    }
+    for (let bar = -40; bar <= 40; bar += 16) path(c, `M ${bar} -8 L ${bar} -${bar * bar > 900 ? 92 : 108}`, null, '#2a1a1c', 3);
+    path(c, mouth, null, '#8a5a48', 7);
+    path(c, mouth, null, '#1f1215', 2);
+    path(c, 'M -68 0 L 68 0 L 62 -9 L -62 -9 Z', '#6b4a48', '#1f1215', 1.5);
+    c.restore();
+  }
+
   return {
     // Bare signs keep quiet while she is there: one voice at a time.
     signsShown: () => 1 - presence(),
@@ -1096,7 +1300,13 @@ const waking = (() => {
     load() {
       active = here();
       word = WORDS[level.index] ? { age: 0, leaving: null, rung: false, done: false } : null;
-      read = (level.index === 1 || level.index === 2) && objects.doorOpened(level.index);
+      read = level.index >= 1 && level.index <= 4 && objects.doorOpened(level.index);
+      pipes = PIPES.map(() => (read ? 0.6 : 0));
+      drawn = [];
+      sung = [];
+      furnace = read ? 1 : 0;
+      panes = PANES.map(() => (read ? 1 : 0));
+      kindled = false;
       bells = BELLS.map(() => (read ? 1 : 0));
       answered = [];
       close = [];
@@ -1127,7 +1337,7 @@ const waking = (() => {
 
     // How long after its door opens the road takes to finish waking. The way
     // out stays shut until then; it cannot be hurried.
-    get lasts() { return opened() ? END : relighting() || ringingBack() ? WAKES : 0; },
+    get lasts() { return opened() ? END : relighting() || ringingBack() || windowing() || firing() ? WAKES : 0; },
 
     // Where the view goes during the glide; null leaves it with the hero.
     camera(mine) {
@@ -1146,6 +1356,8 @@ const waking = (() => {
       meet();
       tend();
       peal();
+      light();
+      forge();
       if (reading() && !player.dead) steer();
       if (!active || player.dead) return;
       // The door gives, and then each of them is heard as they wake.
@@ -1198,6 +1410,15 @@ const waking = (() => {
     under(c, camera, up, time) {
       if (reading()) STANDS.forEach((at, i) => stand(c, at, i, time));
       if (gardens()) BELLS.forEach((at, i) => littleBell(c, at, i, time));
+      if (stairs()) {
+        PANES.forEach((at, i) => pane(c, at, i));
+        tiedChime(c, time);
+      }
+      if (works()) {
+        greatFire(c, time);
+        print(c, time);
+        PIPES.forEach((at, i) => pipe(c, at, i, time));
+      }
       if (!active) return;
       if (!woken) veil(c, camera, up, time);
       for (const mark of CHALK) chalk(c, mark);

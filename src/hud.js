@@ -33,7 +33,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyH' && !e.repeat) showHud(hudHidden);
 });
 
-const ORB_SLOTS = 10;
+const ORB_SLOTS = 3; // one for each orb: Light on top, then Ember and Memory
 const ORBS_HELD = 1;
 const SLOT_RING = 50;  // how far out the slots sit
 const SLOT_R = 9;  
@@ -177,7 +177,7 @@ function drawPlateSparks(x, k, halo, time, seed) {
 const GOLD = '#d9b26a';
 const GOLD_DIM = '#7a5c33';
 const TAU = Math.PI * 2;
-const slotAngle = (i) => -Math.PI * 0.3 + (i / ORB_SLOTS) * TAU;
+const slotAngle = (i) => -Math.PI / 2 + (i / ORB_SLOTS) * TAU;
 const wheel = { out: false, flareAt: -9 }; // the orb in hand, last time drawn
 
 function hudCircle(x, y, r, fill, stroke, width = 1.5) {
@@ -261,9 +261,9 @@ function drawWheelBody(time) {
 
 // The gilded ring the sockets sit in, with a point between each pair.
 function drawWheelRing(time) {
-  for (let i = 0; i < ORB_SLOTS; i++) {
+  for (let i = 0; i < ORB_SLOTS * 4; i++) {
     ctx.save();
-    ctx.rotate(slotAngle(i + 0.5));
+    ctx.rotate(slotAngle((i + 0.5) / 4));
     const long = i % 2 === 0 ? 14 : 9;
     ctx.beginPath();
     ctx.moveTo(SLOT_RING + long, 0);
@@ -326,6 +326,76 @@ function drawFirstOrb(x, y, time) {
   }
 }
 
+// Where the badge was last drawn, so that a click or a tap on it switches orbs.
+// With only one orb there is nothing to switch, and it is left to aim through.
+const orbBadge = {
+  at: null,
+  tap(point) {
+    const at = this.at;
+    if (!at || !point || !hudShown || !level.heavy || Math.hypot(point.x - at.x, point.y - at.y) > at.r) return false;
+    orbs.swap();
+    return true;
+  },
+};
+
+// The middle of the badge: the orb you have chosen, and a beam to its seat.
+// Once it is thrown only a dashed ring is left where it was.
+const SWING = 0.3; // seconds for the beam to cross to the other seat
+function drawChosen(time) {
+  const ember = level.heavy && orbs.selected === 'heavy';
+  const colour = (alpha) => ember ? `rgba(255, 196, 120, ${alpha})` : orbColour('halo', alpha);
+  const to = slotAngle(ember ? 1 : 0);
+  const k = Math.min(1, (time - (heavy.swappedAt ?? -9)) / SWING);
+  let angle = to;
+  if (level.heavy && k >= 0 && k < 1) {
+    const from = slotAngle(ember ? 0 : 1);
+    const turn = ((from - to) % TAU + TAU * 1.5) % TAU - TAU / 2; // the short way
+    angle = to + turn * (1 - k) ** 3;
+  }
+
+  ctx.save();
+  ctx.rotate(angle);
+  const shade = ctx.createLinearGradient(18, 0, 41, 0);
+  shade.addColorStop(0, colour(0));
+  shade.addColorStop(1, colour(1));
+  ctx.fillStyle = shade;
+  for (const [wide, strength] of [[13, 0.3], [6, 0.6], [2, 1]]) { // glow, body, core
+    ctx.globalAlpha = hudShown * strength;
+    ctx.beginPath();
+    ctx.moveTo(18, -0.5);
+    ctx.lineTo(41, -wide / 2);
+    ctx.lineTo(41, wide / 2);
+    ctx.lineTo(18, 0.5);
+    ctx.fill();
+  }
+  ctx.globalAlpha = hudShown;
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.moveTo(44, 0);
+  ctx.lineTo(38, -3.5);
+  ctx.lineTo(34, 0);
+  ctx.lineTo(38, 3.5);
+  ctx.fill();
+  ctx.restore();
+
+  const pulse = 0.5 + 0.5 * Math.sin(time * 2.4);
+  if (orbs.active().state !== 'held') {
+    hudCircle(0, 0, 8, colour(0.35));
+    ctx.save();
+    ctx.setLineDash([7, 6]);
+    ctx.lineDashOffset = -time * 8;
+    hudCircle(0, 0, 19, null, colour(0.9), 2);
+    ctx.restore();
+  } else if (ember) {
+    hudGlow(0, 0, 23, `rgba(255, 140, 60, ${0.55 + 0.2 * pulse})`, 'rgba(255, 140, 60, 0)');
+    drawEmberOrb(ctx, 0, 0, 14, time, true);
+  } else {
+    hudGlow(0, 0, 34, colour(0.7 + 0.2 * pulse), colour(0));
+    hudCircle(0, 0, 19, orbColour('body'));
+    hudCircle(-5, -5, 9, orbColour('shine'));
+  }
+}
+
 // The ring's rightmost edge touches `right`. It is level with `middle`, or a
 // little higher where it would otherwise run off the bottom of the screen.
 function drawOrbSlots(right, middle, time) {
@@ -338,17 +408,12 @@ function drawOrbSlots(right, middle, time) {
 
   drawWheelBody(time);
 
-  ctx.save(); // the hero, small enough to stand clear of the runes
-  ctx.scale(0.8, 0.8);
-  ctx.translate(3, 1);
-  ctx.shadowColor = orbColour('halo', 0.9);
-  ctx.shadowBlur = 9;
-  drawBadgeHero(ctx);
-  ctx.restore();
+  orbBadge.at = { x: right - BADGE_REACH * k, y: Math.min(middle, view.top + view.height - (BADGE_REACH + 6) * k), r: BADGE_REACH * k };
+  drawChosen(time);
 
   drawWheelRing(time);
 
-  // The slots, clockwise from the upper right: the first holds the orb.
+  // The slots, clockwise from the top: the first holds the orb.
   for (let i = 0; i < ORB_SLOTS; i++) {
     const a = slotAngle(i);
     const x = Math.cos(a) * SLOT_RING, y = Math.sin(a) * SLOT_RING;
@@ -358,7 +423,7 @@ function drawOrbSlots(right, middle, time) {
       drawFirstOrb(x, y, time);
     } else if (i === 1 && level.heavy) {
       hudGlow(x, y, 17, 'rgba(255, 140, 60, 0.6)', 'rgba(255, 140, 60, 0)');
-      drawEmberOrb(ctx, x, y, 5.6, time);
+      drawEmberOrb(ctx, x, y, 5.6, time, true);
     } else if (i === 1 && ceremony.earned()) { // owned, but of no use back here: grey
       // The same orb with its fire out: larger than its socket, pale enough to
       // read against the dark, its glass and glint still on it.

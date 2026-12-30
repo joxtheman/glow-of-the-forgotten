@@ -1,10 +1,10 @@
-// The relic circle, opened from the orb above the game's title: ten seats round
-// the hero. The orb sits in the first; the rest stay sealed until their time.
+// The relic circle, opened from the orb above the game's title: three seats
+// round the hero. The orb sits in the first; the rest stay sealed until their time.
 const relics = (() => {
   const SIZE = 400, MID = SIZE / 2;
   const RING = 148, SEAT = 27; // how far out the seats are, and how big
   const $ = (id) => document.getElementById(id);
-  const seatAngle = (i) => -Math.PI * 0.3 + (i / ORB_SLOTS) * Math.PI * 2; // as on the badge in play
+  const seatAngle = (i) => -Math.PI / 2 + (i / ORB_SLOTS) * Math.PI * 2; // as on the badge in play
   let chosen = 0, running = false;
   // The beam from the hero points at the chosen seat, and swings to a new one.
   const SWING = 0.45; // seconds
@@ -273,7 +273,7 @@ const relics = (() => {
         }
       } else if (i === 1 && ceremony.earned()) {
         circle(c, x, y, SEAT, 'rgba(10, 13, 30, 0.9)', '#ff9a50', 3);
-        drawEmberOrb(c, x, y, 15, time);
+        drawEmberOrb(c, x, y, 15, time, true);
       } else { // sealed: dark stone with a sign barely alight
         circle(c, x, y, SEAT, 'rgba(14, 18, 36, 0.96)', 'rgba(130, 160, 205, 0.6)', 2);
         circle(c, x, y, SEAT - 6, null, 'rgba(130, 160, 205, 0.22)', 1);

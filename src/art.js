@@ -1787,16 +1787,20 @@ const art = (() => {
       const reach = Math.hypot(handX - 1, handY + 21) || 1;
       const ux = (handX - 1) / reach, uy = (handY + 21) / reach;
       const wx = handX - ux * 4.6, wy = handY - uy * 4.6;
-      ctx.strokeStyle = '#a9d8ff'; ctx.lineWidth = 1.8;
+      // Bright enough to be matched with the one tied round the chime in Level 4.
+      ctx.strokeStyle = '#d2f0ff'; ctx.lineWidth = 2.9;
+      ctx.shadowColor = 'rgba(150, 215, 255, 0.95)';
+      ctx.shadowBlur = 5 * view.scale;
       ctx.beginPath();
       ctx.moveTo(wx + uy * 2.4, wy - ux * 2.4);
       ctx.lineTo(wx - uy * 2.4, wy + ux * 2.4);
       ctx.stroke();
-      ctx.lineWidth = 1.1;
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.moveTo(wx, wy + 1);
       ctx.quadraticCurveTo(wx - 2.5 - run * 2, wy + 2.5, wx - 2 - run * 3, wy + 5.5 - 2 * fall + wave * 0.25);
       ctx.stroke();
+      ctx.shadowBlur = 0;
       if (held && caught < 1) { // ring of light as the orb lands in the hand
         circle(ctx, handX + 6, handY, 6 + 14 * caught, null, `rgba(217, 251, 255, ${1 - caught})`, 2);
       }

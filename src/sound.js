@@ -461,6 +461,15 @@ const sound = (() => {
     };
   });
 
+  // The song he sang her, one note to each of the foundry's pipes: a breathy
+  // copper voice.
+  [330, 392, 440, 392, 330, 294, 262, 294, 330, 392, 330, 262].forEach((note, i) => {
+    effects['pipe' + i] = (c, d) => {
+      tone(c, d, 'sine', note, note, 0, 1.3, 0.2);
+      tone(c, d, 'triangle', note * 2, note * 1.996, 0, 0.6, 0.035);
+      hiss(c, d, note * 3, note * 3, 0, 0.18, 0.05);
+    };
+  });
   for (const note of TUNE.filter(Boolean)) {
     effects['hollow' + note] = (c, d) => {
       tone(c, d, 'sine', note, note * 0.997, 0, 3.2, 0.17);

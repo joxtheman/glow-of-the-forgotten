@@ -27,7 +27,7 @@ const input = (() => {
   window.addEventListener('pointerdown', notePointer, true);
   canvasEl.addEventListener('mousedown', (e) => {
     trackMouse(e);
-    if (e.button === 0) throwPressed = true;
+    if (e.button === 0 && !orbBadge.tap(mouse)) throwPressed = true;
     if (e.button === 2) recallPressed = true;
   });
   canvasEl.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -38,6 +38,8 @@ const input = (() => {
   canvasEl.addEventListener('pointerdown', (e) => {
     if ((e.pointerType === 'mouse' && !phoneTest) || e.button !== 0 || aimFinger !== null) return;
     e.preventDefault();
+    trackMouse(e);
+    if (orbBadge.tap(mouse)) return; // switches orbs, and neither aims nor recalls
     if (orbs.active().state !== 'held') { // this finger only recalls; lifting it won't throw
       recallPressed = true;
       return;
