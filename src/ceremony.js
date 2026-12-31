@@ -137,8 +137,8 @@ function drawFigure(c, x, feet, { time = 0, scale = 1, turn = 0, facing = 1, vx 
   if (held === 'heavy') drawEmberOrb(c, hand.x, hand.y + drop, 6, time, true, true);
   else if (held === 'light') {
     const g = c.createRadialGradient(hand.x, hand.y, 0, hand.x, hand.y, 40);
-    g.addColorStop(0, 'rgba(160, 230, 240, 0.45)');
-    g.addColorStop(1, 'rgba(160, 230, 240, 0)');
+    g.addColorStop(0, orbColour('halo', 0.45));
+    g.addColorStop(1, orbColour('halo', 0));
     c.fillStyle = g;
     c.fillRect(hand.x - 40, hand.y - 40, 80, 80);
     art.orb(c, hand.x, hand.y, 6, clock + time);

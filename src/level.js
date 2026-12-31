@@ -1363,7 +1363,7 @@ for (const data of LEVELS) data.checkpoints.sort((a, b) => a.x - b.x);
 
 // Room at every far end for the great door (see gate.js): the last ledge runs
 // on and the right wall moves out.
-const GATE_ROOM = 120;
+const GATE_ROOM = 220;
 for (const data of LEVELS) {
   const end = data.width;
   data.width += GATE_ROOM;

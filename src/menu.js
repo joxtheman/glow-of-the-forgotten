@@ -164,7 +164,7 @@ const menu = (() => {
 
   // Each power on its own, on or off for this visit, and the shrines made new.
   function powerRows() {
-    const names = { gather: 'Gathering', lasting: 'Lasting', warm: 'Warm', shield: 'Shield', still: 'Still', banish: 'Banishing', longArm: 'Comet', weight: 'Meteor' };
+    const names = { gather: 'Gathering', lasting: 'Lasting', warm: 'Warm', shield: 'Shield', banish: 'Naming', longArm: 'Comet', weight: 'Meteor' };
     const heading = document.createElement('span');
     heading.textContent = t('Powers');
     const toggles = Object.entries(names).map(([power, name]) => {

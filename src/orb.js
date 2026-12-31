@@ -227,7 +227,7 @@ const orb = {
     const aim = gate.aim() || this.aim();
     if (!aim) return null;
     const { point, velocity, slot } = aim;
-    const ghost = { r: ORB_FLY_RADIUS, ...this.origin(), ...velocity };
+    const ghost = { r: ORB_FLY_RADIUS, ...this.origin(), ...velocity, pass: slot !== undefined };
     const points = [];
     for (let i = 1; i <= 480; i++) {
       const { hit } = flyStep(ghost, STEP);
@@ -243,7 +243,9 @@ const orb = {
 const FLIGHT_TIMES = [1, 1.2, 0.8, 1.4, 0.65, 1.6, 1.85, 2.1, 2.4];
 
 // A velocity that carries the orb from `from` to `to` without hitting anything, or null.
-function findThrow(from, to) {
+// `pass` is for a fragment bound for the door: it goes past the unseen wall that
+// holds the hero back from it.
+function findThrow(from, to, pass = false) {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   const easiest = Math.sqrt((2 * Math.max(Math.hypot(dx, dy), 1)) / config.orbGravity);
@@ -254,7 +256,7 @@ function findThrow(from, to) {
       vy: dy / t - (config.orbGravity * (t + STEP)) / 2, // STEP term matches flyStep exactly
     };
     if (Math.hypot(velocity.vx, velocity.vy) > config.throwSpeed) continue;
-    const ghost = { r: ORB_FLY_RADIUS, ...from, ...velocity };
+    const ghost = { r: ORB_FLY_RADIUS, ...from, ...velocity, pass };
     for (let i = 0; i < 480; i++) {
       const { hit } = flyStep(ghost, STEP);
       if (hit) break;
@@ -296,7 +298,9 @@ function flyStep(body, dt) {
   body.vy += config.orbGravity * dt;
 
   body.x += body.vx * dt;
-  for (const [sx, sy, sw, sh] of level.solids) {
+  for (const rect of level.solids) {
+    const [sx, sy, sw, sh] = rect;
+    if (body.pass && rect === gate.block) continue;
     if (!touches(body, sx, sy, sw, sh)) continue;
     body.x = body.vx > 0 ? sx - body.r : sx + sw + body.r;
     body.vx *= -config.orbBounce;
@@ -304,7 +308,9 @@ function flyStep(body, dt) {
   }
 
   body.y += body.vy * dt;
-  for (const [sx, sy, sw, sh] of level.solids) {
+  for (const rect of level.solids) {
+    const [sx, sy, sw, sh] = rect;
+    if (body.pass && rect === gate.block) continue;
     if (!touches(body, sx, sy, sw, sh)) continue;
     hit = true;
     if (body.vy > 0) {

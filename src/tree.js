@@ -229,6 +229,20 @@ const powerTree = {
     this.frame = requestAnimationFrame(draw);
   },
 
+  // The one to be won next on a limb, on the limbs that have begun: its place,
+  // or -1 where there is none to name yet.
+  nextOn(i) {
+    const n = BRANCHES[i].powers.findIndex((p) => !vault.has(p)), id = BRANCHES[i].powers[n];
+    return i !== 1 && id && !POWER_INFO[id].later ? n : -1;
+  },
+
+  // Only what has been won, and the one to be won next, shows itself. Everything
+  // beyond is a closed bud, with nothing to read.
+  shown(i, n) {
+    const id = BRANCHES[i].powers[n];
+    return !!id && (vault.has(id) || this.nextOn(i) === n) ? id : null;
+  },
+
   spot(i, n) { return n === AT_ORB ? TREE[i].orb : TREE[i].nodes[n]; },
 
   pick(px, py) {
@@ -250,7 +264,7 @@ const powerTree = {
   // What is said about the chosen place.
   tell() {
     const [i, n] = this.chosen, branch = BRANCHES[i];
-    const id = n === AT_ORB ? null : branch.powers[n];
+    const id = n === AT_ORB ? null : this.shown(i, n);
     const info = POWER_INFO[id];
     const has = !!id && vault.has(id);
     const shrineFor = SHRINES.find((s) => s.power === id);
@@ -273,7 +287,7 @@ const powerTree = {
     } else {
       const state = has ? '◆ ' + t(vault.hasShrine(id) ? 'Awakened' : 'Yours')
         : shrineFor ? t('Waits at a shrine in Level {n}', { n: shrineFor.level + 1 })
-          : id && i !== 1 && !info.later ? t('Its shrine is not yet found') : t('Its time has not come yet.');
+          : id ? t('Its shrine is not yet found') : t('Its time has not come yet.');
       words = [
         make('small', t(branch.orb) + ' · ' + NUMERALS[n], 'tree-orb'),
         make('h3', t(info ? info.name : 'Sleeping power')),
@@ -534,13 +548,12 @@ const powerTree = {
   // One power: a lantern of glass on a vine. Woken it burns; known but not yet
   // yours it smoulders; unknown it is still a closed bud.
   node(c, node, i, n, time) {
-    const { rgb, powers } = BRANCHES[i], id = powers[n];
+    const { rgb } = BRANCHES[i], id = this.shown(i, n);
     const has = !!id && vault.has(id);
     const chosen = this.chosen[0] === i && this.chosen[1] === n;
     const x = node.x + Math.sin(time * 1.3 + n * 1.7 + i) * 0.3, y = node.y + Math.cos(time * 1.1 + n) * 0.3;
     const big = node.last ? 1.28 : 1; // the last of a limb is its crowning gift
-    // The one to be won next, on the limbs that have begun.
-    const next = i !== 1 && id && !has && !POWER_INFO[id].later && powers.findIndex((p) => !vault.has(p)) === n;
+    const next = this.nextOn(i) === n;
     if (node.last) {
       c.save();
       c.translate(x, y);

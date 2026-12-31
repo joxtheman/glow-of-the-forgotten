@@ -4,26 +4,23 @@ const POWER_INFO = {
   gather: { name: 'Gathering Light', what: 'Your light brings memory fragments home.', how: 'Throw it through a fragment, then call it back.' },
   lasting: { name: 'Lasting Light', what: 'Your light shines wider, and lit stairs stay two seconds longer.' },
   warm: { name: 'Warm Light', what: 'Fire and ice cannot harm your light, and it melts ice.' },
-  shield: { name: 'Shield Light', what: 'Shells, hides and horns stop at your light.' },
-  still: { name: 'Still Light', what: 'Your light stops lifts and swinging blades.' },
-  banish: { name: 'Banishing Light', what: 'Shades that touch your light come apart into light.' },
+  shield: { name: 'Shield Light', what: 'Shells, hides, horns, lifts and blades stop at your light.' },
+  banish: { name: 'Naming Light', what: 'Shades that touch your light are named, and go free.' },
   longArm: { name: 'Comet', what: 'The Ember Orb flies farther.' },
   weight: { name: 'Meteor', what: 'The Ember Orb breaks every cracked floor in its way.' },
   // Named but not yet in the game, this and the Memory Orb's.
   kindle: { name: 'Kindle', what: 'It burns through thick ice and old wood, and lights cold forges.', later: true },
   remember: { name: 'Remembrance', what: 'Where it rests, a ruined bridge or stair returns as it once was.' },
   echo: { name: 'Echo', what: 'It leaves a glowing ghost of itself, to light two places at once.' },
-  homeward: { name: 'Homeward Step', what: 'Instead of calling the orb back, you fly to it.' },
-  bloom: { name: 'Bloom', what: 'Where it lands, ancient vines grow for you to climb.' },
   dawn: { name: 'Dawn', what: 'All three orbs together bring back a whole lost place.' },
 };
 
 // The three orbs, a limb each on the tree (tree.js): its colour and what hangs
 // on it. null is a power still asleep.
 const BRANCHES = [
-  { orb: 'The Light Orb', rgb: '120, 220, 255', powers: ['gather', 'lasting', 'warm', 'shield', 'still', 'banish'] },
-  { orb: 'The Memory Orb', rgb: '184, 140, 255', powers: ['remember', 'echo', 'homeward', 'bloom', 'dawn'] },
-  { orb: 'The Ember Orb', rgb: '255, 140, 72', powers: ['longArm', 'weight', 'kindle', null, null, null] },
+  { orb: 'The Light Orb', rgb: '120, 220, 255', powers: ['gather', 'lasting', 'warm', 'shield', 'banish'] },
+  { orb: 'The Memory Orb', rgb: '184, 140, 255', powers: ['remember', 'echo', 'dawn'] },
+  { orb: 'The Ember Orb', rgb: '255, 140, 72', powers: ['longArm', 'weight', 'kindle'] },
 ];
 
 // One emblem for each power, drawn around x, y at size s.
@@ -89,14 +86,6 @@ function drawPowerIcon(c, id, x, y, s, colour = '#fff') {
     c.closePath();
     c.stroke();
     shard(0, -0.5, 1.1);
-  } else if (id === 'still') { // a wheel, stopped
-    ring(6);
-    for (let n = 0; n < 8; n++) {
-      const a = n * Math.PI / 4;
-      line([Math.cos(a) * 6, Math.sin(a) * 6], [Math.cos(a) * 9, Math.sin(a) * 9]);
-    }
-    line([-2, -3], [-2, 3]);
-    line([2, -3], [2, 3]);
   } else if (id === 'banish') { // a sun
     c.beginPath();
     c.arc(0, 0, 3.6, 0, Math.PI * 2);
@@ -147,31 +136,6 @@ function drawPowerIcon(c, id, x, y, s, colour = '#fff') {
     c.fill();
     ring(4, -1.3, 1.3, 0.5, 0);
     ring(4, -1, 1, 5, 0);
-  } else if (id === 'homeward') { // a leap to the light
-    c.beginPath();
-    c.arc(5.5, -4.5, 3.2, 0, Math.PI * 2);
-    c.fill();
-    c.beginPath();
-    c.moveTo(-8, 8);
-    c.quadraticCurveTo(-7, -5, 0, -5);
-    c.stroke();
-    line([-3.5, -8], [0.2, -5], [-3, -1.8]);
-  } else if (id === 'bloom') { // a vine in flower
-    c.beginPath();
-    c.moveTo(0, 9);
-    c.bezierCurveTo(-5, 4, 5, 1, 0, -3);
-    c.stroke();
-    for (const side of [-1, 1]) {
-      c.beginPath();
-      c.ellipse(side * 4.5, 3 - side * 2, 3.4, 1.5, side * -0.6, 0, Math.PI * 2);
-      c.fill();
-    }
-    for (let n = 0; n < 5; n++) {
-      const a = n * Math.PI * 0.4 - Math.PI / 2;
-      c.beginPath();
-      c.arc(Math.cos(a) * 2.8, -5.5 + Math.sin(a) * 2.8, 1.5, 0, Math.PI * 2);
-      c.fill();
-    }
   } else if (id === 'dawn') { // the sun coming up
     line([-9, 4], [9, 4]);
     ring(4.5, Math.PI, Math.PI * 2, 0, 4);

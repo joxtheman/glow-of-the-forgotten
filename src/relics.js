@@ -44,14 +44,95 @@ const relics = (() => {
     return el;
   };
 
-  // How an orb behaves, in plain words under its story. It lives here, with the
-  // orb itself, so How to play does not fill up as more orbs are earned.
-  // `gained` are the lines the upgrade changed: they stand in gold.
-  const facts = (lines, gained = []) => {
-    const list = make('ul', '', 'facts');
-    list.append(...lines.map((line) => make('li', t(line))), ...gained.map((line) => make('li', t(line), 'changed')));
-    return list;
+  // What each power changes, in a line on the orb's card.
+  const EFFECTS = {
+    gather: ['It brings memory fragments home to you.'],
+    lasting: ['Its light is wider.', 'Lit stairs stay two seconds longer.'],
+    warm: ['Fire and ice no longer harm it.'],
+    shield: ['Shells, hides and horns walking into it are stopped.', 'Thrown at them, it glances off and hangs there.',
+      'It alone stops lifts and swinging blades.'],
+    banish: ['Shades that touch its light are named, and go free.'],
+    longArm: ['It flies farther.'],
+    weight: ['It breaks every cracked floor in its way, not just one.', 'One hit brings down a bookcase, not two.',
+      'Armoured creatures no longer survive it.'],
   };
+
+  // The powers an orb holds, one row each. A shrine's memory opens on a tap.
+  const powerRows = (whose) => {
+    const rows = Object.keys(POWERS).filter((key) => POWERS[key] === whose && vault.has(key)).map((key) => {
+      const row = make('button', '', 'power');
+      row.type = 'button';
+      row.append(make('strong', '◆ ' + t(POWER_INFO[key].name)), make('span', EFFECTS[key].map((line) => t(line)).join(' ')));
+      const told = SHRINES.find((s) => s.power === key);
+      if (told && vault.hasShrine(key)) {
+        const story = make('em', t(told.story));
+        row.setAttribute('aria-expanded', 'false');
+        row.append(story);
+        row.addEventListener('click', () => {
+          const open = row.getAttribute('aria-expanded') !== 'true';
+          for (const other of rows) if (other.hasAttribute('aria-expanded')) other.setAttribute('aria-expanded', 'false');
+          row.setAttribute('aria-expanded', String(open));
+        });
+      }
+      return row;
+    });
+    return rows;
+  };
+
+  // What an orb does and what breaks it, as rows of little living pictures with
+  // one sentence under them. They play in turn until one is tapped. It lives
+  // here, with the orb itself, so How to play does not fill up.
+  const MOMENT = 2.6; // seconds a picture plays
+  const shelves = (can, breaks = []) => {
+    const show = { tiles: [], at: 0, since: null, touched: false, words: make('p', '', 'saying') };
+    const parts = [];
+    for (const [title, list, kind] of [['It can', can, 'can'], ['It breaks on', breaks, 'breaks']]) {
+      if (!list.length) continue;
+      const row = make('div', '', 'shelf ' + kind);
+      for (const [pic, sentence] of list) {
+        const button = make('button', '', 'pic');
+        button.type = 'button';
+        button.setAttribute('aria-label', t(sentence));
+        const canvas = document.createElement('canvas');
+        button.append(canvas);
+        const at = show.tiles.length;
+        button.addEventListener('click', () => {
+          button.blur();
+          Object.assign(show, { at, since: null, touched: true });
+        });
+        show.tiles.push({ pic, sentence, canvas });
+        row.append(button);
+      }
+      parts.push(make('small', t(title), 'shelf-title ' + kind), row);
+    }
+    return { show, parts: [...parts, show.words] };
+  };
+
+  // One step of the pictures on the page being looked at.
+  function play(show, time) {
+    if (!show) return;
+    show.since ??= time;
+    let p = (time - show.since) / MOMENT;
+    if (p >= 1) {
+      if (!show.touched) show.at = (show.at + 1) % show.tiles.length;
+      show.since = time;
+      p = 0;
+    }
+    const dpr = window.devicePixelRatio || 1;
+    show.tiles.forEach(({ pic, canvas }, i) => {
+      const wide = Math.round(canvas.clientWidth * dpr);
+      if (!wide) return;
+      if (canvas.width !== wide) canvas.width = canvas.height = wide;
+      const c = canvas.getContext('2d');
+      c.setTransform(wide / 58, 0, 0, wide / 58, 0, 0);
+      c.clearRect(0, 0, 58, 58);
+      orbPics.draw(c, pic, Math.min(1, p * 1.15), i === show.at, time);
+      canvas.parentNode.classList.toggle('on', i === show.at);
+    });
+    const sentence = t(show.tiles[show.at].sentence);
+    if (show.words.textContent !== sentence) show.words.textContent = sentence;
+  }
+  let showing = null; // the pictures of the page on screen
 
   // What is said about the chosen seat.
   function tell() {
@@ -60,31 +141,27 @@ const relics = (() => {
       button.setAttribute('aria-label', i === 0 ? t('The Light Orb') : i === 1 && heavyHere ? t('The Ember Orb') : t('Sealed'));
       button.setAttribute('aria-pressed', i === chosen);
     });
-    // The same card for each orb: its name and where it comes from, then what
-    // its shrines have given it.
+    // The same card for each orb: its name, what it is, and what its shrines
+    // have given it.
     const light = make('div', '', 'upgrade' + (vault.opened() ? '' : ' light'));
-    // The shrines of one orb that have been used.
-    const awoken = (which) => SHRINES.filter((s) => POWERS[s.power] === which && vault.hasShrine(s.power))
-      .flatMap((s) => [make('strong', '◆ ' + t(s.title)), make('small', t('From a memory shrine')), make('p', t(s.story))]);
-    const about = make('div', '');
-    about.append(make('strong', t('The Light Orb')), make('small', t('The first thing that remembered you')), make('p', t('It holds forgotten memories.')));
-    about.append(...awoken('light'));
-    light.append(make('span', '', 'upgrade-orb'), about);
+    light.append(make('strong', t('The Light Orb')), make('p', t('It holds forgotten memories.')), ...powerRows('light'));
     const orb = [light];
     if (!vault.opened()) orb.push(make('small', '◇ ' + t('Upgrade waiting'), 'waiting'));
-    const always = ['Stand on it where it rests.', 'Leave it to hold down a plate.',
-      'Its light reveals hidden platforms.', 'Soft creatures are dazed by it.'];
-    // What each power changes, or what happens without it.
-    const gained = [], lacking = [];
-    const by = (power, got, without = []) => vault.has(power) ? gained.push(...got) : lacking.push(...without);
-    by('lasting', ['Its light is wider.', 'Lit stairs stay two seconds longer.']);
-    by('gather', ['It brings memory fragments home to you.']);
-    by('warm', ['Fire and ice no longer harm it.'], ['Fire melts it and ice breaks it.']);
-    by('banish', ['Shades that touch its light come apart into light.'], ['Its light traps shades, and bursts with them.']);
-    by('shield', ['Shells, hides and horns walking into it are stopped.', 'Thrown at them, it glances off and hangs there.'], ['Shells, hides and horns break it.']);
-    by('still', ['It alone stops lifts and swinging blades.'], ['Swinging blades break it.']);
-    if (vault.has('shield') || vault.has('still')) gained.push('Iron blades and the creature of the dark still break it.');
-    orb.push(facts([...always, ...lacking], gained));
+    // A power moves a danger from what breaks the orb to what it can do.
+    const has = (power) => vault.has(power);
+    const can = [['stand', 'Stand on it where it rests.'], ['plate', 'Leave it to hold down a plate.'],
+      ['reveal', 'Its light reveals hidden platforms.'], ['daze', 'Soft creatures are dazed by it.'],
+      has('banish') ? ['banish', 'Shades that touch its light are named, and go free.'] : ['trap', 'Its light traps shades, and bursts with them.']];
+    const breaks = [];
+    if (has('warm')) can.push(['fireSafe', 'Fire and ice no longer harm it.']);
+    else breaks.push(['fire', 'Fire melts it.'], ['ice', 'Ice breaks it.']);
+    if (has('shield')) {
+      can.push(['block', 'Shells, hides and horns walking into it are stopped.'], ['still', 'It alone stops lifts and swinging blades.']);
+      breaks.push(['iron', 'Iron blades and the creature of the dark still break it.']);
+    } else breaks.push(['horns', 'Shells, hides and horns break it.'], ['blade', 'Swinging blades break it.']);
+    const lightShow = shelves(can, breaks);
+    orb.push(...lightShow.parts);
+    const shows = [lightShow.show, null];
     const sealed = [make('strong', t('Sealed')), make('p', t('Its time has not come yet.'))];
     // Both lie in the same place, one of them unseen, so the panel keeps the
     // height of the taller and never jumps from seat to seat.
@@ -92,20 +169,21 @@ const relics = (() => {
     let shown = chosen ? 1 : 0;
     if (heavyHere) {
       const card = make('div', '', 'upgrade ember');
-      const text = make('div', '');
-      text.append(make('strong', t('The Ember Orb')), make('small', t('Forged from the memories of chapter one')), make('p', t('It breaks what light cannot.')));
-      card.append(make('span', '', 'upgrade-orb'), text);
-      text.append(...awoken('heavy'));
-      const can = ['It drops fast and breaks cracked stone.', 'Shades and moths pass through it.', 'Both orbs can be out at once.'];
-      const grown = [];
-      if (vault.has('longArm')) grown.push('It flies farther.');
-      if (vault.has('weight')) grown.push('It breaks every cracked floor in its way, not just one.',
-        'One hit brings down a bookcase, not two.', 'Armoured creatures no longer survive it.');
-      else can.push('A bookcase takes two hits to fall.', 'It crushes the soft and dazes the armoured.');
+      card.append(make('strong', t('The Ember Orb')), make('p', t('It breaks what light cannot.')), ...powerRows('heavy'));
+      const weighty = vault.has('weight');
+      const emberShow = shelves([
+        ['stone', weighty ? 'It breaks every cracked floor in its way, not just one.' : 'It drops fast and breaks cracked stone.'],
+        ['book', weighty ? 'One hit brings down a bookcase, not two.' : 'A bookcase takes two hits to fall.'],
+        ['crush', weighty ? 'Armoured creatures no longer survive it.' : 'It crushes the soft and dazes the armoured.'],
+        ['pass', 'Shades and moths pass through it.'],
+        ['both', 'Both orbs can be out at once.'],
+      ]);
       pages.push([card, ...(vault.heavyOpened() ? [] : [make('small', '◇ ' + t('Upgrade waiting'), 'waiting')]),
-        facts(can, grown)]);
+        ...emberShow.parts]);
+      shows.push(emberShow.show);
       if (chosen === 1) shown = 2;
     }
+    showing = shows[shown];
     $('relic-info').replaceChildren(...pages.map((words, i) => {
       const page = make('div', '', 'page' + (i === shown ? '' : ' unseen'));
       page.append(...words);
@@ -267,22 +345,13 @@ const relics = (() => {
         circle(c, x, y, SEAT, 'rgba(10, 13, 30, 0.9)', orbColour('body'), 3);
         circle(c, x, y, 15, orbColour('body'));
         circle(c, x - 4, y - 4, 7, orbColour('shine'));
-        for (let n = 0; n < 4; n++) { // motes circling it
-          const turn = time * 1.3 + n * Math.PI / 2;
-          circle(c, x + Math.cos(turn) * 21, y + Math.sin(turn) * 21 * 0.8, 2, orbColour('mote', 0.85));
-        }
+        drawUpgradeLights(c, x, y, 23, 14, 2.3, time);
       } else if (i === 1 && ceremony.earned()) {
         circle(c, x, y, SEAT, 'rgba(10, 13, 30, 0.9)', '#ff9a50', 3);
         drawEmberOrb(c, x, y, 15, time, true);
       } else { // sealed: dark stone with a sign barely alight
         circle(c, x, y, SEAT, 'rgba(14, 18, 36, 0.96)', 'rgba(130, 160, 205, 0.6)', 2);
         circle(c, x, y, SEAT - 6, null, 'rgba(130, 160, 205, 0.22)', 1);
-        c.save();
-        c.translate(x, y);
-        c.strokeStyle = blue(0.2 + 0.16 * Math.max(0, Math.sin(time * 1.1 - i * 0.63)));
-        c.lineWidth = 2;
-        sign(c, i + 3, 10);
-        c.restore();
       }
     }
 
@@ -312,14 +381,30 @@ const relics = (() => {
     const c = canvas.getContext('2d');
     c.setTransform(canvas.width / SIZE, 0, 0, canvas.width / SIZE, 0, 0);
     draw(c, now / 1000);
+    play(showing, now / 1000);
     requestAnimationFrame(frame);
+  }
+
+  // The button to this screen wears the badge from play, drawn by the same code.
+  let badge = null;
+  function showBadge() {
+    if (badge) return;
+    badge = $('show-relics').querySelector('canvas');
+    const beat = (now) => {
+      const wide = Math.round(badge.clientWidth * (window.devicePixelRatio || 1));
+      if (wide) {
+        if (badge.width !== wide) badge.width = badge.height = wide;
+        paintMenuBadge(badge, now / 1000);
+      }
+      requestAnimationFrame(beat);
+    };
+    requestAnimationFrame(beat);
   }
 
   return {
     // The ring of dots round the title's orb follows the orb's colour.
     refresh() {
-      $('show-relics').classList.toggle('golden', vault.opened());
-      $('show-relics').classList.toggle('two', ceremony.earned());
+      showBadge();
       tell();
     },
     open() {

@@ -332,6 +332,16 @@ const sound = (() => {
     slot1(c, d) { fit(c, d, 523); }, // each a step higher, the three a chord
     slot2(c, d) { fit(c, d, 659); },
     slot3(c, d) { fit(c, d, 784); },
+    lantern(c, d) { // the door's lantern whole: it flares, its light climbs to the
+      // rune, rings it, and runs back down
+      for (const note of [262, 330, 392]) tone(c, d, 'sine', note, note, 0, 1.1, 0.12);
+      hiss(c, d, 900, 2600, 0, 0.45, 0.12);
+      tone(c, d, 'sine', 392, 1175, 0.3, 1.1, 0.16);
+      tone(c, d, 'triangle', 396, 1180, 0.3, 1.1, 0.05);
+      for (const [note, loud] of [[1175, 0.22], [1568, 0.12], [2349, 0.06]]) tone(c, d, 'sine', note, note * 0.998, 1.4, 1.3, loud);
+      tone(c, d, 'sine', 880, 196, 1.6, 0.8, 0.14);
+      hiss(c, d, 2400, 300, 1.6, 0.8, 0.14);
+    },
     gate(c, d) { // three seconds of a very big, very old, rusted door
       for (let i = 0; i < 10; i++) {
         const at = i * 0.29 + Math.random() * 0.06;

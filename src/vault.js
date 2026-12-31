@@ -2,21 +2,25 @@
 // good; this keeps which, and how the light orb turns gold with them.
 const VAULT_LIGHT = 45; // how much farther a resting orb then shines
 
-// The orb's colours: cool at first, then the gold of memories.
+// The orb's colours: cool at first, pale gold with the first power it learns,
+// and a deeper gold with each one after.
 const ORB_TONES = {
-  halo:  [[143, 227, 232], [255, 214, 130]],
-  body:  [[191, 246, 246], [236, 196, 108]],
-  rim:   [[95, 196, 200], [217, 154, 53]],
-  shine: [[242, 255, 255], [252, 228, 160]],
-  mote:  [[217, 251, 255], [255, 236, 190]],
+  halo:  [[143, 227, 232], [250, 232, 170], [240, 170, 28]],
+  body:  [[191, 246, 246], [250, 232, 170], [240, 170, 28]],
+  rim:   [[95, 196, 200], [226, 196, 120], [196, 128, 16]],
+  shine: [[242, 255, 255], [255, 250, 226], [255, 226, 128]],
+  mote:  [[217, 251, 255], [255, 244, 205], [255, 214, 120]],
 };
 // On the way from cool to gold it passes through a warm white: mixed straight,
 // the two make green.
 const ORB_IVORY = [252, 247, 232];
+const FIRST_GOLD = 1 / 5; // how gold one power of the light orb's five makes it
 function orbColour(part, alpha = 1) {
-  const [cool, gold] = ORB_TONES[part], k = vault.brightened();
+  const [cool, pale, deep] = ORB_TONES[part], k = vault.brightened();
   const mid = part === 'rim' ? [214, 208, 190] : ORB_IVORY;
-  const [from, to, f] = k < 0.5 ? [cool, mid, k * 2] : [mid, gold, k * 2 - 1];
+  const first = k / FIRST_GOLD;
+  const [from, to, f] = first < 0.5 ? [cool, mid, first * 2] : first < 1 ? [mid, pale, first * 2 - 1]
+    : [pale, deep, (k - FIRST_GOLD) / (1 - FIRST_GOLD)];
   return `rgba(${from.map((c, i) => Math.round(c + (to[i] - c) * f)).join(', ')}, ${alpha})`;
 }
 
@@ -35,8 +39,7 @@ const POWERS = {
   gather: 'light',   // brings fragments home
   lasting: 'light',  // shines wider, and lit stairs stay
   warm: 'light',     // fire and ice cannot harm it
-  shield: 'light',   // shells, hides and horns stop at it
-  still: 'light',    // stops lifts and swinging blades
+  shield: 'light',   // shells, hides, horns, lifts and blades stop at it
   banish: 'light',   // destroys shades
   longArm: 'heavy',  // thrown farther
   weight: 'heavy',   // breaks every floor in its way, and armour
@@ -95,7 +98,7 @@ const vault = {
   brightened() {
     const lights = Object.keys(POWERS).filter((p) => POWERS[p] === 'light');
     const held = lights.filter((p) => this.has(p)).length;
-    const gold = held === lights.length ? 1 : held ? 0.25 + 0.1 * held : 0;
+    const gold = held / lights.length;
     const k = Math.max(0, Math.min(1, clock - this.openedAt - 0.5));
     return this.toneFrom + (gold - this.toneFrom) * k;
   },

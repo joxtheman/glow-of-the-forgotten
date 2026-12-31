@@ -364,7 +364,7 @@ const objects = {
     const resting = orb.state === 'resting';
     for (const m of this.movers) {
       const [x, y, w, h] = m.rect;
-      const held = resting && vault.has('still') && touches(orb, x - 2, y - 2, w + 4, h + 4);
+      const held = resting && vault.has('shield') && touches(orb, x - 2, y - 2, w + 4, h + 4);
       if (held && !m.held) this.stops++;
       m.held = held;
       if (held) continue;
@@ -379,10 +379,10 @@ const objects = {
     }
     for (const b of this.blades) {
       // It cuts an ordinary orb to pieces, and an iron one cuts the golden too.
-      if ((b.iron || !vault.has('still')) && ['flying', 'resting', 'returning'].includes(orb.state) &&
+      if ((b.iron || !vault.has('shield')) && ['flying', 'resting', 'returning'].includes(orb.state) &&
           Math.hypot(orb.x - b.bx, orb.y - b.by) < BLADE_R + orb.r - 3) orb.shatter();
       // Iron takes no notice of the light.
-      const held = !b.iron && resting && vault.has('still') && Math.hypot(orb.x - b.bx, orb.y - b.by) < BLADE_R + orb.r;
+      const held = !b.iron && resting && vault.has('shield') && Math.hypot(orb.x - b.bx, orb.y - b.by) < BLADE_R + orb.r;
       if (held && !b.held) this.stops++;
       b.held = held;
       if (!held) {

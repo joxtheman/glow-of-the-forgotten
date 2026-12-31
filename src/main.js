@@ -1,5 +1,5 @@
 const canvas = document.getElementById('game');
-const ctx = canvas.getContext('2d');
+let ctx = canvas.getContext('2d'); // lent to the menu's badge (hud.js)
 const STEP = 1 / 120; // fixed physics step, so the feel doesn't depend on frame rate
 
 // The part of the world on screen, in game units. On a computer it is always
@@ -29,7 +29,9 @@ function frame(now) {
   if (menu.paused) pending = 0;
   while (pending >= STEP) {
     if (waking.touring) input.clear(); // the hero watches the road wake
+    if (passage.dir) input.clear(); // the doorway walks the hero itself
     player.update(STEP);
+    passage.update(STEP);
     if (!level.relic && !waking.orbless) { // the Relic Room is walked with empty hands
       orbs.update();
       orb.update(STEP);
@@ -50,11 +52,6 @@ function frame(now) {
     clock += STEP;
     if (titleTime !== null && (titleTime += STEP) > TITLE_SECONDS) titleTime = null;
     if (objects.memoryFound) sinceFound += STEP;
-    // Walking off the right edge leaves the level, when the player is ready.
-    if (objects.exitOpen && player.x >= level.width) {
-      leaveLevel();
-      pending = 0;
-    }
     if (level.relic) leaveRelicRoom();
     else if (level.index > 0 && player.x + player.w <= 0) {
       returnToPreviousLevel();
@@ -112,7 +109,11 @@ function followUp(dt) {
   const inside = tower && middle > tower.left && middle < tower.right;
   let target = inside ? Math.max(0, Math.min(tower.height, 260 - player.y)) : 0;
   // A door on high ground: look up far enough to see all of it.
-  if (player.x > gate.x - 420 && player.y < gate.floor) target = Math.max(target, 320 - gate.floor);
+  if (player.x > gate.x - 420 && player.y < gate.floor) {
+    // Its rune must clear the top edge, and on a phone the buttons there.
+    const crown = gate.floor - gate.height - 27 - view.top - (menu.touch ? 72 : 14);
+    target = Math.max(target, 320 - gate.floor, -crown);
+  }
   // A fragment near the top of the screen is easy to miss: as the hero comes
   // near, look up until there is sky over it. Never so far as to bury the floor
   // under the buttons.
@@ -195,10 +196,14 @@ function draw() {
   deep.draw(ctx, time);
   art.enemies(ctx, time);
   debris.draw(ctx);
-  if (!player.dead) drawPlayer();
+  passage.marks(ctx, clock);
+  if (!player.dead) passage.within(ctx, drawPlayer);
   if (!level.relic) {
-    if (!waking.orbless) drawOrb();
-    drawCargo(clock);
+    // Turned away or towards us, the hero holds the orb out of sight.
+    if (passage.view === 'side') {
+      if (!waking.orbless) passage.within(ctx, drawOrb);
+      drawCargo(clock);
+    }
     waking.over(ctx, time);
     const glanced = (clock - orb.glancedAt) / 0.3; // gold struck off armour
     if (glanced >= 0 && glanced < 1) {
@@ -213,7 +218,7 @@ function draw() {
         ctx.stroke();
       }
     }
-    heavy.draw(ctx, time);
+    if (passage.view === 'side') heavy.draw(ctx, time);
     if (level.heavy && heavy.state === 'broken') drawGathering(heavy, emberColour);
     const back = clock - (heavy.reformedAt ?? -9); // just back together: a flash and a ring
     if (level.heavy && heavy.state === 'held' && orbs.selected === 'heavy' && !player.dead && back >= 0 && back < 0.45) {
@@ -232,6 +237,7 @@ function draw() {
   if (level.dark) drawDark(camera, up, time);
   if (objects.wall) drawCollapse(camera, up, time);
   if (!level.relic) art.frame(ctx, camera, up);
+  passage.shade(ctx);
   // Signs and the aim path stay on top of the leaves and grain.
   ctx.save();
   ctx.translate(-camera, up);
@@ -259,14 +265,7 @@ function draw() {
       : t('The door opens only to a whole memory. Go back and find its shards.'), view.top + 92, '#bff6f6');
     ctx.globalAlpha = 1;
   }
-  // Arrows at the ways out: onward at the far end, back at the start.
-  // The way onward is pointed out only while its door is on screen: not to a
-  // hero who has walked away, or woken at a checkpoint after a fall.
-  if (objects.exitOpen && !player.dead && gate.x < camera + view.width) {
-    ctx.globalAlpha = Math.max(0, Math.min(1, (gate.openFor - gate.wayOutAt()) / 0.5));
-    drawArrow(time, 1);
-    ctx.globalAlpha = 1;
-  }
+  // An arrow at the way back. The way on is the door itself (passage.js).
   if (level.index > 0 && camera === 0 && !level.relic) drawArrow(time, -1);
   drawLevelName();
 }
@@ -387,8 +386,7 @@ function arriveAtEnd(index) {
   objects.memoryFound = objects.revisit = true;
   gate.openNow();
   sinceFound = MESSAGE_SECONDS; // nothing to read out again
-  const [, y, , h] = level.memory.rect;
-  Object.assign(player, { x: level.width - 70, y: y + h + 8 - player.h, facing: -1 });
+  passage.arrive(); // out of the door they left by
   for (const c of level.checkpoints) player.lit.set(c, -9); // already saved, no fanfare
   player.checkpoint = level.checkpoints.at(-1);
   showTitle(true);
@@ -567,7 +565,7 @@ function drawHud() {
   if (level.relic) return; // nothing to count there, and no orb in hand
   const end = haul.draw(drawFragments(left, middle) + 16 * hudFit + hudAir, middle);
   // On a phone the orb badge closes the row, taking its full width.
-  const right = menu.touch ? end + (2 + BADGE_REACH * 2 * 0.95) * hudFit : view.width - 14;
+  const right = menu.touch ? end + 2 * hudFit + BADGE_REACH * 2 * badgeScale() : view.width - 14;
   // Text does not grow quite evenly with its size, so a row sized from its last
   // measure could flip between two sizes for ever. Small shrinking is ignored.
   if (menu.touch) {
@@ -880,7 +878,9 @@ function drawCharms(x, y, r) {
   if (!held.length) return;
   ctx.save();
   drawGlow(x, y, 30 + 5 * Math.sin(clock * 3), true, 0.45); // warmer than it was
-  held.forEach((power, n) => {
+  // Not while it flies: a thrown orb is kept clean, to be followed by eye.
+  const flying = orb.state === 'flying' || orb.state === 'returning';
+  (flying ? [] : held).forEach((power, n) => {
     for (let tail = 5; tail >= 0; tail--) {
       const a = clock * 2.6 + (n / held.length) * Math.PI * 2 - tail * 0.16;
       const px = x + Math.cos(a) * (r + 13), py = y + Math.sin(a) * (r + 13) * 0.6;
@@ -924,7 +924,7 @@ function drawOrb() {
     ctx.stroke();
   }
   const r = held ? 6 : orb.r;
-  if (held && vault.brightened()) drawGlow(x, y, r * 4 + 3 * Math.sin(clock * 2.4), true); // a stronger heart
+  if (held && vault.brightened()) drawGlow(x, y, r * (3.5 + 3 * vault.brightened()) + 3 * Math.sin(clock * 2.4), true); // a stronger heart, wider with each power
   // Over ink it is faint, and held from below: light, but no footing.
   const faint = !held && ink.under(orb);
   if (faint) ink.pull(ctx, orb, clock);
@@ -1007,6 +1007,7 @@ function enterRelicRoom(from) {
   titleTime = null;
   input.clear();
   player.reset();
+  passage.reset();
   player.facing = facing;
   player.emptyHanded = true;
   orb.reset(); // neither of them is out in the room
@@ -1046,6 +1047,7 @@ function startLevel(index) {
   titleTime = null;
   input.clear();
   player.reset();
+  passage.reset();
   try {
     localStorage.setItem(SAVE_KEY, index);
   } catch {}

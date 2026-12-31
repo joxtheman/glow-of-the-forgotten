@@ -1612,7 +1612,98 @@ const art = (() => {
 
     // The hero, feet on the bottom of the collision box. Poses: idle, run,
     // jump (rising), fall and a short squash on landing.
+    // Going into a door or out of it (passage.js): the same keeper, seen from
+    // behind or from the front.
+    paintTurned(ctx, time, front) {
+      const step = player.vx ? Math.sin(time * 11) : 0, bob = Math.abs(step) * 1.5;
+      const sway = Math.sin(time * 5.5) * (player.vx ? 3 : 0.8);
+      ctx.save();
+      ctx.translate(player.x + player.w / 2, player.y + player.h);
+      ctx.scale(HERO_SCALE, HERO_SCALE);
+      ctx.lineJoin = ctx.lineCap = 'round';
+      const part = (d, fill, line, width) => {
+        const path = new Path2D(d);
+        if (fill) { ctx.fillStyle = fill; ctx.fill(path); }
+        if (line) { ctx.strokeStyle = line; ctx.lineWidth = width; ctx.stroke(path); }
+      };
+      for (const [hip, lift] of [[-4.5, Math.max(0, step)], [4.5, Math.max(0, -step)]]) {
+        part(`M ${hip} -8 L ${hip} ${-1 - lift * 4}`, null, INK, 5);
+        part(`M ${hip - 1.5} ${-1 - lift * 4} L ${hip + 1.5} ${-1 - lift * 4}`, null, INK, 4);
+      }
+      ctx.translate(0, -bob);
+      // The keeper's wick across the back, and the empty lamp on its hook.
+      const wick = () => {
+        part('M 13 -6 L -15 -52', null, INK, 5);
+        part('M 13 -6 L -15 -52', null, '#8a6a42', 2.4);
+        part('M -13.5 -49.5 L -17 -55', null, INK, 5.5);
+        part('M -13.5 -49.5 L -17 -55', null, '#e8b86a', 2.8);
+        const lx = -23 + sway * 0.6, ly = -50;
+        const hook = `M -16 -53 Q -23 -59 ${lx} ${ly - 3}`;
+        part(hook, null, INK, 3.6);
+        part(hook, null, '#e8b86a', 1.8);
+        ctx.save();
+        ctx.translate(lx, ly);
+        ctx.rotate(sway * 0.05);
+        const glass = 'M -3.4 1 Q -5.6 5.5 -3.4 10 L 3.4 10 Q 5.6 5.5 3.4 1 Z';
+        part('M -4.5 -1.5 L 4.5 -1.5 L 3 1 L -3 1 Z', '#e8b86a', INK, 1.2);
+        part(glass, '#10162a', INK, 2);
+        part(glass, null, '#e8b86a', 0.9);
+        part('M -4.5 10 L 4.5 10 L 3.8 12.5 L -3.8 12.5 Z', '#e8b86a', INK, 1.2);
+        ctx.restore();
+      };
+      const arm = (side) => {
+        const hx = side * 13, hy = -12 + side * step * 1.5;
+        const limb = `M ${side * 6} -22 L ${hx} ${hy}`;
+        part(limb, null, INK, 6.5);
+        part(limb, null, '#424f80', 3.5);
+        circle(ctx, hx, hy + 1, 3.2, '#1a2138', INK, 1.5);
+        if (side !== (front ? -1 : 1)) return;
+        // The blue thread, on the same wrist whichever way they are seen.
+        ctx.shadowColor = 'rgba(150, 215, 255, 0.95)';
+        ctx.shadowBlur = 5 * view.scale;
+        part(`M ${hx - 3} ${hy - 3.5} L ${hx + 2.5} ${hy - 3}`, null, '#d2f0ff', 2.6);
+        part(`M ${hx} ${hy - 3} q 3 2 ${2 + sway * 0.3} 6`, null, '#d2f0ff', 1.6);
+        ctx.shadowBlur = 0;
+      };
+      if (front) { // the wick and cape are behind them
+        wick();
+        part(`M -10 -25 Q -19 -12 ${-17 + sway} -1 L ${17 + sway} -1 Q 19 -12 10 -25 Z`, '#8c3d24', INK, 2);
+      }
+      part('M -7 -25 L 7 -25 L 10 -6 L -10 -6 Z', '#34406a', INK, 2);
+      for (let i = -6; i <= 6; i += 6) part(`M ${i} -12 L ${i + 2} -10 L ${i} -8 L ${i - 2} -10 Z`, '#e8b86a');
+      arm(-1);
+      arm(1);
+      if (!front) {
+        part(`M -9 -27 Q -16 -15 ${-15 + sway} -3 L ${-6 + sway} -6 L ${sway} -2 L ${7 + sway} -6 L ${15 + sway} -3 Q 16 -15 9 -27 Z`, '#b65530', INK, 2);
+        part(`M -3 -22 Q -6 -13 ${-6 + sway} -7`, null, '#8c3d24', 1.5);
+        part(`M 4 -22 Q 7 -13 ${7 + sway} -7`, null, '#8c3d24', 1.5);
+        wick();
+      }
+      part('M -12 -27 C -18 -36 -15 -53 0 -54 C 15 -53 18 -36 12 -27 Q 0 -20 -12 -27 Z', '#d5703c', INK, 2);
+      if (front) {
+        ctx.beginPath();
+        ctx.ellipse(0, -37, 9.5, 11, 0, 0, Math.PI * 2);
+        ctx.fillStyle = '#0a0f1f';
+        ctx.fill();
+        ctx.strokeStyle = '#e8b86a';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        for (const ex of [-3.6, 3.6]) {
+          glow(ctx, ex, -37, 6, '150, 240, 255', 0.55);
+          ctx.beginPath();
+          ctx.ellipse(ex, -37, 1.8, time % 3.5 < 0.12 ? 1 : 2.6, 0, 0, Math.PI * 2);
+          ctx.fillStyle = '#e6fdff';
+          ctx.fill();
+        }
+      } else { // the seam of the hood, and its point hanging
+        part(`M 0 -53 Q 2 -40 ${sway * 0.3} -26`, null, '#8c3d24', 1.5);
+        part(`M -6 -30 Q 0 -24 6 -30 Q 4 -20 ${sway * 0.4} -13 Q -4 -20 -6 -30 Z`, '#d5703c', INK, 2);
+      }
+      ctx.restore();
+    },
+
     paintHero(ctx, time) {
+      if (passage.view !== 'side') return this.paintTurned(ctx, time, passage.view === 'front');
       const { x, y, w, h, facing, vx, vy, grounded } = player;
       if (grounded && !pose.grounded && pose.vy > 250) pose.landedAt = time;
       pose.grounded = grounded;
@@ -1845,7 +1936,8 @@ const art = (() => {
     orb(ctx, x, y, r, time) {
       circle(ctx, x, y, r, orbColour('body'), orbColour('rim'));
       circle(ctx, x - r * 0.2, y - r * 0.2, r * 0.6, orbColour('shine'));
-      for (let i = 0; i < 5; i++) { // drifting motes
+      // Drifting motes, until it has powers: then the circling lights count them.
+      for (let i = 0; i < (vault.brightened() ? 0 : 5); i++) {
         const a = time * (0.5 + i * 0.13) + i * 2;
         const d = r + 10 + Math.sin(time * 1.7 + i) * 6;
         circle(ctx, x + Math.cos(a) * d, y + Math.sin(a) * d, 1.5, orbColour('mote', 0.8));

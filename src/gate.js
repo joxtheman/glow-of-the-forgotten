@@ -1,15 +1,17 @@
-// The ancient door at the end of every level. It stands partly beyond the edge
-// of the screen and opens only to a whole memory. Its three hollows are filled
-// by hand: aimed at one, the hero throws a fragment in place of the orb.
-const GATE_SHOWN = 130;    // how much of the door is inside the level
+// The ancient door at the end of every level. It opens only to a whole memory.
+// A great lantern is carved across its two leaves, and the three hollows in it
+// are filled by hand: aimed at one, the hero throws a fragment in place of the
+// orb. When it is whole its light climbs to the rune, and the door parts.
+const GATE_SHOWN = 230;    // the whole door and its stone, and a little beyond
 const GATE_WIDTH = 200;    // two leaves, meeting in the middle
 const GATE_NEAR = 100;     // how close the hero stands for the door to answer
 const GATE_LEAVE = 60;     // a step this far back from the throw dismisses the words
 const GATE_AIM = 40;       // aiming this near a hollow counts: no need to be exact
 const GATE_HOLLOW = 12;    // the size of a hollow: a little more than a fragment
 const GATE_FILL = 0.55;    // seconds for the gold to fill it
-const GATE_DRIP = 0.8;     // then for it to run to the seam
-const GATE_WAKE = 1;       // when the door starts to move, once all are in
+const GATE_DRIP = 0.2;     // then a breath before the lantern answers
+const GATE_RUNE = 1.4;     // when its light reaches the rune, once all are in
+const GATE_WAKE = 2.4;     // when the door starts to move
 const GATE_SWING = 3;      // seconds it takes to open
 const GATE_LIGHT = 1.1;    // then its light reaches the hero, and the memory is read
 const GATE_ARROW = 4;      // then the way out shows itself
@@ -37,7 +39,7 @@ const gate = {
     this.x = level.width - GATE_SHOWN;
     this.floor = y + h + 8;
     this.height = Math.min(236, this.floor - 14);
-    this.block = [this.x + 72, -600, 30, this.floor + 600]; // the hero stands before the hollows
+    this.block = [this.x + 46, -600, 30, this.floor + 600]; // the hero stands clear of the lantern
     level.solids.push(this.block);
     Object.assign(this, { state: 'shut', t: 0, openFor: 0, quiet: false, toldAt: -Infinity, told: '', flights: [], threw: null, spoken: false, greeted: false, thrownFrom: 0, warning: 0 });
     // A door once opened stays open. Its memory has been read, so not again.
@@ -58,13 +60,18 @@ const gate = {
     objects.openExit();
   },
 
-  socket(i) {
-    return { x: this.x + [22, 52, 22][i], y: this.floor - this.height * [0.3, 0.52, 0.74][i] };
+  // The lantern was drawn for a door 186 high, and grows with a taller one.
+  scale() {
+    return this.height / 186;
   },
 
-  // Where the door's rune is set, near the top of the arch.
+  socket(i) {
+    return { x: this.x + GATE_WIDTH / 2, y: this.floor - [46, 80, 114][i] * this.scale() };
+  },
+
+  // Where the door's rune is set, in the stone crown of the arch.
   keystone() {
-    return { x: this.x + 62, y: this.floor - this.height * 0.87 };
+    return { x: this.x + GATE_WIDTH / 2, y: this.floor - this.height - 8 };
   },
 
   // A door once opened keeps its hollows filled.
@@ -133,7 +140,7 @@ const gate = {
     if (slot === undefined) return null;
     const from = orb.origin(), point = { ...this.socket(slot), r: ORB_REST_RADIUS };
     if (Math.hypot(point.x - from.x, point.y - from.y) > config.throwRange) return null;
-    const velocity = findThrow(from, point);
+    const velocity = findThrow(from, point, true);
     return velocity && { point, velocity, slot };
   },
 
@@ -141,7 +148,7 @@ const gate = {
   throwFragment({ point, velocity, slot }) {
     (slotsFilled[level.index] ??= []).push(slot);
     try { localStorage.setItem(SLOT_KEY, JSON.stringify(slotsFilled)); } catch {}
-    const body = { r: ORB_FLY_RADIUS, ...orb.origin(), ...velocity };
+    const body = { r: ORB_FLY_RADIUS, ...orb.origin(), ...velocity, pass: true };
     this.flights.push({ i: slot, t: 0, landed: null, goal: point, body, note: slotsFilled[level.index].length });
     this.threw = { ...velocity };
     player.facing = Math.sign(velocity.vx) || player.facing;
@@ -152,9 +159,8 @@ const gate = {
   // The orb itself does not fit, and only then does the door speak: of how to
   // give a fragment back, or, with none in hand, of those still lost.
   tryOrb() {
-    const filled = this.filled();
-    const inside = (orb.state === 'flying' || orb.state === 'resting') && [0, 1, 2].some((i) =>
-      !filled.includes(i) && Math.hypot(orb.x - this.socket(i).x, orb.y - this.socket(i).y) < orb.r + GATE_HOLLOW + 4); // any touch
+    const inside = (orb.state === 'flying' || orb.state === 'resting') && this.state === 'shut' &&
+      orb.x + orb.r >= this.x + 40 && orb.x < this.x + GATE_WIDTH && orb.y > this.floor - this.height; // any touch
     if (inside && !this.spoken && !this.left()) {
       this.spoken = true;
       if (!this.warning) sound.play('locked');
@@ -185,15 +191,17 @@ const gate = {
     if (this.state === 'opening') {
       const before = this.t;
       this.t += dt;
+      if (before < GATE_RUNE && this.t >= GATE_RUNE) {
+        // The door is the hero's from here: its rune, the first time, and the
+        // next level, whether or not the hero walks through.
+        if (!objects.doorOpened(level.index)) haul.fly('rune', this.keystone().x, this.keystone().y);
+        objects.keepDoor(level.index);
+        unlocked = objects.furthest();
+      }
       if (before < GATE_WAKE && this.t >= GATE_WAKE) sound.play('gate');
       if (this.t >= GATE_WAKE + GATE_SWING) {
         this.state = 'open';
         setSolid(this.block, false);
-        // The next level is unlocked now, whether or not the hero walks through.
-        // The first time, the door's rune is the hero's.
-        if (!objects.doorOpened(level.index)) haul.fly('rune', this.keystone().x, this.keystone().y);
-        objects.keepDoor(level.index);
-        unlocked = objects.furthest();
       }
       return;
     }
@@ -216,6 +224,7 @@ const gate = {
       this.state = 'opening';
       this.t = 0;
       this.toldAt = -Infinity;
+      sound.play('lantern');
       return;
     }
     // In the first level the door also speaks up by itself, once each time the
@@ -285,26 +294,50 @@ const gate = {
 
   draw(ctx, time) {
     const { x, floor, height } = this;
-    const open = this.swing(), spring = height * 0.62, half = GATE_WIDTH / 2;
+    const open = this.swing(), spring = height * 0.62, half = GATE_WIDTH / 2, mid = x + half;
     const moving = this.state === 'opening' && this.t > GATE_WAKE;
     const lit = this.state === 'shut' ? this.filled().length / 3 : 1;
 
     this.rays(ctx, time, 1 + 0.6 * open);
 
     // A halo behind the stonework.
-    const halo = ctx.createRadialGradient(x + half, floor - height * 0.55, 20, x + half, floor - height * 0.55, height);
-    halo.addColorStop(0, `rgba(150, 225, 255, ${0.45 + 0.25 * open + 0.07 * Math.sin(time * 1.6)})`);
+    const halo = ctx.createRadialGradient(mid, floor - height * 0.55, 20, mid, floor - height * 0.55, height);
+    halo.addColorStop(0, `rgba(150, 225, 255, ${0.4 + 0.25 * open + 0.07 * Math.sin(time * 1.6)})`);
     halo.addColorStop(1, 'rgba(150, 225, 255, 0)');
     ctx.fillStyle = halo;
-    ctx.fillRect(x - height, floor - height * 1.6, height * 2 + half, height * 1.6);
+    ctx.fillRect(mid - height, floor - height * 1.6, height * 2, height * 1.6);
 
-    // The frame, then what lies beyond the leaves.
-    this.arch(ctx, x - 16, GATE_WIDTH + 32, height + 14, spring + 4);
-    ctx.fillStyle = '#4b5873';
-    ctx.strokeStyle = '#111a2e';
-    ctx.lineWidth = 3;
+    // The stone arch, block by block.
+    const stone = () => this.arch(ctx, x - 20, GATE_WIDTH + 40, height + 20, spring + 6);
+    stone();
+    ctx.fillStyle = '#596683';
     ctx.fill();
+    ctx.save();
+    stone();
+    ctx.clip();
+    ctx.beginPath();
+    const from = floor - spring + 10;
+    for (let i = 0; i <= 14; i++) {
+      const a = Math.PI + (i / 14) * Math.PI;
+      ctx.moveTo(mid, from);
+      ctx.lineTo(mid + Math.cos(a) * 320, from + Math.sin(a) * 320);
+    }
+    for (let y = floor - 30; y > floor - spring; y -= 30) {
+      ctx.moveTo(x - 20, y);
+      ctx.lineTo(x, y);
+      ctx.moveTo(x + GATE_WIDTH, y);
+      ctx.lineTo(x + GATE_WIDTH + 20, y);
+    }
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(17, 26, 46, 0.6)';
     ctx.stroke();
+    ctx.restore();
+    stone();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#111a2e';
+    ctx.stroke();
+
+    // What lies beyond the leaves.
     this.arch(ctx, x, GATE_WIDTH, height, spring);
     const beyond = ctx.createLinearGradient(0, floor - height, 0, floor);
     beyond.addColorStop(0, open ? '#bfefff' : '#0b1020');
@@ -312,108 +345,245 @@ const gate = {
     ctx.fillStyle = beyond;
     ctx.fill();
 
-    // The leaves swing inward on their outer hinges.
+    // The leaves swing inward on their outer hinges, each with its half of the
+    // lantern.
     ctx.save();
     this.arch(ctx, x, GATE_WIDTH, height, spring);
     ctx.clip();
     const jolt = moving ? Math.sin(this.t * 61) * 1.6 : 0;
-    const width = half * (1 - 0.86 * open);
-    for (const [left, side] of [[x + jolt, 0], [x + GATE_WIDTH - width - jolt, 1]]) {
-      const wood = ctx.createLinearGradient(left, 0, left + width, 0);
-      wood.addColorStop(0, side ? '#232c42' : '#3b4661');
-      wood.addColorStop(1, side ? '#3b4661' : '#232c42');
-      ctx.fillStyle = wood;
-      ctx.fillRect(left, floor - height, width, height);
-      ctx.strokeStyle = '#111a2e';
+    const narrow = 1 - 0.86 * open;
+    for (const side of [0, 1]) {
+      const hinge = side ? x + GATE_WIDTH : x;
+      ctx.save();
+      ctx.translate(hinge + (side ? -jolt : jolt), 0);
+      ctx.scale(narrow, 1);
+      ctx.translate(-hinge, 0);
+      ctx.beginPath();
+      ctx.rect(side ? mid : x, floor - height, half, height + 2);
+      ctx.clip();
+      this.leaf(ctx, time);
       ctx.lineWidth = 2;
-      ctx.strokeRect(left, floor - height, width, height + 2);
-      // Iron bands and their rivets.
-      for (const at of [0.14, 0.42, 0.88]) {
-        const y = floor - height * at;
-        ctx.fillStyle = '#6a4a3c'; // rust
-        ctx.fillRect(left, y, width, 9);
-        ctx.fillStyle = '#c99a6e';
-        for (let i = 1; i < 5; i++) ctx.fillRect(left + (width * i) / 5 - 1, y + 3, 3, 3);
-      }
+      ctx.strokeStyle = '#111a2e';
+      ctx.strokeRect(side ? mid : x, floor - height, half, height + 2);
+      ctx.restore();
     }
     if (!open) { // light leaking through the seam
-      ctx.fillStyle = `rgba(190, 240, 255, ${0.45 + 0.3 * Math.sin(time * 1.6) + lit * 0.25})`;
-      ctx.fillRect(x + half - 1.5, floor - height, 3, height);
+      ctx.fillStyle = `rgba(190, 240, 255, ${0.25 + 0.15 * Math.sin(time * 1.6) + lit * 0.35})`;
+      ctx.fillRect(mid - 1.5, floor - height, 3, height);
     }
     ctx.restore();
+    this.arch(ctx, x, GATE_WIDTH, height, spring);
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = '#111a2e';
+    ctx.stroke();
 
-    this.sockets(ctx, time, open);
     this.rune(ctx, time, open);
+    if (this.state === 'opening') this.passing(ctx);
 
     // Dust shaken from the stone while it grinds.
     if (moving) {
       for (let i = 0; i < 22; i++) {
         const p = (this.t * 0.9 + i * 0.173) % 1;
         ctx.fillStyle = `rgba(198, 184, 160, ${0.7 * (1 - p)})`;
-        ctx.fillRect(x - 10 + (i * 41) % 150, floor - height + p * p * height, 3, 3);
+        ctx.fillRect(x - 10 + (i * 41) % 220, floor - height + p * p * height, 3, 3);
       }
     }
   },
 
-  // The rune above the hollows, waking as the door does; an empty niche once taken.
+  // One face of the two leaves, drawn whole; each leaf shows its own half.
+  leaf(ctx, time) {
+    const { x, floor, height } = this;
+    const mid = x + GATE_WIDTH / 2;
+    const wood = ctx.createLinearGradient(x, 0, x + GATE_WIDTH, 0);
+    wood.addColorStop(0, '#222b42');
+    wood.addColorStop(0.5, '#3d4968');
+    wood.addColorStop(1, '#222b42');
+    ctx.fillStyle = wood;
+    ctx.fillRect(x, floor - height, GATE_WIDTH, height + 2);
+    ctx.beginPath();
+    for (let px = x + 25; px < x + GATE_WIDTH; px += 25) {
+      ctx.moveTo(px, floor - height);
+      ctx.lineTo(px, floor);
+    }
+    ctx.lineWidth = 1.2;
+    ctx.strokeStyle = 'rgba(10, 16, 32, 0.55)';
+    ctx.stroke();
+    for (const at of [0.08, 0.74]) { // two quiet iron bands
+      const y = floor - height * at - 8;
+      ctx.fillStyle = '#4a3b39';
+      ctx.fillRect(x, y, GATE_WIDTH, 7);
+      ctx.fillStyle = '#c99a6e';
+      for (let i = 1; i < 14; i++) ctx.fillRect(x + (GATE_WIDTH * i) / 14 - 1.5, y + 2, 3, 3);
+    }
+    this.lantern(ctx, mid);
+    this.hollows(ctx, time);
+  },
+
+  // A soft round light.
+  bloom(ctx, x, y, r, rgb, alpha) {
+    const glow = ctx.createRadialGradient(x, y, 0, x, y, r);
+    glow.addColorStop(0, `rgba(${rgb}, ${alpha})`);
+    glow.addColorStop(1, `rgba(${rgb}, 0)`);
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  },
+
+  // The great lantern carved across the leaves: it warms with every fragment.
+  lantern(ctx, mid) {
+    const lit = this.filled().filter((i) => (this.age(i) ?? 0) >= GATE_FILL).length;
+    const flare = this.state === 'opening' ? Math.max(0, 1 - this.t / 1.1) : 0;
+    const metal = lit === 3 ? '#e7c27c' : '#98a2bd';
+    const k = this.scale();
+    if (lit) this.bloom(ctx, mid, this.floor - 80 * k, (55 + lit * 20 + flare * 60) * k, '255, 195, 100', 0.22 + lit * 0.14 + flare * 0.3);
+    ctx.save();
+    ctx.translate(mid, this.floor);
+    ctx.scale(k, k);
+    ctx.lineJoin = ctx.lineCap = 'round';
+    const path = (d, fill, stroke, width) => {
+      const shape = new Path2D(d);
+      if (fill) { ctx.fillStyle = fill; ctx.fill(shape); }
+      if (stroke) { ctx.lineWidth = width; ctx.strokeStyle = stroke; ctx.stroke(shape); }
+    };
+    const glass = ctx.createRadialGradient(0, -80, 6, 0, -80, 62);
+    if (lit) {
+      glass.addColorStop(0, `rgba(255, 226, 150, ${0.25 + lit * 0.2 + flare * 0.15})`);
+      glass.addColorStop(1, `rgba(200, 110, 40, ${0.3 + lit * 0.12})`);
+    } else {
+      glass.addColorStop(0, '#1c2746');
+      glass.addColorStop(1, '#0b1124');
+    }
+    path('M -20 -134 C -44 -118 -44 -48 -22 -28 L 22 -28 C 44 -48 44 -118 20 -134 Z', glass, metal, 3.5);
+    path('M -36 -97 Q 0 -90 36 -97 M -36 -63 Q 0 -56 36 -63', null, metal, 1.5);
+    path('M -25 -126 C -36 -108 -36 -60 -25 -40', null, 'rgba(220, 240, 255, 0.28)', 3);
+    path('M -28 -134 Q -26 -154 0 -156 Q 26 -154 28 -134 Z', '#2d3652', metal, 3);
+    ctx.beginPath();
+    ctx.arc(0, -164, 7, 0, Math.PI * 2);
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    path('M -26 -28 L 26 -28 L 17 -18 L -17 -18 Z', '#2d3652', metal, 3);
+    ctx.restore();
+  },
+
+  // The lantern's light going up the seam to the rune, and back down to part it.
+  passing(ctx) {
+    const t = this.t, mid = this.x + GATE_WIDTH / 2, rune = this.keystone();
+    const ease = (v) => { const k = Math.max(0, Math.min(1, v)); return k * k * (3 - 2 * k); };
+    const bead = (y, alpha) => {
+      this.bloom(ctx, mid, y, 22, '255, 226, 150', alpha);
+      ctx.fillStyle = `rgba(255, 253, 242, ${alpha})`;
+      ctx.beginPath();
+      ctx.arc(mid, y, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    const thread = (from, to, alpha) => {
+      ctx.strokeStyle = `rgba(255, 226, 150, ${alpha})`;
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(mid, from);
+      ctx.lineTo(mid, to);
+      ctx.stroke();
+    };
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    if (t > 0.3 && t < 1.9) { // up
+      const from = this.floor - 172 * this.scale(), y = from + (rune.y + 14 - from) * ease((t - 0.3) / 1.1);
+      const fade = t > GATE_RUNE ? 1 - (t - GATE_RUNE) / 0.5 : 1;
+      thread(from, y, 0.9 * fade);
+      bead(y, fade);
+    }
+    if (t > GATE_RUNE && t < GATE_RUNE + 0.9) { // the rune wakes
+      const p = (t - GATE_RUNE) / 0.9;
+      this.bloom(ctx, rune.x, rune.y, 40 + 50 * p, '200, 170, 255', 1 - p);
+      ctx.strokeStyle = `rgba(255, 244, 214, ${1 - p})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(rune.x, rune.y, 20 + 60 * p, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    if (t > 1.6 && t < GATE_WAKE + 0.5) { // and down
+      const y = rune.y + 18 + (this.floor - rune.y - 18) * ease((t - 1.6) / (GATE_WAKE - 1.6));
+      const fade = t > GATE_WAKE ? 1 - (t - GATE_WAKE) / 0.5 : 1;
+      thread(rune.y + 18, y, fade);
+      bead(y, fade);
+    }
+    ctx.restore();
+  },
+
+  // The rune in the crown of the arch. Once taken, its seal stays in its place.
   rune(ctx, time, open) {
     const { x, y } = this.keystone();
-    const taken = objects.doorOpened(level.index);
     ctx.beginPath();
     ctx.arc(x, y, 19, 0, Math.PI * 2);
     ctx.fillStyle = '#1b2338';
     ctx.fill();
     ctx.lineWidth = 3;
-    ctx.strokeStyle = '#6a7896';
+    ctx.strokeStyle = '#98a2bd';
     ctx.stroke();
-    if (taken) return;
+    if (objects.doorOpened(level.index)) {
+      this.seal(ctx, time);
+      return;
+    }
     const [, , , halo] = runeStone(level.index);
     const wake = Math.max(open, this.filled().length / 4);
-    const glow = ctx.createRadialGradient(x, y, 6, x, y, 40);
-    glow.addColorStop(0, `rgba(${halo}, ${0.4 + 0.4 * wake + 0.12 * Math.sin(time * 2.2)})`);
-    glow.addColorStop(1, `rgba(${halo}, 0)`);
-    ctx.fillStyle = glow;
-    ctx.fillRect(x - 40, y - 40, 80, 80);
+    this.bloom(ctx, x, y, 38, halo, 0.4 + 0.3 * wake + 0.12 * Math.sin(time * 2.2));
     drawRune(ctx, x, y - 1, 15, level.index, { lit: 0.6 + 0.4 * wake });
   },
 
-  // Three hollows in the near leaf, round like a fragment, and from each
-  // a groove to the seam, where the gold runs to work the door.
-  sockets(ctx, time, open) {
-    if (open > 0.05) return;
-    const filled = this.filled(), seam = this.x + GATE_WIDTH / 2, size = GATE_HOLLOW;
+  // What a finished door keeps: the rune's carving alight, and a gold light for
+  // each of the three fragments.
+  seal(ctx, time) {
+    const { x, y } = this.keystone();
+    const [, body, shade, halo] = runeStone(level.index);
+    const disc = (px, py, r, fill) => {
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    const ring = (r, width, colour) => {
+      ctx.lineWidth = width;
+      ctx.strokeStyle = colour;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.stroke();
+    };
+    ctx.save();
+    ctx.globalAlpha *= this.state === 'opening' ? Math.max(0, Math.min(1, (this.t - GATE_RUNE) / 0.5)) : 1;
+    this.bloom(ctx, x, y, 46, halo, 0.75 + 0.1 * Math.sin(time * 2.2));
+    disc(x, y, 18, shade);
+    disc(x, y, 14, '#2a2148');
+    ring(18, 3, '#111a2e');
+    ring(14.8, 1.5, body);
+    ctx.lineCap = ctx.lineJoin = 'round';
+    for (const [width, colour] of [[4.5, `rgba(${halo}, 0.55)`], [2, '#fffaff']]) {
+      ctx.lineWidth = width;
+      ctx.strokeStyle = colour;
+      for (const line of RUNE_GLYPHS[level.index % RUNE_GLYPHS.length]) {
+        ctx.beginPath();
+        line.forEach(([px, py], i) => ctx[i ? 'lineTo' : 'moveTo'](x + px * 9.5, y + py * 9.5));
+        ctx.stroke();
+      }
+    }
+    for (const [dx, dy] of [[-33, 3], [0, -27], [33, 3]]) {
+      this.bloom(ctx, x + dx, y + dy, 12, '255, 214, 120', 0.85);
+      disc(x + dx, y + dy, 5.5, '#111a2e');
+      disc(x + dx, y + dy, 4, '#ffd97a');
+      disc(x + dx - 1.2, y + dy - 1.3, 1.4, '#fffdf2');
+    }
+    ctx.restore();
+  },
+
+  // The three hollows in the lantern, round like a fragment.
+  hollows(ctx, time) {
+    const filled = this.filled(), size = GATE_HOLLOW;
     for (let i = 0; i < 3; i++) {
       const { x, y } = this.socket(i);
       const age = filled.includes(i) ? this.age(i) : null;
       const aimed = slotAim === i;
-
-      // The groove, and as much gold as has run along it.
-      const from = { x: x + size, y: y + 3 }, bend = { x: (x + seam) / 2, y: y + 16 }, to = { x: seam, y: y + 8 };
-      const run = age === null ? 0 : Math.max(0, Math.min(1, (age - GATE_FILL) / GATE_DRIP));
-      const along = (p) => [(1 - p) ** 2 * from.x + 2 * p * (1 - p) * bend.x + p * p * to.x,
-                            (1 - p) ** 2 * from.y + 2 * p * (1 - p) * bend.y + p * p * to.y];
-      const groove = (upTo, width, colour) => {
-        ctx.beginPath();
-        ctx.moveTo(from.x, from.y);
-        for (let n = 1; n <= 20; n++) ctx.lineTo(...along((n / 20) * upTo));
-        ctx.lineWidth = width;
-        ctx.strokeStyle = colour;
-        ctx.lineCap = 'round';
-        ctx.stroke();
-      };
-      groove(1, 4, '#111a2e');
-      if (run > 0) {
-        groove(run, 3, '#ffd97a');
-        const [bx, by] = along(run < 1 ? run : (time * 0.35 + i * 0.3) % 1); // a bead travelling it
-        ctx.fillStyle = '#fffdf2';
-        ctx.beginPath();
-        ctx.arc(bx, by, 2.2, 0, Math.PI * 2);
-        ctx.fill();
-        if (run === 1) { // it has reached the seam
-          ctx.fillStyle = 'rgba(255, 217, 122, 0.9)';
-          ctx.fillRect(seam - 2, to.y - 17, 4, 34);
-        }
-      }
+      if (age !== null) this.bloom(ctx, x, y, 26, '255, 214, 120', 0.85 * Math.min(1, age / GATE_FILL));
 
       // The hollow.
       ctx.save();
@@ -450,7 +620,7 @@ const gate = {
       }
       ctx.lineWidth = aimed ? 3 : 2;
       ctx.strokeStyle = aimed ? '#ffd97a' : age !== null ? '#fff2c4'
-        : `rgba(170, 190, 235, ${0.55 + 0.35 * Math.sin(time * 3 + i * 2)})`;
+        : `rgba(180, 200, 245, ${0.6 + 0.3 * Math.sin(time * 3 + i * 2)})`;
       if (aimed) {
         ctx.shadowColor = '#ffd97a';
         ctx.shadowBlur = 12 * view.scale;

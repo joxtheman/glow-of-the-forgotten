@@ -797,20 +797,16 @@ const waking = (() => {
 
   function doorMagic(c, time) {
     if (gate.state !== 'opening' && !opened()) return;
-    const t = gate.state === 'opening' ? gate.t : GATE_WAKE + GATE_SWING + gate.openFor;
-    const middle = gate.x + GATE_WIDTH / 2, mid = gate.floor - gate.height * 0.52, key = gate.keystone();
-    const fade = clamp(1 - (t - GATE_WAKE - GATE_SWING - 2) / 1.5);
+    // The lantern has its moment first; the rest wakes a second before the door
+    // gives.
+    const early = GATE_WAKE - 1;
+    const t = (gate.state === 'opening' ? gate.t : GATE_WAKE + GATE_SWING + gate.openFor) - early;
+    if (t <= 0) return;
+    const middle = gate.x + GATE_WIDTH / 2, mid = gate.floor - gate.height * 0.52;
+    const fade = clamp(1 - (t - 1 - GATE_SWING - 2) / 1.5);
     c.save();
     c.globalCompositeOperation = 'lighter';
     if (fade > 0) {
-      // Three golden threads climb out of the hollows and wind up to the keystone.
-      for (let i = 0; i < 3; i++) {
-        const from = gate.socket(i), grown = ease(t / 1.5);
-        for (let n = 0; n < 44 * grown; n++) {
-          const p = n / 44, turn = p * 9 + i * 2.1 - time * 4, wide = Math.sin(p * Math.PI) * 30;
-          disc(c, mix(from.x, key.x, p) + Math.cos(turn) * wide, mix(from.y, key.y, p) + Math.sin(turn) * wide * 0.4, 2.3 - p, `rgba(255, 214, 120, ${0.7 * fade})`);
-        }
-      }
       // Old letters wake one by one around the arch, and begin to turn.
       const letters = 'ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊ';
       c.font = '17px Georgia, serif';
@@ -837,7 +833,7 @@ const waking = (() => {
       }
       c.setLineDash([]);
       // Everything loose is drawn in towards the door before it gives.
-      if (t < GATE_WAKE + GATE_SWING) {
+      if (t < 1 + GATE_SWING) {
         for (let i = 0; i < 46; i++) {
           const p = (t * 0.55 + noise(i)) % 1, a = noise(i + 5) * Math.PI * 2, far = (1 - p) * 300;
           disc(c, middle + Math.cos(a) * far, mid + Math.sin(a) * far * 0.7, 1 + p * 1.8, `rgba(190, 236, 255, ${p})`);
@@ -845,7 +841,7 @@ const waking = (() => {
       }
     }
     // Then it gives: a burst of light, and great beams.
-    const since = t - GATE_WAKE - GATE_SWING * 0.55;
+    const since = t - 1 - GATE_SWING * 0.55;
     if (since > 0 && since < 3.4) {
       const power = Math.min(1, since / 0.5) * clamp((3.4 - since) / 2);
       glow(c, middle, mid, 130 + since * 190, '255, 238, 200', 0.85 * power);

@@ -38,8 +38,24 @@ const ORBS_HELD = 1;
 const SLOT_RING = 50;  // how far out the slots sit
 const SLOT_R = 9;  
 const BADGE_REACH = 65; // from the middle of the badge to its outer edge
+const badgeScale = () => (menu.touch ? 0.77 : 0.65) * hudFit;
 
 function drawBadgeHero(c) {
+  // His lantern on its stick, behind him: it is what says lamp keeper.
+  const part = (d, fill, line, width) => {
+    const path = new Path2D(d);
+    if (fill) { c.fillStyle = fill; c.fill(path); }
+    if (line) { c.strokeStyle = line; c.lineWidth = width; c.stroke(path); }
+  };
+  c.save();
+  c.lineCap = c.lineJoin = 'round';
+  part('M 9 17 L -20 -31', null, '#f4ecd8', 3);
+  part('M -20 -31 Q -27 -41 -33 -31', null, '#f4ecd8', 2.4);
+  part('M -37 -28 L -29 -28 L -31 -31 L -35 -31 Z', '#f4ecd8');
+  part('M -36 -28 Q -40 -22 -36 -16 L -30 -16 Q -26 -22 -30 -28 Z', '#111a2e', '#f4ecd8', 2);
+  part('M -33 -28 L -33 -16', null, '#f4ecd8', 1);
+  part('M -38 -16 L -28 -16 L -29.5 -13 L -36.5 -13 Z', '#f4ecd8');
+  c.restore();
   // The hero: pointed hood, two eyes, and a cloak torn by the wind.
   c.fillStyle = '#f4ecd8';
   c.beginPath(); // cloak
@@ -320,10 +336,6 @@ function drawFirstOrb(x, y, time) {
   hudGlow(x, y, 19, orbColour('halo', 0.7 + 0.25 * pulse), orbColour('halo', 0));
   hudCircle(x, y, 6.8, orbColour('body'));
   hudCircle(x - 1.9, y - 1.9, 3.2, orbColour('shine'));
-  for (let k = 0; k < 3; k++) { // sparks that circle it
-    const a = time * (2.2 + k * 0.4) + k * 2.1;
-    hudCircle(x + Math.cos(a) * 12, y + Math.sin(a) * 7, 1.1, orbColour('shine'));
-  }
 }
 
 // Where the badge was last drawn, so that a click or a tap on it switches orbs.
@@ -337,6 +349,25 @@ const orbBadge = {
     return true;
   },
 };
+
+// One light circling the Light Orb for each power it has learned, as round the
+// orb in play: on the badges and the Relics screen.
+function drawUpgradeLights(c, x, y, wide, high, size, time) {
+  const learned = BRANCHES[0].powers.filter((p) => vault.has(p));
+  learned.forEach((power, n) => {
+    const a = time * 2.6 + (n / learned.length) * Math.PI * 2;
+    const px = x + Math.cos(a) * wide, py = y + Math.sin(a) * high;
+    const glow = c.createRadialGradient(px, py, 0, px, py, size * 2.5);
+    glow.addColorStop(0, 'rgba(255, 228, 160, 0.9)');
+    glow.addColorStop(1, 'rgba(255, 228, 160, 0)');
+    for (const [r, fill] of [[size * 2.5, glow], [size, '#fff6d0']]) {
+      c.fillStyle = fill;
+      c.beginPath();
+      c.arc(px, py, r, 0, Math.PI * 2);
+      c.fill();
+    }
+  });
+}
 
 // The middle of the badge: the orb you have chosen, and a beam to its seat.
 // Once it is thrown only a dashed ring is left where it was.
@@ -393,6 +424,7 @@ function drawChosen(time) {
     hudGlow(0, 0, 34, colour(0.7 + 0.2 * pulse), colour(0));
     hudCircle(0, 0, 19, orbColour('body'));
     hudCircle(-5, -5, 9, orbColour('shine'));
+    drawUpgradeLights(ctx, 0, 0, 29, 18, 2.8, time);
   }
 }
 
@@ -401,14 +433,33 @@ function drawChosen(time) {
 function drawOrbSlots(right, middle, time) {
   // Not drawn at all while hidden: Safari lets some of it show at no opacity.
   if (!hudShown) return;
-  const k = (menu.touch ? 0.95 : 0.8) * hudFit;
+  const k = badgeScale();
   ctx.save();
   ctx.translate(right - BADGE_REACH * k, Math.min(middle, view.top + view.height - (BADGE_REACH + 6) * k));
   ctx.scale(k, k);
-
-  drawWheelBody(time);
-
   orbBadge.at = { x: right - BADGE_REACH * k, y: Math.min(middle, view.top + view.height - (BADGE_REACH + 6) * k), r: BADGE_REACH * k };
+  drawBadge(time);
+  ctx.restore();
+}
+
+// The same badge on a canvas of its own, for the Relics button on the menu: it
+// shows what will be in hand when play goes on.
+function paintMenuBadge(target, time) {
+  const game = ctx, shown = hudShown;
+  ctx = target.getContext('2d');
+  hudShown = 1;
+  const k = target.width / (2 * BADGE_REACH);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, target.width, target.height);
+  ctx.setTransform(k, 0, 0, k, target.width / 2, target.height / 2);
+  drawBadge(time);
+  ctx = game;
+  hudShown = shown;
+}
+
+// Drawn about its own middle.
+function drawBadge(time) {
+  drawWheelBody(time);
   drawChosen(time);
 
   drawWheelRing(time);
@@ -477,5 +528,4 @@ function drawOrbSlots(right, middle, time) {
     hudCircle(cx, cy, SLOT_R + 3 + 16 * p, null, chosen ? '#ffb066' : orbColour('shine'), 3 * (1 - p) + 0.5);
     ctx.globalAlpha = hudShown;
   }
-  ctx.restore();
 }
