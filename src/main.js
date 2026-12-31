@@ -770,15 +770,67 @@ function drawMelting(x, y, r, heat) {
   }
   ctx.save();
   ctx.translate(x, foot);
-  const shake = fired ? Math.sin(clock * 30) * 0.03 * heat : 0;
-  ctx.scale(1 + 0.35 * heat + shake, 1 - 0.65 * heat - shake);
-  art.orb(ctx, 0, -r, r * (1 - 0.15 * heat), clock);
+  const wild = fired ? Math.max(0, (heat - 0.55) / 0.45) : 0; // the last stretch
+  const shake = fired ? Math.sin(clock * 30) * (0.03 * heat + 0.08 * wild) : 0;
+  const size = r * (1 - 0.15 * heat), sx = 1 + 0.35 * heat + shake, sy = 1 - 0.65 * heat - shake;
+  ctx.translate(Math.sin(clock * 47) * 1.5 * wild, 0);
+  ctx.scale(sx, sy);
+  art.orb(ctx, 0, -r, size, clock);
+  ctx.fillStyle = `rgba(255, 135, 30, ${Math.min(0.8, heat * 0.85)})`; // it turns orange as it cooks
+  ctx.beginPath();
+  ctx.arc(0, -r, size, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
+  if (fired) drawBoil(x, foot, size * sx, foot - (r + size) * sy, heat, wild);
   const hot = ctx.createRadialGradient(x, foot, 0, x, foot, r * 2);
   hot.addColorStop(0, `rgba(255, 140, 60, ${(fired ? 0.55 : 0.2) * heat})`);
   hot.addColorStop(1, 'rgba(255, 140, 60, 0)');
   ctx.fillStyle = hot;
   ctx.fillRect(x - r * 2, foot - r * 2, r * 4, r * 3);
+}
+
+// The light boiling: bubbles that swell and pop, steam, and near breaking a
+// spit of sparks. All of it grows wilder with the heat.
+function drawBoil(x, foot, wide, top, heat, wild) {
+  const dot = (cx, cy, radius, colour) => {
+    ctx.fillStyle = colour;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  const bubbles = Math.round(3 + 13 * heat);
+  for (let i = 0; i < bubbles; i++) {
+    const p = (clock * (1.3 + 2.4 * heat) + i * 0.618) % 1;
+    const across = (((i * 0.381) % 1) * 2 - 1) * 0.95;
+    const bx = x + across * wide;
+    const by = foot - (foot - top) * (0.35 + 0.65 * Math.sqrt(1 - across * across)) - p * 6 * wild;
+    const big = (1 + 3.4 * heat) * (0.55 + ((i * 0.27) % 1) * 0.6);
+    ctx.beginPath();
+    ctx.arc(bx, by, big * (0.3 + 0.7 * p), 0, Math.PI * 2);
+    ctx.lineWidth = 0.9;
+    if (p < 0.82) {
+      ctx.fillStyle = '#ffb13c';
+      ctx.fill();
+      ctx.strokeStyle = '#a8400f';
+      ctx.stroke();
+      ctx.fillStyle = '#fff3c0';
+      ctx.fillRect(bx - big * 0.3, by - big * 0.35, big * 0.3, big * 0.3);
+    } else {
+      ctx.strokeStyle = `rgba(255, 225, 150, ${(1 - p) * 5})`;
+      ctx.stroke();
+    }
+  }
+  const wisps = Math.round(1 + 7 * heat);
+  for (let i = 0; i < wisps; i++) {
+    const p = (clock * (0.7 + 1.1 * heat) + i * 0.37) % 1;
+    const sx = x + Math.sin(i * 2.4 + clock * 2) * wide * 0.7 + Math.sin(p * 6 + i) * 3;
+    dot(sx, top - 3 - p * (10 + 18 * heat), 1.5 + p * (2 + 4 * heat), `rgba(240, 232, 225, ${(0.15 + 0.4 * heat) * (1 - p)})`);
+  }
+  for (let i = 0; i < 6 * wild; i++) {
+    const p = (clock * 2.6 + i * 0.29) % 1, side = i % 2 ? 1 : -1;
+    ctx.fillStyle = `rgba(255, 190, 70, ${1 - p})`;
+    ctx.fillRect(x + side * (wide * 0.6 + p * (10 + i * 2)), top + (foot - top) * 0.5 - Math.sin(p * Math.PI) * (12 + i), 1.8, 1.8);
+  }
 }
 
 // Fire that strikes the orb breaks round it: tongues all about, low on top.
