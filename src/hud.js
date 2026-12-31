@@ -445,6 +445,23 @@ function drawOrbSlots(right, middle, time) {
 // The same badge on a canvas of its own, for the Relics button on the menu: it
 // shows what will be in hand when play goes on.
 function paintMenuBadge(target, time) {
+  paintOnBadge(target, () => drawBadge(time));
+}
+
+// The Powers button beside it: the same rim, with the tree inside.
+function paintPowersBadge(target, time) {
+  paintOnBadge(target, () => {
+    drawWheelBody(time);
+    drawWheelRing(time);
+    ctx.save();
+    ctx.scale(1.95, 1.95);
+    ctx.translate(0, -1.5);
+    powerTree.badge(ctx, time);
+    ctx.restore();
+  });
+}
+
+function paintOnBadge(target, draw) {
   const game = ctx, shown = hudShown;
   ctx = target.getContext('2d');
   hudShown = 1;
@@ -452,7 +469,7 @@ function paintMenuBadge(target, time) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, target.width, target.height);
   ctx.setTransform(k, 0, 0, k, target.width / 2, target.height / 2);
-  drawBadge(time);
+  draw();
   ctx = game;
   hudShown = shown;
 }

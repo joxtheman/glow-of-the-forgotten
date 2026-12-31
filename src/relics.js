@@ -67,6 +67,9 @@ const relics = (() => {
       if (told && vault.hasShrine(key)) {
         const story = make('em', t(told.story));
         row.setAttribute('aria-expanded', 'false');
+        // What says that the row opens.
+        const cue = make('span', t('Its memory'), 'cue');
+        row.prepend(cue);
         row.append(story);
         row.addEventListener('click', () => {
           const open = row.getAttribute('aria-expanded') !== 'true';
@@ -386,15 +389,18 @@ const relics = (() => {
   }
 
   // The button to this screen wears the badge from play, drawn by the same code.
+  // The Powers button beside it has the same rim.
   let badge = null;
   function showBadge() {
     if (badge) return;
     badge = $('show-relics').querySelector('canvas');
+    const powers = $('show-powers').querySelector('canvas');
     const beat = (now) => {
-      const wide = Math.round(badge.clientWidth * (window.devicePixelRatio || 1));
-      if (wide) {
-        if (badge.width !== wide) badge.width = badge.height = wide;
-        paintMenuBadge(badge, now / 1000);
+      for (const [canvas, paint] of [[badge, paintMenuBadge], [powers, paintPowersBadge]]) {
+        const wide = Math.round(canvas.clientWidth * (window.devicePixelRatio || 1));
+        if (!wide) continue;
+        if (canvas.width !== wide) canvas.width = canvas.height = wide;
+        paint(canvas, now / 1000);
       }
       requestAnimationFrame(beat);
     };

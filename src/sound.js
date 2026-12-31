@@ -5,6 +5,23 @@ const sound = (() => {
   const VOLUME = 1.2;
   let audio = null, out = null, muted = false;
 
+  // What Settings chose, kept between visits: two loudnesses from 0 to 100, one
+  // for the air of a place and one for everything that happens in it.
+  const KEY = 'orbbound-sound';
+  const volume = { air: 100, effects: 100 };
+  const bus = {};
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY));
+    for (const kind in volume) {
+      if (saved?.[kind] >= 0 && saved[kind] <= 100) volume[kind] = saved[kind];
+    }
+    muted = saved?.muted === true;
+  } catch {}
+  const loudness = (kind) => (volume[kind] / 100) ** 1.7; // even steps to the ear
+  function keep() {
+    try { localStorage.setItem(KEY, JSON.stringify({ ...volume, muted })); } catch {}
+  }
+
   // Everything passes through this on its way out. It lets the game play loud,
   // for small phone speakers, while holding the big hits short of distorting.
   function limiter(ctx) {
@@ -25,7 +42,12 @@ const sound = (() => {
       out = audio.createGain();
       out.gain.value = muted ? 0 : VOLUME;
       out.connect(limiter(audio));
-      startAmbience(audio, out);
+      for (const kind in volume) {
+        bus[kind] = audio.createGain();
+        bus[kind].gain.value = loudness(kind);
+        bus[kind].connect(out);
+      }
+      startAmbience(audio, bus.air);
     }
     if (audio.state === 'suspended') audio.resume();
   }
@@ -36,9 +58,24 @@ const sound = (() => {
   function toggleMute() {
     muted = !muted;
     if (out) out.gain.value = muted ? 0 : VOLUME;
+    keep();
     label();
   }
+  function setVolume(kind, value) {
+    volume[kind] = value;
+    if (bus[kind]) bus[kind].gain.value = loudness(kind);
+    keep();
+    if (muted) toggleMute(); // moving a slider asks to hear it
+    else label();
+  }
   function label() {
+    for (const kind in volume) {
+      const slider = document.getElementById('volume-' + kind);
+      slider.value = volume[kind];
+      slider.nextElementSibling.textContent = volume[kind] + '%';
+    }
+    document.getElementById('sound-on').setAttribute('aria-pressed', String(!muted));
+    document.getElementById('sound-off').setAttribute('aria-pressed', String(muted));
     const button = document.getElementById('mute'), name = t(muted ? 'Sound: off' : 'Sound: on');
     button.classList.toggle('off', muted); // the icon shows which it is
     button.setAttribute('aria-label', name);
@@ -533,10 +570,11 @@ const sound = (() => {
   return {
     effects,
     startAmbience, limiter, VOLUME,
-    label, toggleMute,
+    label, toggleMute, setVolume,
+    get muted() { return muted; },
 
     play(name) {
-      if (audio && !muted) effects[name]?.(audio, out);
+      if (audio && !muted) effects[name]?.(audio, bus.effects);
     },
 
     // For a scene told outside the game: 'cave', 'library', 'hush', or null to

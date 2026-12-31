@@ -239,14 +239,14 @@ body.touch #open-menu span { width: 3px; height: 10px; }
   .card #memories-back { margin-top: 6px; padding-top: 7px; padding-bottom: 7px; }
 }
 
-/* The Relics button: the wheel worn in play, in quiet bronze. Only the orbs
-   give light. */
-.card #show-relics { position: relative; width: 104px; height: 104px; margin: 0 auto 4px; padding: 0; border: 0; border-radius: 50%; background: transparent; display: flex; align-items: center; justify-content: center; }
-.card #show-relics:hover, .card #show-relics:focus-visible { transform: scale(1.07); }
-#show-relics .wheel { position: absolute; top: -4%; left: -4%; width: 108%; height: 108%; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; pointer-events: none; }
-.card #show-relics:hover .wheel, .card #show-relics:focus-visible .wheel { filter: brightness(1.2) drop-shadow(0 0 8px rgba(255, 214, 130, 0.5)); }
+/* The Relics and Powers badges: one rim, the wheel worn in play in quiet
+   bronze. Only the orbs give light. */
+.card :is(#show-relics, #show-powers) { position: relative; width: 104px; height: 104px; margin: 0 auto 4px; padding: 0; border: 0; border-radius: 50%; background: transparent; display: flex; align-items: center; justify-content: center; }
+.card :is(#show-relics, #show-powers):hover, .card :is(#show-relics, #show-powers):focus-visible { transform: scale(1.07); }
+:is(#show-relics, #show-powers) .wheel { position: absolute; top: -4%; left: -4%; width: 108%; height: 108%; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; pointer-events: none; }
+.card :is(#show-relics, #show-powers):hover .wheel, .card :is(#show-relics, #show-powers):focus-visible .wheel { filter: brightness(1.2) drop-shadow(0 0 8px rgba(255, 214, 130, 0.5)); }
 @media (max-height: 430px) {
-  .card #show-relics { width: 76px; height: 76px; margin-bottom: 0; }
+  .card :is(#show-relics, #show-powers) { width: 76px; height: 76px; margin-bottom: 0; }
 }
 
 /* The relic circle */
@@ -270,6 +270,10 @@ body.touch #open-menu span { width: 3px; height: 10px; }
 #relic-info .upgrade .power[aria-expanded] { cursor: pointer; }
 #relic-info .power strong { font-size: 14px; }
 #relic-info .power span { display: block; }
+#relic-info .upgrade .power .cue { float: right; margin: 0 0 0 8px; padding: 1px 9px; border: 1px solid rgba(255, 220, 138, 0.55); border-radius: 20px; font-size: 11px; color: #ffe3a3; }
+#relic-info .power .cue::after { content: ' ▾'; }
+#relic-info .power[aria-expanded="true"] .cue::after { content: ' ▴'; }
+#relic-info .upgrade .power[aria-expanded]:hover .cue, #relic-info .upgrade .power[aria-expanded]:focus-visible .cue, #relic-info .upgrade .power[aria-expanded="true"] .cue { background: rgba(255, 214, 130, 0.22); border-color: #ffdc8a; }
 #relic-info .power em { display: none; margin-top: 3px; font: italic 13px/1.35 Georgia, serif; color: #cdbf98; }
 #relic-info .power[aria-expanded="true"] em { display: block; }
 #relic-info .page > small.shelf-title { margin: 12px 0 6px; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: #ffe9b0; }
@@ -311,7 +315,7 @@ body.touch #open-menu span { width: 3px; height: 10px; }
   .relic-body { display: flex; align-items: center; gap: 16px; }
   #relic-ring { flex: none; width: calc(100vh - 100px); min-width: 220px; }
   .relic-side { width: min(380px, 50vw); }
-  .card #show-relics { margin-bottom: 0; }
+  .card :is(#show-relics, #show-powers) { margin-bottom: 0; }
 }
 
 /* The ceremony room */
@@ -343,7 +347,7 @@ body.touch #open-menu span { width: 3px; height: 10px; }
 #relic-info .page > small.waiting { display: block; margin-top: 8px; font-size: 13px; color: #ffe3a3; }
 
 /* Its name under the wheel, lettered like the other choices. */
-#show-relics .label { position: absolute; left: 50%; top: 100%; transform: translate(-50%, 8px); font: 17px/1.2 Georgia, serif; color: #ece4d0; text-shadow: 0 1px 4px #050816; white-space: nowrap; }
+:is(#show-relics, #show-powers) .label { position: absolute; left: 50%; top: 100%; transform: translate(-50%, 8px); font: 17px/1.2 Georgia, serif; color: #ece4d0; text-shadow: 0 1px 4px #050816; white-space: nowrap; }
 
 /* How to play: the game on one side, the controls on the other. */
 #menu-how { max-width: 760px; }
@@ -392,13 +396,13 @@ body.two-orbs.orb-away #touch #touch-recall { display: block; }
   --night: #1a2140;
 }
 
-.card:where(:not(#menu-relics)) button:where(:not(#show-relics)), #toolbar button, #test-reset button {
+.card:where(:not(#menu-relics)) button:where(:not(#show-relics, #show-powers)), #toolbar button, #test-reset button {
   border: 1px solid var(--bronze);
   background: var(--night);
   color: #ece4d0;
 }
-.card:where(:not(#menu-relics)) button:where(:not(#show-relics)):not(:disabled):hover,
-.card:where(:not(#menu-relics)) button:where(:not(#show-relics)):focus-visible {
+.card:where(:not(#menu-relics)) button:where(:not(#show-relics, #show-powers)):not(:disabled):hover,
+.card:where(:not(#menu-relics)) button:where(:not(#show-relics, #show-powers)):focus-visible {
   border-color: #e7c27c; box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45); }
 .card button.primary { border-color: #e7c27c; background: #d9b672; color: #1d150b; }
 
@@ -469,7 +473,8 @@ body.touch #toolbar #open-menu, body.touch #toolbar #mute, body.touch #toolbar #
 #menu.scenic .card.panel { position: relative; }
 #menu-home h1 { font-size: clamp(44px, 9vh, 68px); text-shadow: 0 0 18px rgba(95, 196, 200, 0.55), 0 3px 0 #0a1124; }
 #menu-home .tagline { color: #c4d3e2; text-shadow: 0 1px 4px #050816; }
-.card#menu-home #show-relics { position: fixed; left: max(20px, env(safe-area-inset-left)); top: 20px; margin: 0; }
+.card#menu-home :is(#show-relics, #show-powers) { position: fixed; left: max(20px, env(safe-area-inset-left)); top: 20px; margin: 0; }
+.card#menu-home #show-powers { left: calc(max(20px, env(safe-area-inset-left)) + 130px); }
 #menu-home #langs { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: 12px; margin: 0; }
 /* The hero on the left and the choices on the right, whatever the window's
    shape. In a window too narrow for that, everything is drawn smaller. */
@@ -477,11 +482,41 @@ body.touch #toolbar #open-menu, body.touch #toolbar #mute, body.touch #toolbar #
 @media (max-height: 430px) {
   .card#menu-home { margin-right: 4%; }
   .card#menu-home #show-relics { left: max(26px, env(safe-area-inset-left)); top: 16px; }
+  .card#menu-home #show-powers { left: calc(max(26px, env(safe-area-inset-left)) + 100px); top: 16px; }
   #menu-home h1 { font-size: 46px; }
 }
 
-/* The sound button stays within reach on the main menu. */
-body:has(#menu:not([hidden]) #menu-home:not([hidden])) #toolbar { z-index: 6; }
+/* On the main menu and in a pause the gear stands where the sound button is in
+   play, and Settings has the sound. */
+#open-settings, body.touch #toolbar #open-settings { display: none; }
+body:has(#menu:not([hidden]) :is(#menu-home, #menu-pause):not([hidden])) #toolbar { z-index: 6; }
+body:has(#menu:not([hidden]) :is(#menu-home, #menu-pause):not([hidden])) #mute { display: none; }
+body:has(#menu:not([hidden]) :is(#menu-home, #menu-pause):not([hidden])) #toolbar #open-settings { display: flex; }
+#open-settings { align-items: center; justify-content: center; width: 38px; height: 36px; min-height: 32px; padding: 0; }
+#toolbar #open-settings { width: 36px; }
+body.touch #toolbar #open-settings { width: 28px; }
+#open-settings svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+body.touch #open-settings svg { width: 17px; height: 17px; }
+
+/* Settings: a name on the left, what to choose on the right. */
+#menu-settings.card { width: min(440px, 94vw); }
+#menu-settings h2 { margin: 0 0 8px; }
+#menu-settings .setting { display: flex; align-items: center; gap: 12px; min-height: 46px; text-align: left; }
+#menu-settings .setting[hidden] { display: none; }
+#menu-settings .setting > span { flex: none; width: 108px; color: #ece4d0; }
+#menu-settings input[type="range"] { flex: 1; min-width: 0; height: 28px; margin: 0; accent-color: #d9b672; }
+#menu-settings output { flex: none; width: 44px; text-align: right; }
+#menu-settings .pair { flex: 1; display: flex; justify-content: flex-end; gap: 8px; }
+.card#menu-settings .pair button { width: 112px; margin: 0; padding: 7px 0; font-size: 15px; }
+.card#menu-settings .pair button[aria-pressed="true"] { border-color: #e7c27c; background: #d9b672; color: #1d150b; }
+.card#menu-settings #settings-back { width: 200px; margin-top: 14px; }
+@media (max-height: 430px) {
+  #menu-settings.card.panel { padding-top: 6px; padding-bottom: 8px; font-size: 13px; }
+  #menu-settings.card.panel h2 { margin: 0 0 2px; font-size: 20px; }
+  #menu-settings .setting { min-height: 38px; }
+  .card#menu-settings .pair button { padding: 5px 0; font-size: 13px; }
+  .card#menu-settings #settings-back { margin-top: 6px; padding: 6px; font-size: 14px; }
+}
 
 /* Screens fade in, and the veil carries the game to the menu and back. */
 .screen:not([hidden]) { animation: screen-in 0.22s ease-out; }
@@ -566,7 +601,6 @@ body:has(#menu:not([hidden]) #menu-home:not([hidden])) #toolbar { z-index: 6; }
 
 /* Powers and Test tools share a second line. */
 #menu-home .second { display: flex; justify-content: center; gap: 10px; }
-.card#menu-home #show-powers { width: 125px; margin: 10px 0 0; font-size: 15px; }
 .card#menu-home .second #show-test { margin: 10px 0 0; }
 
 /* The Tree of Memories fills the screen; heading, way back and words float on it. */
@@ -688,5 +722,5 @@ body.touch .card#menu-lock { align-self: flex-start; margin-top: 0; margin-botto
   #menu-home .tagline { margin: 0 0 4px; font-size: 13px; line-height: 1.3; }
   .card#menu-home #play { margin-top: 2px; padding: 8px; }
   .card#menu-home .row button { padding-top: 7px; padding-bottom: 7px; }
-  .card#menu-home #show-powers, .card#menu-home .second #show-test { margin-top: 6px; padding: 7px; }
+  .card#menu-home .second #show-test { margin-top: 6px; padding: 7px; }
 }

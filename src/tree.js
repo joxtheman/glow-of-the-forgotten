@@ -215,6 +215,7 @@ const powerTree = {
   chosen: [0, 0], // limb and place
   frame: null,
   box: { x: 0, y: 0, k: 1 },
+  small: false, // a phone held sideways: larger lanterns, and labels kept clear
   painted: null, // { key, sky, wood }
 
   open() {
@@ -252,7 +253,7 @@ const powerTree = {
       // A limb has only as many places as it has powers, and then its orb.
       for (const n of [...TREE[i].nodes.keys(), AT_ORB]) {
         const at = this.spot(i, n), far = Math.hypot(tx - at.x, ty - at.y);
-        if (far < (n === AT_ORB ? 9 : 7.5) && (!best || far < best.far)) best = { i, n, far };
+        if (far < (n === AT_ORB ? 9 : 7.5) * (this.small ? 1.3 : 1) && (!best || far < best.far)) best = { i, n, far };
       }
     });
     if (!best) return;
@@ -332,8 +333,11 @@ const powerTree = {
     const roomW = beside ? card.offsetLeft : w;
     const top = beside && h < 430 ? 26 : 56;
     const roomH = (beside ? h : card.offsetTop) - top;
-    const k = Math.max(0.5, Math.min(roomW / 178, roomH / 128));
-    this.box = { x: roomW / 2 - 100 * k, y: top + (roomH - 128 * k) / 2 - 1 * k, k };
+    this.small = beside && h < 430;
+    // A phone can spare a little of the water under the roots, for a larger tree.
+    const tall = this.small ? 120 : 128;
+    const k = Math.max(0.5, Math.min(roomW / 178, roomH / tall));
+    this.box = { x: roomW / 2 - 100 * k, y: top + (roomH - (tall + (this.small ? 7 : 0)) * k) / 2 - 1 * k, k };
     const still = this.paint(canvas);
     c.drawImage(still.sky, 0, 0, w, h);
 
@@ -364,7 +368,6 @@ const powerTree = {
     TREE.forEach((limb, i) => this.orb(c, limb, i, time));
     TREE.forEach((limb, i) => limb.nodes.forEach((node, n) => this.node(c, node, i, n, time)));
     TREE.forEach((limb, i) => this.title(c, limb, i));
-    drawFigure(c, 62, 122, { time, scale: 0.29, held: 'light' });
     this.air(c, time);
     c.restore();
   },
@@ -422,16 +425,106 @@ const powerTree = {
     }
   },
 
+  // The lamp keeper's lantern, hung in the hollow of the trunk with the first
+  // memory alight in it. Every power won makes it burn a little warmer.
   heart(c, time) {
+    const all = BRANCHES.flatMap((branch) => branch.powers);
+    // From a last ember to a blaze; the first powers already show.
+    const warm = (all.filter((id) => vault.has(id)).length / all.length) ** 0.75;
     const beat = Math.sin(time * 1.6);
-    glowAt(c, 100, 103, 20 + beat * 2, '255, 210, 130', 0.55);
-    c.fillStyle = '#fff6da';
-    c.beginPath(); // a hollow in the trunk with the first memory in it
-    c.moveTo(100, 96.5 - beat * 0.4);
-    c.bezierCurveTo(103.6, 101, 103.6, 107.5, 100, 109);
-    c.bezierCurveTo(96.4, 107.5, 96.4, 101, 100, 96.5 - beat * 0.4);
+    glowAt(c, 100, 108, 7 + warm * 27 + beat * (0.5 + warm), '255, 190, 100', 0.14 + warm * 0.68);
+    if (warm > 0.5) { // near the end it throws rays
+      c.save();
+      c.translate(100, 108);
+      c.rotate(time * 0.15);
+      c.fillStyle = `rgba(255, 220, 150, ${(warm - 0.5) * 0.5})`;
+      for (let ray = 0; ray < 12; ray++) {
+        c.rotate(Math.PI / 6);
+        c.beginPath();
+        c.moveTo(-1.3, 0);
+        c.lineTo(0, (ray % 2 ? 19 : 29) * warm);
+        c.lineTo(1.3, 0);
+        c.fill();
+      }
+      c.restore();
+    }
+    c.save();
+    c.translate(100, 91);
+    c.rotate(Math.sin(time * 1.1) * 0.05); // it sways on its chain
+    c.lineCap = c.lineJoin = 'round';
+    const part = (d, fill, line, width) => {
+      const path = new Path2D(d);
+      if (fill) { c.fillStyle = fill; c.fill(path); }
+      if (line) { c.strokeStyle = line; c.lineWidth = width; c.stroke(path); }
+    };
+    const gold = '#e8c678', dark = '#2a1c0c';
+    c.strokeStyle = gold;
+    c.lineWidth = 0.55;
+    for (let y = 0; y < 6; y += 2.2) { // the chain
+      c.beginPath();
+      c.ellipse(0, y + 0.6, 0.8, 1.3, 0, 0, Math.PI * 2);
+      c.stroke();
+    }
+    part('M -2 7.6 Q 0 5.4 2 7.6', null, gold, 0.8);
+    part('M -5.6 10.6 Q 0 6.4 5.6 10.6 L 4.6 11.8 L -4.6 11.8 Z', gold, dark, 0.4);
+    const glass = 'M -4.4 11.8 C -7.2 15 -7.2 19.6 -4.4 22.6 L 4.4 22.6 C 7.2 19.6 7.2 15 4.4 11.8 Z';
+    part(glass, '#1d1a2c'); // cold glass, before anything warms it
+    const light = c.createRadialGradient(0, 18, 0.5, 0, 17.5, 3 + warm * 7);
+    light.addColorStop(0, `rgba(255, 250, 225, ${0.3 + warm * 0.7})`);
+    light.addColorStop(0.4, `rgba(255, 200, 100, ${0.1 + warm * 0.9})`);
+    light.addColorStop(1, `rgba(190, 100, 35, ${warm * 0.95})`);
+    part(glass, light, gold, 0.8);
+    part('M -1.9 11.8 C -3.4 15.5 -3.4 19 -1.9 22.6 M 1.9 11.8 C 3.4 15.5 3.4 19 1.9 22.6', null, gold, 0.5);
+    const tall = 0.4 + warm * 0.95; // and the flame stands taller
+    part(`M 0 ${20.2 - 5.6 * tall - beat * 0.3} C 2 ${20.2 - 3.4 * tall} 1.8 19.6 0 20.2 C -1.8 19.6 -2 ${20.2 - 3.4 * tall} 0 ${20.2 - 5.6 * tall - beat * 0.3} Z`, '#fffdf4');
+    part('M -5.2 22.6 L 5.2 22.6 L 3.6 24.8 L -3.6 24.8 Z', gold, dark, 0.4);
+    part('M -1 24.8 L 0 26.8 L 1 24.8 Z', gold);
+    c.restore();
+    glowAt(c, 100, 108, 3 + warm * 9, '255, 235, 190', 0.2 + warm * 0.6);
+  },
+
+  // The tree in small, for the button that opens this screen: a bud for each
+  // orb's limb, dark until something on it is won. Drawn about its own middle.
+  badge(c, time) {
+    c.save();
+    c.lineCap = c.lineJoin = 'round';
+    const stroke = (d, width, colour) => {
+      c.strokeStyle = colour;
+      c.lineWidth = width;
+      c.stroke(new Path2D(d));
+    };
+    glowAt(c, 0, 4, 26, '150, 120, 220', 0.28);
+    for (const [colour, rim] of [['#c9a45c', 1.6], ['#3a2a3c', 0]]) { // gold edge, then the wood
+      stroke('M 0 20 C -1 12 1 8 0 3', 5.2 + rim, colour);
+      stroke('M -9 23 Q -3 22 0 17 Q 3 22 9 23', 2 + rim, colour);
+      stroke('M 0 6 C -3 -1 -10 0 -13 -7 M 0 4 C 2 -3 -1 -9 0 -15 M 0 6 C 3 -1 10 0 13 -7', 2.6 + rim, colour);
+      stroke('M -7 -1.5 Q -12 0 -16 -1 M 7 -1.5 Q 12 0 16 -1 M 0 -8 Q 4 -11 7 -15', 1 + rim * 0.7, colour);
+    }
+    [[-13, -9], [0, -17], [13, -9]].forEach(([x, y], i) => {
+      const { rgb, powers } = BRANCHES[i];
+      const won = powers.filter((id) => vault.has(id)).length / powers.length;
+      if (won) glowAt(c, x, y, 10 + won * 6 + Math.sin(time * 1.6 + i * 2), rgb, 0.4 + won * 0.5);
+      let fill = '#1d1a2c';
+      if (won) {
+        fill = c.createRadialGradient(x - 1.2, y - 1.2, 0.3, x, y, 4.6);
+        fill.addColorStop(0, '#ffffff');
+        fill.addColorStop(0.45, `rgba(${rgb}, 1)`);
+        fill.addColorStop(1, `rgba(${rgb}, ${0.35 + won * 0.6})`);
+      }
+      c.beginPath();
+      c.arc(x, y, 4.6, 0, Math.PI * 2);
+      c.fillStyle = fill;
+      c.fill();
+      c.strokeStyle = '#e8c678';
+      c.lineWidth = 1;
+      c.stroke();
+    });
+    glowAt(c, 0, 10, 6, '255, 190, 100', 0.55); // the light in its hollow
+    c.fillStyle = '#ffd98a';
+    c.beginPath();
+    c.ellipse(0, 10, 1.5, 2.4, 0, 0, Math.PI * 2);
     c.fill();
-    glowAt(c, 100, 104, 6, '255, 255, 255', 0.9);
+    c.restore();
   },
 
   // The orb where its limb begins.
@@ -499,12 +592,17 @@ const powerTree = {
     c.fillStyle = `rgb(${rgb})`;
     c.shadowColor = '#02040f';
     c.shadowBlur = 6;
-    c.fillText(t(name), limb.tip.x, Math.max(4.5, limb.tip.y - 11));
+    const aside = this.small && i === 0; // clear of the heading in the corner
+    c.fillText(t(name), limb.tip.x + (aside ? 25 : 0), aside ? Math.max(6, limb.tip.y - 4) : Math.max(4.5, limb.tip.y - 11));
     c.shadowBlur = 0;
   },
 
   // The place of a power in its limb's order, on a small gold seal.
   numeral(c, x, y, n, has) {
+    if (this.small) { // further out, so it covers none of the emblem
+      x += 1.6;
+      y += 1.4;
+    }
     c.fillStyle = has ? '#ffe3a3' : '#141a36';
     c.strokeStyle = has ? '#fff6dc' : '#a8945f';
     c.lineWidth = 0.35;
@@ -548,6 +646,17 @@ const powerTree = {
   // One power: a lantern of glass on a vine. Woken it burns; known but not yet
   // yours it smoulders; unknown it is still a closed bud.
   node(c, node, i, n, time) {
+    c.save();
+    if (this.small) { // large enough for a finger
+      c.translate(node.x, node.y);
+      c.scale(1.25, 1.25);
+      c.translate(-node.x, -node.y);
+    }
+    this.lantern(c, node, i, n, time);
+    c.restore();
+  },
+
+  lantern(c, node, i, n, time) {
     const { rgb } = BRANCHES[i], id = this.shown(i, n);
     const has = !!id && vault.has(id);
     const chosen = this.chosen[0] === i && this.chosen[1] === n;
@@ -640,7 +749,10 @@ const powerTree = {
       c.fillStyle = '#ffe9b8';
       c.shadowColor = '#02040f';
       c.shadowBlur = 6;
-      c.fillText(t('Next'), x, y + r + 6);
+      // Beside it on the crowded left limb of a phone, under it elsewhere.
+      const beside = this.small && i === 0;
+      c.textAlign = beside ? 'left' : 'center';
+      c.fillText(t('Next'), beside ? x + r + 2.2 : x, beside ? y - 1.4 : y + r + 6);
       c.shadowBlur = 0;
     }
   },

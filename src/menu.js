@@ -17,7 +17,7 @@ const menu = (() => {
   if (new URLSearchParams(location.search).has('phone')) useTouch(); // phone.html
   const isTouch = () => document.body.classList.contains('touch');
 
-  const CARDS = ['menu-home', 'menu-levels', 'menu-lock', 'menu-test', 'menu-tree', 'menu-how', 'menu-memories', 'menu-relics', 'menu-pause', 'menu-leave', 'menu-go', 'menu-done'];
+  const CARDS = ['menu-home', 'menu-levels', 'menu-lock', 'menu-test', 'menu-tree', 'menu-how', 'menu-memories', 'menu-relics', 'menu-settings', 'menu-pause', 'menu-leave', 'menu-go', 'menu-done'];
   let card = 'menu-home';
 
   let started = false;
@@ -296,8 +296,9 @@ const menu = (() => {
   }
 
   // Phones that allow it go full screen and stay sideways (iPhones don't).
+  let fullWanted = true; // until Settings says otherwise
   function goFull() {
-    if (isTouch() && !document.fullscreenElement) {
+    if (fullWanted && isTouch() && !document.fullscreenElement) {
       document.documentElement.requestFullscreen?.()
         .then(() => window.screen.orientation?.lock?.('landscape'))
         .catch(() => {});
@@ -451,6 +452,42 @@ const menu = (() => {
   }));
   onClick('done-quit', () => cross(() => show('menu-home')));
   onClick('mute', () => sound.toggleMute());
+
+  // Settings opens from the main menu and from a pause, and goes back there.
+  let settingsFrom = 'menu-home';
+  onClick('open-settings', () => {
+    settingsFrom = card;
+    sound.label();
+    showFull();
+    show('menu-settings');
+  });
+  onClick('settings-back', () => show(settingsFrom));
+  onClick('sound-on', () => sound.muted && sound.toggleMute());
+  onClick('sound-off', () => sound.muted || sound.toggleMute());
+  for (const kind of ['air', 'effects']) {
+    const slider = $('volume-' + kind);
+    slider.addEventListener('input', () => sound.setVolume(kind, Number(slider.value)));
+  }
+  // Letting go of the effects slider rings once, to show how loud that is.
+  $('volume-effects').addEventListener('change', () => sound.bell(0));
+
+  // Full screen, where a page may ask for it. The Windows app has its own window.
+  function showFull() {
+    $('full-on').setAttribute('aria-pressed', String(!!document.fullscreenElement));
+    $('full-off').setAttribute('aria-pressed', String(!document.fullscreenElement));
+  }
+  $('full-setting').hidden = !document.documentElement.requestFullscreen || navigator.userAgent.includes('Electron');
+  onClick('full-on', () => {
+    fullWanted = true;
+    document.documentElement.requestFullscreen?.()
+      .then(() => window.screen.orientation?.lock?.('landscape'))
+      .catch(() => {});
+  });
+  onClick('full-off', () => {
+    fullWanted = false;
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  });
+  document.addEventListener('fullscreenchange', showFull);
   for (const button of document.querySelectorAll('[data-lang]')) {
     button.addEventListener('click', () => {
       button.blur();
@@ -468,6 +505,7 @@ const menu = (() => {
     else if (card === 'menu-leave') show('menu-pause');
     else if (card === 'menu-go') show('menu-levels');
     else if (card === 'menu-memories') show(memoriesFrom);
+    else if (card === 'menu-settings') show(settingsFrom);
     else if (card === 'menu-how' || card === 'menu-tree') show('menu-home');
     else if (card === 'menu-levels') show(levelsFrom);
     else if (card === 'menu-test' || card === 'menu-lock') show('menu-home');

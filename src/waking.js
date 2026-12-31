@@ -1288,6 +1288,7 @@ const waking = (() => {
   }
 
   return {
+    girl, // the chapter openings remember her too
     // Bare signs keep quiet while she is there: one voice at a time.
     signsShown: () => 1 - presence(),
     get orbless() { return orbless; },
