@@ -562,19 +562,18 @@ const waking = (() => {
     voice.alpha = clamp(voice.alpha + (wanted ? STEP * 4 : -STEP * 6));
   }
 
-  // Before it wakes, the stone calls for light: a slow warm heartbeat in its
-  // chest, stronger as the light comes near or is aimed at it, and then sparks
-  // that leave the orb for it.
-  function stir(c, { x, y: floor = 440, tall }, i, time) {
-    const l = level.index === 1 ? (orb.state === 'broken' || player.dead ? null
-      : orb.state === 'held' ? { x: player.x + player.w / 2, y: player.y + player.h / 2 } : orb) : lamp();
-    if (!l || orbless || heard[i] || touring() || wakeAt(x, floor - 40) > 0) return;
-    const near = clamp((190 - Math.hypot(x - l.x, floor - 30 - l.y)) / 90) * (1 - (lit[i] ?? 0));
+  // Whatever waits for light calls for it with one slow warm heartbeat, stronger
+  // as the light comes near or is aimed at it, and then sparks that leave the
+  // orb for it. The stone people, the little bells, windows and pipes all do.
+  const carried = () => (orb.state === 'broken' || player.dead ? null
+    : orb.state === 'held' ? { x: player.x + player.w / 2, y: player.y + player.h / 2 } : orb);
+  function heartbeat(c, x, y, l, quiet, time) {
+    const near = clamp((190 - Math.hypot(x - l.x, y - l.y)) / 90) * quiet;
     const aimed = input.aiming && input.mouse && orb.state === 'held'
-      && Math.hypot(input.mouse.x + cameraX() - x, input.mouse.y - Math.round(rise) - (floor - 32)) < 60;
-    const call = Math.max(near, aimed ? 0.85 : 0, 0.45 * (1 - (lit[i] ?? 0)));
+      && Math.hypot(input.mouse.x + cameraX() - x, input.mouse.y - Math.round(rise) - y) < 60;
+    const call = Math.max(near, aimed ? 0.85 : 0, 0.45 * quiet);
     if (call <= 0) return;
-    const beat = Math.max(0, Math.sin(time * 4.2)) ** 3, y = floor - (i === 0 && !tall ? 42 : 29); // Oren stands taller
+    const beat = Math.max(0, Math.sin(time * 4.2)) ** 3;
     c.save();
     c.globalCompositeOperation = 'lighter';
     const r = 20 + 16 * beat, g = c.createRadialGradient(x, y, 0, x, y, r);
@@ -591,6 +590,25 @@ const waking = (() => {
       c.fill();
     }
     c.restore();
+  }
+
+  function stir(c, { x, y: floor = 440, tall }, i, time) {
+    const l = level.index === 1 ? carried() : lamp();
+    if (!l || orbless || heard[i] || touring() || wakeAt(x, floor - 40) > 0) return;
+    const y = floor - (i === 0 && !tall ? 42 : 29); // Oren stands taller
+    heartbeat(c, x, y, l, 1 - (lit[i] ?? 0), time);
+  }
+
+  // The things of Levels 3 to 5 call until they have answered a light once.
+  function beckon(c, time) {
+    const [spots, glowing, dx, dy] = gardens() ? [BELLS, bells, 0, 6] : stairs() ? [PANES, panes, 0, 0]
+      : works() ? [PIPES, pipes, 4, -40] : [];
+    const l = carried();
+    if (!spots) return;
+    spots.forEach(([x, y], i) => {
+      if (glowing[i] > 0) replied[i] = true;
+      if (l && !replied[i] && gate.state !== 'open') heartbeat(c, x + dx, y + dy, l, 1, time);
+    });
   }
 
   // What a sleeper says: a small warm bubble, one at a time.
@@ -1289,7 +1307,7 @@ const waking = (() => {
   const BELLS = [[300, 236], [1180, 214], [2120, 224], [3140, 210], [3620, 246],
     [4420, 196], [4980, 184], [5110, 214], [5240, 178]];
   const GREAT = [3.1, 1.8, 0.5, 1.2]; // when each great chime answers (the last is the tower's)
-  let bells = [], answered = [];
+  let bells = [], answered = [], replied = [];
 
   const gardens = () => level.index === 2 && !level.relic && !level.testRoom;
   const ringingBack = () => gardens() && !read && gate.state === 'open' && !gate.quiet;
@@ -1511,6 +1529,7 @@ const waking = (() => {
       kindled = false;
       bells = BELLS.map(() => (read ? 1 : 0));
       answered = [];
+      replied = [];
       touched = [];
       glows = STANDS.map(() => (read ? 1 : 0));
       woken = active && objects.doorOpened(0);
@@ -1617,6 +1636,7 @@ const waking = (() => {
         print(c, time);
         PIPES.forEach((at, i) => pipe(c, at, i, time));
       }
+      beckon(c, time);
       if (!active) return;
       if (!woken) veil(c, camera, up, time);
       for (const mark of CHALK) chalk(c, mark);
