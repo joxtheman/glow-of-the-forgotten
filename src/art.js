@@ -618,10 +618,10 @@ const art = (() => {
               const lands = (-b.vy + Math.sqrt(b.vy * b.vy + 2800 * drop)) / 1400;
               const t = Math.min(r.t, lands);
               const bx = b.x + b.vx * t, by = b.y + b.vy * t + 700 * t * t, a = b.turn + b.spin * t;
-              if (b.kind === 'wool') circle(ctx, bx, by, b.size, '#e8eef8', INK, 1.2);
+              if (b.kind === 'wool') circle(ctx, bx, by, b.size, '#4a5274', '#c9d4ee', 1.2);
               else {
                 const corner = (turn, far) => [bx + Math.cos(a + turn) * b.size * far, by + Math.sin(a + turn) * b.size * far];
-                shape(ctx, [corner(0, 1.5), corner(2.2, 1), corner(4.1, 0.9)], b.kind === 'horn' ? '#ffd27a' : '#3d4a6b', INK, 1.2);
+                shape(ctx, [corner(0, 1.5), corner(2.2, 1), corner(4.1, 0.9)], b.kind === 'horn' ? '#ffd27a' : '#2b3049', INK, 1.2);
               }
             }
             ctx.globalAlpha = 1;
@@ -630,41 +630,103 @@ const art = (() => {
         }
         const dazed = r.dazed > 0, x = r.x + RAM_W / 2, y = r.y + RAM_H;
         const d = r.dir, angry = !dazed && (r.state === 'wind' || r.state === 'charge');
-        const shake = r.state === 'wind' && !dazed ? Math.sin(time * 60) * 1.5 : 0;
-        if (angry) glow(ctx, x, y - 14, 38, '255, 110, 90', 0.45);
-        const gait = r.state === 'charge' ? time * 30 : r.state === 'walk' && !dazed ? time * 7 : 0;
-        for (let n = 0; n < 4; n++) {
-          const lx = x - 14 + n * 9 + Math.sin(gait + n * 1.8) * 3;
-          shape(ctx, [[x - 12 + n * 8, y - 9], [lx, y]], null, INK, 4);
-        }
+        const wind = !dazed && r.state === 'wind', charge = !dazed && r.state === 'charge';
+        const shake = wind ? Math.sin(time * 60) * 1.5 : 0;
+        const rim = dazed ? '#b9d8e0' : '#c9d4ee', body = dazed ? '#5a6480' : '#2b3049';
+        if (angry) glow(ctx, x + d * 4, y - 18, 46, '255, 90, 70', 0.5);
+        else if (!dazed) glow(ctx, x, y - 16, 34, '190, 205, 255', 0.22);
+        const low = charge ? 6 : wind ? 5 : dazed ? 3 : 0; // how far the head is down
+        const gait = charge ? time * 28 : r.state === 'walk' && !dazed ? time * 7 : 0;
+        const stroke = (points, colour, width) => {
+          ctx.beginPath();
+          points.forEach(([px, py], n) => (n ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+          ctx.strokeStyle = colour;
+          ctx.lineWidth = width;
+          ctx.stroke();
+        };
+        ctx.save();
+        ctx.translate(x + shake, y);
+        ctx.scale(d * 0.92, 0.92);
+        ctx.translate(-5, 0); // the head reaches well forward, so the body sits back
+        ctx.lineCap = ctx.lineJoin = 'round';
+        [-15, -8, 7, 14].forEach((lx, n) => { // thick hooved legs; pawing, one scrapes
+          const swing = Math.sin(gait + n * 1.8) * (charge ? 6 : 3);
+          const paw = wind && n === 3 ? 6 + Math.sin(time * 14) * 5 : 0;
+          const foot = [lx + swing + paw, paw ? -3 : 0];
+          const leg = [[lx - 1, -13], [lx + swing * 0.4 + paw * 0.5, -6], foot];
+          stroke(leg, rim, 6.2);
+          stroke(leg, INK, 4);
+          stroke([[foot[0] - 2, foot[1]], [foot[0] + 3, foot[1]]], '#8b93a6', 2.6);
+        });
+        // A great hump over the shoulders, falling away to the rump.
         ctx.beginPath();
-        ctx.ellipse(x + shake, y - 16, 19, 12, 0, 0, Math.PI * 2);
-        ctx.fillStyle = dazed ? '#8d97b5' : '#e8eef8';
+        ctx.moveTo(-21, -13);
+        ctx.quadraticCurveTo(-21, -23, -8, -25);
+        ctx.quadraticCurveTo(3, -40, 15, -30);
+        ctx.quadraticCurveTo(23, -22, 18, -12);
+        ctx.quadraticCurveTo(2, -6, -21, -13);
+        ctx.closePath();
+        ctx.fillStyle = body;
         ctx.fill();
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = rim;
+        ctx.lineWidth = 1.8;
         ctx.stroke();
-        const hx = x + d * 17 + shake, hy = y - (angry ? 13 : 19);
-        circle(ctx, hx, hy, 8, dazed ? '#5a6480' : '#3d4a6b', INK, 1.5);
-        ctx.strokeStyle = '#ffd27a'; // the curled horn
-        ctx.lineWidth = 3.5;
-        ctx.beginPath();
-        ctx.arc(hx - d * 2, hy - 4, 7, d > 0 ? Math.PI : 0, d > 0 ? Math.PI * 2.6 : -Math.PI * 1.6, d < 0);
+        ctx.beginPath(); // a shaggy mane, its locks streaming back in a charge
+        ctx.moveTo(-7, -26);
+        for (const [mx, my] of [[-3, -33], [3, -37], [10, -36], [16, -30]]) ctx.quadraticCurveTo(mx - (charge ? 9 : 4), my - 5, mx, my);
+        ctx.quadraticCurveTo(12, -20, 8, -13);
+        for (const [mx, my] of [[4, -20], [0, -15], [-2, -22], [-7, -26]]) ctx.lineTo(mx, my);
+        ctx.fillStyle = dazed ? '#8b95ab' : '#4a5274';
+        ctx.fill();
+        ctx.lineWidth = 1.4;
         ctx.stroke();
+        stroke([[-20, -18], [-27, angry ? -26 : -22]], rim, 2.4); // stub tail
+        ctx.save(); // the head hangs low and forward, a wedge of bone
+        ctx.translate(16, -22 + low);
+        shape(ctx, [[-4, -7], [8, -5], [15, 4], [12, 10], [5, 9], [-4, 3]], body, rim, 1.8);
+        shape(ctx, [[9, -3], [15, 4], [12, 8]], '#cfd6e6');
+        if (dazed) {
+          ctx.fillStyle = INK;
+          ctx.fillRect(2, -1, 6, 2);
+        } else {
+          circle(ctx, 5, -0.5, angry ? 2.8 : 2.2, angry ? '#ff5a4a' : '#ffb13c');
+          shape(ctx, [[-1, -6], [10, -1], [9, 0.5], [0, -3]], INK);
+        }
+        // A thick horn curled tight by the ear, its point thrust ahead.
+        for (const [colour, width] of [[INK, 8.5], ['#ffd27a', 5.5]]) {
+          ctx.beginPath();
+          ctx.moveTo(4, -5);
+          ctx.bezierCurveTo(-7, -12, -10, 5, 1, 6);
+          ctx.quadraticCurveTo(10, 7, 14, 2);
+          ctx.strokeStyle = colour;
+          ctx.lineWidth = width;
+          ctx.stroke();
+        }
+        shape(ctx, [[12, 0], [26, -5], [15, 5]], '#fff0c4', INK, 1);
+        for (const [mx, my] of [[-3, -7], [-6, 1], [1, 6]]) stroke([[mx - 2, my - 2], [mx + 2, my + 2]], INK, 1.2);
+        ctx.restore();
+        if (wind) for (let n = 0; n < 3; n++) { // breath, and dust under the hoof
+          const k = (time * 2 + n / 3) % 1;
+          circle(ctx, 32 + k * 12, -9 - k * 6 + low, 2 + k * 3, `rgba(220, 225, 240, ${0.55 * (1 - k)})`);
+          circle(ctx, 16 - k * 14, -2 - k * 5, 2 + k * 3, `rgba(190, 170, 150, ${0.6 * (1 - k)})`);
+        }
+        if (charge) for (let n = 0; n < 3; n++) stroke([[-28 - n * 3, -28 + n * 9], [-45 - n * 3, -28 + n * 9]], 'rgba(230, 235, 255, 0.5)', 1.6);
+        ctx.restore();
+        const hx = x + d * 30 + shake, hy = y - 15; // where the horn strikes
         const bump = (time - (r.bumped ?? -9)) / 0.3; // horns ringing off the golden light
         if (bump >= 0 && bump < 1) {
-          glow(ctx, hx + d * 7, hy, 16 + 20 * bump, '255, 214, 120', 0.9 * (1 - bump));
+          glow(ctx, hx, hy, 16 + 20 * bump, '255, 214, 120', 0.9 * (1 - bump));
           for (let n = 0; n < 6; n++) {
             const a = (n / 6) * Math.PI * 2;
-            circle(ctx, hx + d * 7 + Math.cos(a) * (6 + 22 * bump), hy + Math.sin(a) * (6 + 22 * bump), 2.4 * (1 - bump) + 0.3, '#ffe9a8');
+            circle(ctx, hx + Math.cos(a) * (6 + 22 * bump), hy + Math.sin(a) * (6 + 22 * bump), 2.4 * (1 - bump) + 0.3, '#ffe9a8');
           }
         }
         if (dazed) {
           for (let n = 0; n < Math.ceil(r.dazed / 2); n++) {
             const a = time * 5 + n * 2.1;
-            circle(ctx, x + Math.cos(a) * 18, y - 36 + Math.sin(a) * 4, 2.2, '#d9fbff');
+            circle(ctx, x + Math.cos(a) * 18, y - 42 + Math.sin(a) * 4, 2.2, '#d9fbff');
           }
-        } else circle(ctx, hx + d * 3, hy - 1, 1.8, angry ? '#ff5a4a' : '#e6fdff');
+        }
       }
 
       for (const s of enemies.spiders) {
