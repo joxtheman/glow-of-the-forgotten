@@ -219,6 +219,8 @@ body.touch #open-menu span { width: 3px; height: 10px; }
    bronze. Only the orbs give light. */
 .card :is(#show-relics, #show-powers) { position: relative; width: 104px; height: 104px; margin: 0 auto 4px; padding: 0; border: 0; border-radius: 50%; background: transparent; display: flex; align-items: center; justify-content: center; }
 .card :is(#show-relics, #show-powers):hover, .card :is(#show-relics, #show-powers):focus-visible { transform: scale(1.07); }
+.card :is(#show-relics, #show-powers)[hidden] { display: none; }
+.card :is(#show-relics, #show-powers).arrive { animation: menu-fade 1.4s; }
 :is(#show-relics, #show-powers) .wheel { position: absolute; top: -4%; left: -4%; width: 108%; height: 108%; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; pointer-events: none; }
 .card :is(#show-relics, #show-powers):hover .wheel, .card :is(#show-relics, #show-powers):focus-visible .wheel { filter: brightness(1.2) drop-shadow(0 0 8px rgba(255, 214, 130, 0.5)); }
 @media (max-height: 430px) {

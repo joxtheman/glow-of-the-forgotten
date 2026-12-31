@@ -554,10 +554,11 @@ const opening = (() => {
     c.fillStyle = '#3a3a58';
     c.font = 'italic 14px Georgia, serif';
     c.textAlign = 'center';
-    const name = [...(t('Glim?') === 'Glim?' ? 'Glim' : 'Sjaj')];
+    const name = [...(t('Glim?') === 'Glim?' ? 'Glim' : 'Sjajko')];
+    const gap = name.length > 4 ? 9 : 12; // the longer name writes closer
     name.forEach((letter, i) => {
       c.save();
-      c.translate(-18 + i * 12, 4);
+      c.translate((i - (name.length - 1) / 2) * gap, 4);
       c.scale(i === 0 || i === 3 ? -1 : 1, 1); // some of them backwards
       c.fillText(letter, 0, 0);
       c.restore();

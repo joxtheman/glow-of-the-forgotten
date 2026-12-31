@@ -686,6 +686,11 @@ const objects = {
     try { localStorage.setItem(ENDING_KEY, JSON.stringify(endingsFound)); } catch {}
   },
 
+  // Whether any fragment has ever been found, anywhere.
+  anyFragment() {
+    return Object.values(fragmentsFound).some((spots) => spots?.length);
+  },
+
   // How many fragments of a level have been found, and how many it holds.
   fragmentCount(index) {
     const total = LEVELS[index].fragments?.spots.length ?? 0;

@@ -377,7 +377,7 @@ const road = (() => {
     for (let i = 9; i >= 0; i--) lamp(c, i, time);
     if (state.hero >= 0 && !waking?.walk) { // you, beside the lamp you have come to
       const { x, y, facing } = stand(state.hero);
-      drawFigure(c, x, y, { time, scale: 1.25, held: 'light', facing });
+      drawFigure(c, x, y, { time, scale: 1.25, held: orbInHand(), facing });
     }
     if (waking) moment(c, time);
     // The fragments of the chosen level, on its card.

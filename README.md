@@ -4,12 +4,9 @@ A small 2D puzzle platformer prototype for the web. A hero carries a glowing orb
 
 **[Play it in your browser](https://joxtheman.github.io/glow-of-the-forgotten/)**
 
-Fifteen levels in two chapters. The first teaches the orb in four short rooms:
+Fifteen levels in two chapters, in English and Serbian. Throw the orb and stand on it, weigh down plates with it, reveal hidden paths by its light, and gather the three memory shards that open each level's door. Memory shrines teach the orb new powers, and a second, heavier orb joins in chapter two.
 
-1. Learn to move and throw.
-2. Leave the orb on a switch and go through without it.
-3. Use the orb's light to reveal a hidden path.
-4. Combine all three and recover a memory fragment.
+Everything, from the art to the sound, is drawn and played by code.
 
 ## Run it
 
@@ -30,6 +27,7 @@ Then visit http://127.0.0.1:5173. There is nothing to install or build.
 | Aim | Mouse |
 | Throw the orb | Left click |
 | Recall the orb | Right click or E |
+| Switch orbs (from chapter two) | Q or mouse wheel |
 | Mute | M |
 | Pause | Esc |
 
@@ -41,16 +39,14 @@ Levels are grouped in chapters of ten. The level map in the main menu opens each
 
 ## Files
 
-| File | Contents |
+| Files in `src/` | Contents |
 |---|---|
-| `src/config.js` | Movement and throwing values |
-| `src/level.js` | Level layouts and checkpoints |
-| `src/enemies.js` | Mites, shades, moths and magpies |
-| `src/player.js` | Movement, jumping and death |
-| `src/orb.js` | Aiming, throwing and recall |
-| `src/objects.js` | Switches, doors and hidden platforms |
-| `src/art.js` | All drawing, generated in code |
-| `src/sound.js` | Sound effects and ambience, generated in code |
-| `src/debris.js` | The death effect |
-| `src/menu.js` | Main menu, level map and pausing |
-| `src/input.js`, `src/main.js` | Controls and game loop |
+| config.js, level.js | Tuning values, level layouts and checkpoints |
+| main.js, input.js | Game loop, camera and controls |
+| player.js, orb.js, heavy.js | The hero and the two orbs |
+| objects.js, gate.js, passage.js, shrine.js | Plates, hidden platforms, doors and shrines |
+| enemies.js, ink.js, library.js, chapter2.js | Creatures, hazards and the library's machines |
+| intro.js, opening.js, waking.js, ceremony.js, farewell.js | Story scenes and the waking city |
+| art.js, backdrop.js, hud.js, haul.js, debris.js | Drawing, counters and effects |
+| menu.js, road.js, relics.js, orbroom.js, powers.js, tree.js, vault.js, orbpics.js | Menus, level road, relics and powers |
+| sound.js, lang.js | Sound and the two languages |

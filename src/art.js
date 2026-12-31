@@ -778,43 +778,72 @@ const art = (() => {
         const since = alert ? time - (m.spotted ?? -9) : 9;
         const hop = since < 0.35 ? Math.sin((since / 0.35) * Math.PI) * 11 : 0;
         const lift = alert ? 3 : 0;
+        if (!dazed) glow(ctx, m.x + MITE_W / 2, m.y + MITE_H - 8, alert ? 40 : 30, m.iron ? '150, 175, 225' : '255, 60, 80', alert ? 0.5 : 0.32);
         ctx.save();
         ctx.translate(m.x + MITE_W / 2, m.y + MITE_H - hop);
-        // Its eye leads the way it walks: at the hero when it is after them.
-        ctx.scale(m.dir, 1);
-        for (let i = -1; i <= 1; i++) { // legs, curled up while dazed
-          const step = dazed ? 0 : Math.sin(time * (alert ? 24 : 14) + i * 2) * 3;
-          shape(ctx, [[i * 9 - 3, -7 - lift], [i * 9 + step, 0], [i * 9 + 3, -7 - lift]], INK);
-        }
-        ctx.translate(0, -lift);
-        ctx.beginPath();
-        ctx.ellipse(0, -11, 17, 11, 0, Math.PI, 0);
-        ctx.lineTo(17, -6); ctx.lineTo(-17, -6); ctx.closePath();
+        // Its head leads the way it walks: at the hero when it is after them.
+        ctx.scale(m.dir * 1.12, 1.12); // a touch larger than what can hurt
         // An iron mite has a mite's shape, but a dark riveted shell: look twice.
-        ctx.fillStyle = dazed ? '#5a6480' : m.iron ? '#3d424e' : '#8c3550'; ctx.fill();
-        ctx.strokeStyle = dazed ? '#b9d8e0' : m.iron ? '#8f9bb0' : '#ffd0d8'; ctx.lineWidth = 1.5; ctx.stroke();
-        if (m.iron) {
-          ctx.beginPath();
-          ctx.moveTo(-3, -22); ctx.lineTo(-3, -6);
-          ctx.stroke();
-          for (const [rx, ry] of [[-11, -10], [-9, -16], [3, -18], [-12, -7], [2, -8]]) circle(ctx, rx, ry, 1.2, '#aeb8ca');
+        const shell = dazed ? '#5a6480' : m.iron ? '#3d424e' : '#a32a47';
+        const rim = dazed ? '#b9d8e0' : m.iron ? '#8f9bb0' : '#ffb4bf';
+        const limbs = (far) => { // jointed legs, knees out; curled under while dazed
+          for (let i = -1; i <= 1; i++) {
+            const step = dazed ? 0 : Math.sin(time * (alert ? 24 : 13) + i * 2.2 + far * 3) * 3.5;
+            const hip = i * 7 - 2 + far * 4, knee = hip + i * 6 + (i ? 0 : -5);
+            const up = dazed ? -5 : -13 - lift, foot = dazed ? hip + i * 2 : knee + i * 3 + step;
+            ctx.beginPath();
+            ctx.moveTo(hip, -8 - lift);
+            ctx.lineTo(knee + step * 0.4, up);
+            ctx.lineTo(foot, far * -1 - (dazed ? 0 : Math.max(0, step) * 0.6));
+            ctx.lineJoin = ctx.lineCap = 'round';
+            ctx.strokeStyle = far ? 'rgba(255, 190, 200, 0.35)' : rim; ctx.lineWidth = 4.2; ctx.stroke();
+            ctx.strokeStyle = INK; ctx.lineWidth = 2.6; ctx.stroke();
+          }
+        };
+        limbs(1);
+        ctx.translate(0, -lift);
+        // Pincers: open and snapping, shut tight while dazed.
+        const snap = dazed ? 0 : alert ? Math.abs(Math.sin(time * 13)) * 4 + 1 : Math.max(0, Math.sin(time * 3 + m.min)) * 2.5 + 1;
+        for (const side of [-1, 1]) {
+          const y = -9 + side * 3.5;
+          shape(ctx, [[13, y - 2], [21, y + side * (snap + 1) - 1], [26, y + side * snap * 0.3 - side * 2], [20, y + side * snap + 1.5], [13, y + 2]],
+            dazed ? '#8b95ab' : m.iron ? '#8f9bb0' : '#ffe0d0', INK, 1.2);
         }
+        // The back: a low dome bristling with thorns.
+        for (const [x, y, tx, ty] of [[-12, -15, -20, -23], [-5, -20, -9, -30], [3, -20, 3, -31]]) {
+          shape(ctx, [[x - 4, y + 3], [tx, ty], [x + 4, y - 1]], shell, rim, 1.2);
+        }
+        ctx.beginPath();
+        ctx.moveTo(-17, -5);
+        ctx.quadraticCurveTo(-18, -21, -2, -22);
+        ctx.quadraticCurveTo(12, -22, 16, -12);
+        ctx.lineTo(14, -5); ctx.closePath();
+        ctx.fillStyle = shell; ctx.fill();
+        ctx.strokeStyle = rim; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.beginPath(); // the seam of its wing case
+        ctx.moveTo(-14, -9); ctx.quadraticCurveTo(-5, -19, 6, -20);
+        ctx.strokeStyle = 'rgba(10, 12, 26, 0.6)'; ctx.stroke();
+        if (m.iron) {
+          for (const [rx, ry] of [[-12, -10], [-9, -16], [-2, -18], [-7, -8], [0, -10]]) circle(ctx, rx, ry, 1.3, '#aeb8ca');
+        }
+        limbs(0);
+        const eyes = [[5, -12.5, 0.8], [12, -11.5, 1]]; // two of them, the near one larger
         if (dazed) {
           ctx.fillStyle = INK;
-          ctx.fillRect(7, -13, 7, 2);
-        } else if (alert) { // the eye wide open, under a lowered brow
-          glow(ctx, 11, -12, 17, '255, 190, 90', 0.9);
-          circle(ctx, 11, -12, 4.6, '#fff6c8', INK, 1.2);
-          circle(ctx, 12.3, -12, 1.8, INK);
-          shape(ctx, [[4, -20], [17, -15.5], [16, -13.5], [4, -17]], INK);
-          if (since < 0.5) { // the flash of being seen
+          for (const [x, y, k] of eyes) ctx.fillRect(x - 3 * k, y, 6 * k, 2);
+        } else {
+          if (alert) glow(ctx, 9, -12, 19, '255, 190, 90', 0.9);
+          for (const [x, y, k] of eyes) {
+            circle(ctx, x, y, (alert ? 4 : 3.2) * k, alert ? '#fff6c8' : '#ffd27a', INK, 1.2);
+            circle(ctx, x + 1.2 * k, y + 0.4, (alert ? 1.7 : 1.3) * k, INK);
+          }
+          // A lowered brow, so it never looks anything but cross.
+          shape(ctx, [[0, -20], [10, -15], [17, -17], [16, -14], [10, -13], [1, -16.5]], INK);
+          if (alert && since < 0.5) { // the flash of being seen
             ctx.globalAlpha = 1 - since / 0.5;
-            circle(ctx, 11, -12, 6 + since * 34, null, '#ffd98a', 2);
+            circle(ctx, 9, -12, 6 + since * 34, null, '#ffd98a', 2);
             ctx.globalAlpha = 1;
           }
-        } else {
-          glow(ctx, 11, -12, 9, '255, 120, 100', 0.8);
-          circle(ctx, 11, -12, 2.5, '#fff0d0');
         }
         ctx.restore();
         if (m.iron) drawRebuff(ctx, m, m.x + MITE_W / 2 + m.dir * 17, m.y + 8, time);

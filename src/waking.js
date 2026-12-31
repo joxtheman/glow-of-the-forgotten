@@ -37,6 +37,23 @@ const waking = (() => {
     3660: [3450, 4040], 4830: [4760, 5200],
   };
   const LEARNT_2 = { 40: 420, 500: 1000, 1360: 2430, 2480: 3200, 3660: 4770, 4830: 5220 };
+  // From Level 3 on the stretch is read off the signs themselves: it begins a
+  // little before the stone and ends before the next one, and the lesson counts
+  // as learnt a few steps past its end. Every level follows the same rules.
+  const BEFORE = 140, AFTER = 480, PAST = 160;
+  let measured = { of: null, areas: {}, proof: {} };
+  function stretches() {
+    if (measured.of === level.signs) return measured;
+    const xs = [...new Set(level.signs.map((s) => s.x))].sort((a, b) => a - b);
+    measured = { of: level.signs, areas: {}, proof: {} };
+    xs.forEach((x, i) => {
+      const next = xs[i + 1] ?? Infinity;
+      const end = Math.max(x + 200, Math.min(x + AFTER, next - BEFORE - 10));
+      measured.areas[x] = [x <= 100 ? 0 : x - BEFORE, end];
+      measured.proof[x] = end + PAST;
+    });
+    return measured;
+  }
   const FOUNTAIN = { x: 5150, y: 440 };
   // Chalk on the stone, under the road: a child's drawings.
   const CHALK = [{ x: 180, art: 'home' }, { x: 1290, art: 'gift' }, { x: 2500, art: 'sky' }, { x: 4060, art: 'lamps' }, { x: 5080, art: 'one' }];
@@ -55,6 +72,7 @@ const waking = (() => {
 
   const here = () => level.index === 0 && !level.relic && !level.testRoom;
   const found = () => { try { return !!localStorage.getItem(FOUND); } catch { return false; } };
+  let got = false; // picked up in this visit, even where nothing can be saved
 
   const clamp = (v) => Math.max(0, Math.min(1, v));
   const ease = (v) => { const k = clamp(v); return k * k * (3 - 2 * k); };
@@ -239,6 +257,7 @@ const waking = (() => {
 
   // ---------- The townsfolk ----------
   const folk = sheet(100, 110);
+  const stoneRim = sheet(100, 110); // the dark line round someone still stone
   const LINE = '#1a1f33';
   function head(c, x, y, skin, eyes) {
     path(c, `M ${x - 3} ${y + 7} L ${x - 3} ${y + 13} L ${x + 3} ${y + 13} L ${x + 3} ${y + 7} Z`, skin);
@@ -398,7 +417,7 @@ const waking = (() => {
     f.restore();
     if (k < 1) { // turned to stone, until the colour reaches them
       f.globalCompositeOperation = 'source-atop';
-      f.fillStyle = `rgba(104, 110, 126, ${0.9 * (1 - k)})`;
+      f.fillStyle = `rgba(148, 158, 182, ${0.9 * (1 - k)})`;
       f.fillRect(-50, -104, 100, 120);
       f.strokeStyle = `rgba(30, 34, 48, ${0.7 * (1 - k)})`;
       f.lineWidth = 0.7;
@@ -406,6 +425,19 @@ const waking = (() => {
     }
     oval(c, x, 440, 19, 3.5, 'rgba(0, 0, 0, 0.35)'); // shadow under their feet
     if (awake) glow(c, x, 404, 56, '255, 205, 130', 0.3 * k);
+    if (k < 1) { // stands clear of the grey road: pale air behind, a dark edge
+      glow(c, x, 405, 52, '190, 205, 240', 0.2 * (1 - k));
+      const e = fresh(stoneRim);
+      e.setTransform(1, 0, 0, 1, 0, 0);
+      e.drawImage(folk.canvas, 0, 0);
+      e.globalCompositeOperation = 'source-in';
+      e.fillStyle = '#141828';
+      e.fillRect(0, 0, stoneRim.canvas.width, stoneRim.canvas.height);
+      c.save();
+      c.globalAlpha *= 1 - k;
+      for (const [dx, dy] of [[-1.6, 0], [1.6, 0], [0, -1.6], [-1.1, -1.1], [1.1, -1.1]]) put(c, stoneRim, x + dx, 440 + dy);
+      c.restore();
+    }
     put(c, folk, x, 440);
   }
 
@@ -431,22 +463,26 @@ const waking = (() => {
     voice.alpha = clamp(voice.alpha + (wanted ? STEP * 4 : -STEP * 6));
   }
 
-  // Before it wakes, the stone answers a light that comes near: a slow warm
-  // heartbeat inside it, and sparks that leave the orb for its chest.
+  // Before it wakes, the stone calls for light: a slow warm heartbeat in its
+  // chest, stronger as the light comes near or is aimed at it, and then sparks
+  // that leave the orb for it.
   function stir(c, { x }, i, time) {
     const l = lamp();
-    if (!l || heard[i] || touring() || wakeAt(x, 400) > 0) return;
+    if (!l || orbless || heard[i] || touring() || wakeAt(x, 400) > 0) return;
     const near = clamp((190 - Math.hypot(x - l.x, 410 - l.y)) / 90) * (1 - (lit[i] ?? 0));
-    if (near <= 0) return;
+    const aimed = input.aiming && input.mouse && orb.state === 'held'
+      && Math.hypot(input.mouse.x + cameraX() - x, input.mouse.y - Math.round(rise) - 408) < 60;
+    const call = Math.max(near, aimed ? 0.85 : 0, 0.45 * (1 - (lit[i] ?? 0)));
+    if (call <= 0) return;
     const beat = Math.max(0, Math.sin(time * 4.2)) ** 3, y = i === 0 ? 398 : 411; // Oren stands taller
     c.save();
     c.globalCompositeOperation = 'lighter';
     const r = 20 + 16 * beat, g = c.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, `rgba(255, 196, 96, ${(0.45 + 0.4 * beat) * near})`);
+    g.addColorStop(0, `rgba(255, 196, 96, ${(0.45 + 0.4 * beat) * call})`);
     g.addColorStop(1, 'rgba(255, 170, 70, 0)');
     c.fillStyle = g;
     c.fillRect(x - r, y - r, r * 2, r * 2);
-    for (let n = 0; n < 7; n++) {
+    for (let n = 0; near > 0 && n < 7; n++) {
       const u = (time * 0.55 + n / 7) % 1;
       const sx = l.x + (x - l.x) * u, sy = l.y + (y - l.y) * u - Math.sin(u * Math.PI) * (18 + (n % 3) * 9);
       c.fillStyle = `rgba(255, 224, 150, ${Math.sin(u * Math.PI) * near})`;
@@ -466,7 +502,7 @@ const waking = (() => {
 
   // Words in a frame: warm for a voice, cut stone for a hint. (x, y) is the
   // middle of its lower edge.
-  function plate(c, lines, x, y, alpha, voice) {
+  function plate(c, lines, x, y, alpha, voice, hint) {
     c.save();
     c.globalAlpha = alpha;
     c.textAlign = 'center';
@@ -484,7 +520,15 @@ const waking = (() => {
       rows.push({ text: row });
     }
     const wide = Math.max(...rows.map((r) => c.measureText(r.text).width)) + 26, tall = rows.length * 19 + 14;
-    const left = x - wide / 2, top = y - tall;
+    let left = x - wide / 2;
+    const top = y - tall;
+    // A hint never leaves the screen while it is wanted, and keeps clear of
+    // the arrow back at the start of a level.
+    if (hint) {
+      const eye = cameraX() + view.safeLeft, edge = level.index && cameraX() === 0 ? 74 : 8;
+      left = Math.max(eye + edge, Math.min(left, cameraX() + view.width - wide - 8));
+      x = left + wide / 2;
+    }
     c.beginPath();
     c.moveTo(left + 9, top);
     c.arcTo(left + wide, top, left + wide, y, 9);
@@ -514,8 +558,9 @@ const waking = (() => {
     const mid = player.x + player.w / 2;
     if (player.grounded && !player.dead) far = Math.max(far, mid);
     const second = level.index === 1;
-    const areas = second ? AREA_2 : AREA, proof = second ? LEARNT_2 : LEARNT;
-    const learnt = (at) => far >= proof[at] && !(!second && at === 1130 && !heard.some(Boolean));
+    const { areas, proof } = second ? { areas: AREA_2, proof: LEARNT_2 }
+      : level.index ? stretches() : { areas: AREA, proof: LEARNT };
+    const learnt = (at) => far >= proof[at] && !(!level.index && at === 1130 && !heard.some(Boolean));
     const fits = (at, slack) => at !== null && mid >= areas[at][0] - slack && mid <= areas[at][1] + slack
       && !learnt(at) && (!orbless || EARLY.includes(at));
     let wanted = hint;
@@ -530,14 +575,17 @@ const waking = (() => {
   // The one hint, its lines together on one stone.
   function hints(c) {
     if (touring() || voice.alpha > 0.05) return; // one voice at a time
-    if (level.index === 1 ? read : woken) return; // passed before: nothing left to teach
+    // A level once passed has nothing left to teach.
+    if (level.index ? objects.doorOpened(level.index) : woken) return;
     if (hint === null || hintAlpha <= 0) return;
-    if (level.index === 1) {
+    if (level.index) {
       // Lines that share a sign are one sentence. They wait while she is there.
       const signs = level.signs.filter((sign) => sign.x === hint);
-      const seen = hintAlpha * (word && !word.done ? 1 - presence() : 1);
+      // It waits while you stand and listen to her; walk on and it is there.
+      const listening = word && !word.done && player.x + player.w / 2 < 160;
+      const seen = hintAlpha * (listening ? 1 - presence() : 1);
       if (signs.length && seen > 0) {
-        plate(c, [signs.map((sign) => t(sign.text)).join(' ')], hint + 90, Math.max(...signs.map((sign) => sign.y)) + 6, seen, false);
+        plate(c, signs.map((sign) => t((menu.touch && sign.touch) || sign.text)), hint + 90, Math.max(...signs.map((sign) => sign.y)) + 6, seen, false, true);
       }
       return;
     }
@@ -547,14 +595,14 @@ const waking = (() => {
     // The first sleeper's stone stays until someone is woken: walking or
     // jumping about never trades it for another.
     if (hint === 1130 && !heard.some(Boolean)) {
-      plate(c, [t('Something stirs in the stone. Rest your light upon it.'), ...lesson], PEOPLE[0].x, 330, hintAlpha, false);
+      plate(c, [t('Something stirs in the stone. Rest your light upon it.'), ...lesson], PEOPLE[0].x, 330, hintAlpha, false, true);
       return;
     }
     const signs = level.signs.filter((sign) => sign.x === hint && sign !== throwing);
     if (!signs.length) return;
     const lines = signs.map((sign) => t((menu.touch && sign.touch) || sign.text));
     if (hint === 1130) lines.push(...lesson);
-    plate(c, lines, hint + 90, Math.max(...signs.map((sign) => sign.y)) + 6, hintAlpha, false);
+    plate(c, lines, hint + 90, Math.max(...signs.map((sign) => sign.y)) + 6, hintAlpha, false, true);
   }
 
   // ---------- Chalk drawings ----------
@@ -1292,6 +1340,8 @@ const waking = (() => {
     // Bare signs keep quiet while she is there: one voice at a time.
     signsShown: () => 1 - presence(),
     get orbless() { return orbless; },
+    // Whether the hero has ever come by the orb: found here, or gone past it.
+    get hasOrb() { return got || found() || objects.furthest() > 0 || savedLevel() > 0; },
     get touring() { return touring(); },
 
     load() {
@@ -1329,6 +1379,7 @@ const waking = (() => {
     },
 
     forget() {
+      got = false;
       try { localStorage.removeItem(FOUND); } catch {}
     },
 
@@ -1347,7 +1398,9 @@ const waking = (() => {
     },
 
     // Level 1 sets its own hints in stone (see hints), in place of bare words.
-    hides() { return active || reading(); },
+    hides() { return active || (!level.relic && !level.testRoom); },
+    // The stone on show, for the dark to draw again over itself.
+    hint: (c) => hints(c),
 
     update() {
       meet();
@@ -1355,7 +1408,7 @@ const waking = (() => {
       peal();
       light();
       forge();
-      if (reading() && !player.dead) steer();
+      if (level.index && !level.relic && !level.testRoom && !player.dead) steer();
       if (!active || player.dead) return;
       // The door gives, and then each of them is heard as they wake.
       if (opened()) {
@@ -1383,6 +1436,7 @@ const waking = (() => {
       if (orbless && Math.hypot(mx - ORB.x, my - ORB.y) < 34) {
         orbless = false;
         foundAt = clock;
+        got = true;
         player.emptyHanded = false;
         input.clear();
         try { localStorage.setItem(FOUND, '1'); } catch {}
@@ -1426,7 +1480,7 @@ const waking = (() => {
 
     over(c, time) {
       firstWord(c, time);
-      if (reading()) hints(c);
+      if (level.index && !level.testRoom) hints(c);
       if (!active) return;
       if (orbless) {
         const y = ORB.y + Math.sin(time * 2) * 3;
@@ -1474,3 +1528,5 @@ const waking = (() => {
   };
 })();
 
+// How the hero is drawn outside the levels: empty-handed until the orb is found.
+const orbInHand = () => (waking.hasOrb ? 'light' : 'none');

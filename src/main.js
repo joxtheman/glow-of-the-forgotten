@@ -314,7 +314,8 @@ function drawDark(camera, up, time) {
   ctx.translate(-camera, up);
   ctx.font = '16px system-ui, sans-serif';
   ctx.fillStyle = 'rgba(228, 221, 201, 0.85)';
-  for (const s of level.signs) ctx.fillText(t((menu.touch && s.touch) || s.text), s.x, s.y);
+  if (waking.hides()) waking.hint(ctx);
+  else for (const s of level.signs) ctx.fillText(t((menu.touch && s.touch) || s.text), s.x, s.y);
   for (const l of enemies.lurkers) {
     if (l.lit) continue;
     ctx.fillStyle = '#ff6a8a';
@@ -548,6 +549,22 @@ function touchRow() {
   return { left: centre / zoom - hudWidth / 2, middle: view.top + middle / zoom };
 }
 
+// Nothing sits on the bar before it means something: the orb badge waits for
+// the orb, the shards for the first one found (or a door asking for them), the
+// runes for the first one won. Each then fades in, and stays.
+const hudSince = {};
+let doorAsked = false;
+
+function withHud(part, wanted, draw) {
+  if (!wanted) return void (hudSince[part] = null);
+  hudSince[part] ??= clock;
+  const all = hudShown;
+  hudShown = all * Math.min(1, (clock - hudSince[part]) / 0.8);
+  const result = draw();
+  hudShown = all;
+  return result;
+}
+
 function drawHud() {
   const bottom = view.top + view.height;
   if (!menu.touch) { hudFit = 1; hudAir = 0; }
@@ -564,7 +581,12 @@ function drawHud() {
   ctx.restore();
 
   if (level.relic) return; // nothing to count there, and no orb in hand
-  const end = haul.draw(drawFragments(left, middle) + 16 * hudFit + hudAir, middle);
+  if (gate.warning > 0) doorAsked = true;
+  const gold = doorAsked || objects.anyFragment() || objects.furthest() > 0;
+  const afterGold = withHud('gold', gold, () => drawFragments(left, middle)) ?? left - 16 * hudFit - hudAir;
+  const runes = LEVELS.some((_, i) => objects.doorOpened(i));
+  const next = afterGold + 16 * hudFit + hudAir;
+  const end = withHud('rune', runes, () => haul.draw(next, middle)) ?? afterGold;
   // On a phone the orb badge closes the row, taking its full width.
   const right = menu.touch ? end + 2 * hudFit + BADGE_REACH * 2 * badgeScale() : view.width - 14;
   // Text does not grow quite evenly with its size, so a row sized from its last
@@ -573,10 +595,12 @@ function drawHud() {
     const measured = (right - left - 4 * hudAir) / hudFit;
     if (measured > hudNatural || measured < hudNatural - 14) hudNatural = measured;
   }
-  ctx.save();
-  ctx.globalAlpha = hudShown;
-  drawOrbSlots(right, middle, clock);
-  ctx.restore();
+  withHud('orb', !waking.orbless, () => {
+    ctx.save();
+    ctx.globalAlpha = hudShown;
+    drawOrbSlots(right, middle, clock);
+    ctx.restore();
+  });
 }
 
 // This level's fragments, found out of those there. Gives back where it ends.
@@ -966,12 +990,58 @@ function drawAim() {
   objects.aimedAt = aim && [aim.point, ...aim.points]; // what a throw would pass
   // The ring replaces the system cursor; without a path the normal one is back.
   canvas.style.cursor = aim ? 'none' : menu.paused ? 'default' : 'crosshair';
+  if (!weighty && !menu.paused && !waking.orbless && !level.relic) {
+    // Under the mouse, where no throw can go: a dim ring, struck through.
+    if (!aim && input.aiming && orb.state === 'held' && !player.dead && orb.why) {
+      drawNoThrow(input.mouse.x + cameraX(), input.mouse.y - Math.round(rise), 0.55);
+    }
+    drawRefusal();
+  }
   if (aim) {
     // Gold when it is a fragment that will fly.
     ctx.fillStyle = weighty ? 'rgba(255, 170, 100, 0.85)' : slotAim === null ? 'rgba(217, 251, 255, 0.7)' : 'rgba(255, 214, 130, 0.95)';
     for (const p of aim.points) ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
     drawAimPoint(aim.point, weighty ? '#ffaa64' : slotAim === null ? '#d9fbff' : '#ffd97a');
   }
+}
+
+function drawNoThrow(x, y, alpha) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.lineCap = 'round';
+  for (const [width, colour] of [[5, 'rgba(10, 14, 28, 0.8)'], [2, '#ffb4a0']]) {
+    ctx.lineWidth = width;
+    ctx.strokeStyle = colour;
+    ctx.beginPath();
+    ctx.arc(x, y, 10, 0, Math.PI * 2);
+    ctx.moveTo(x - 7, y + 7);
+    ctx.lineTo(x + 7, y - 7);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// After a refused throw: the mark, and for a far one how far the arm goes.
+function drawRefusal() {
+  const no = orb.refused;
+  if (!no) return;
+  const age = clock - no.at;
+  if (age < 0 || age > 1.1) return void (orb.refused = null);
+  const alpha = Math.min(1, (1.1 - age) / 0.4);
+  drawNoThrow(no.x, no.y, alpha);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  if (no.why === 'Too far') {
+    const from = orb.origin(), toward = Math.atan2(no.y - from.y, no.x - from.x);
+    ctx.setLineDash([8, 8]);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(217, 251, 255, 0.7)';
+    ctx.beginPath();
+    ctx.arc(from.x, from.y, config.throwRange, toward - 0.45, toward + 0.45);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  ctx.restore();
 }
 
 // The Relic Room, between chapters one and two. It is played like any level,

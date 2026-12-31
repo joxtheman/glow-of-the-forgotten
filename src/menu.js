@@ -334,6 +334,18 @@ const menu = (() => {
   requestAnimationFrame(paintRoadRune);
 
   // The main button says which level it leads to.
+  // Relics and Powers mean nothing before there is an orb, so they are not there.
+  // The first time they are, they come up gently.
+  let unshelved = false;
+  function showShelves() {
+    const none = !waking.hasOrb;
+    for (const id of ['show-relics', 'show-powers']) {
+      $(id).hidden = none;
+      if (!none && unshelved) $(id).classList.add('arrive');
+    }
+    unshelved = none;
+  }
+
   function refresh() {
     const index = level.relic ? level.back : level.index;
     // Once the last level is done there is nothing to continue.
@@ -343,6 +355,7 @@ const menu = (() => {
     drawChapter();
     drawMemories();
     relics.refresh();
+    showShelves();
     if (card === 'menu-tree') powerTree.tell();
   }
 

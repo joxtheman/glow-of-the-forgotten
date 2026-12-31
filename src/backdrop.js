@@ -441,10 +441,11 @@
 
     const s = at.scale;
     const bob = Math.sin(time * 1.7);
-    glow(c, at.x + 18 * s, at.floor - 20 * s, 70 * s, '140, 225, 240', 0.14 + 0.04 * bob);
-    drawFigure(c, at.x, at.floor - 2, { time, scale: s, held: 'light', fine: s * dpr });
+    const held = orbInHand(), lit = held !== 'none';
+    if (lit) glow(c, at.x + 18 * s, at.floor - 20 * s, 70 * s, '140, 225, 240', 0.14 + 0.04 * bob);
+    drawFigure(c, at.x, at.floor - 2, { time, scale: s, held, fine: s * dpr });
 
-    for (let i = 0; i < 3; i++) { // memories circling the orb, never landing
+    for (let i = 0; lit && i < 3; i++) { // memories circling the orb, never landing
       const a = time * 0.45 + (i * TAU) / 3;
       drawDrop(c, at.x + 14 * s + Math.cos(a) * 34 * s, at.floor - 34 * s + Math.sin(a) * 13 * s, 2.6 * s, time, i, { plain: true });
     }

@@ -98,16 +98,17 @@ const orb = {
   // The throw that would reach the mouse, or null if there is none: the mouse is
   // out of range, deep inside a wall, or behind something. No path, no throw.
   aim() {
+    this.why = null; // what stands in the way of a throw, if anything does
     if (!input.mouse) return null;
     const from = this.origin();
     const mouseX = input.mouse.x + cameraX();
     const mouseY = input.mouse.y - Math.round(rise);
-    if (Math.hypot(mouseX - from.x, mouseY - from.y) > config.throwRange) return null;
+    if (Math.hypot(mouseX - from.x, mouseY - from.y) > config.throwRange) return void (this.why = 'Too far');
 
     const point = { x: mouseX, y: mouseY, r: ORB_REST_RADIUS };
     pushOut(point); // the orb can't hover inside a wall or floor
     // Allow a small nudge off a surface, not a jump to somewhere else.
-    if (Math.hypot(point.x - mouseX, point.y - mouseY) > ORB_REST_RADIUS + 4) return null;
+    if (Math.hypot(point.x - mouseX, point.y - mouseY) > ORB_REST_RADIUS + 4) return void (this.why = 'Solid stone');
 
     // Near a plate or a lamp the ring jumps onto it, if a throw can get there.
     const spot = spotNear(point.x, point.y);
@@ -115,6 +116,7 @@ const orb = {
       const velocity = findThrow(from, to);
       if (velocity) return { point: { ...to, r: ORB_REST_RADIUS }, velocity };
     }
+    this.why = 'No way there';
     return null;
   },
 
@@ -153,6 +155,9 @@ const orb = {
         player.facing = Math.sign(aim.velocity.vx) || player.facing;
         // The point to stop at is fixed at the moment of the throw.
         Object.assign(this, this.origin(), aim.velocity, { state: 'flying', goal: aim.point });
+      } else if (throwPressed && !slot && this.why) {
+        // A throw that cannot be made is marked where it was meant to go.
+        this.refused = { x: input.mouse.x + cameraX(), y: input.mouse.y - Math.round(rise), why: this.why, at: clock };
       }
       return;
     }
