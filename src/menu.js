@@ -77,7 +77,7 @@ const menu = (() => {
     // Each once it has been earned in play: the room past chapter one's door,
     // and the story that opens chapter two.
     $('relic-room').hidden = !(chapter === 0 && ceremony.earned());
-    $('trailer').hidden = !(chapter === 1 && opening.watched());
+    $('trailer').hidden = !(chapter === 0 ? intro.watched() : chapter === 1 && opening.watched());
     drawHaul();
     drawTestRow();
   }
@@ -91,7 +91,7 @@ const menu = (() => {
       if (levelsFrom === 'menu-pause') return play();
       return cross(() => begin(i, true));
     }
-    return levelsFrom === 'menu-home' ? cross(() => begin(i)) : askToGo(i);
+    return levelsFrom === 'menu-home' ? cross(() => begin(i), intro.due(i)) : askToGo(i);
   }
 
   function showCard() {
@@ -167,6 +167,7 @@ const menu = (() => {
       objects.unlockAll();
       vault.unlock();
       ceremony.unlock();
+      intro.unlock();
       opening.unlock();
       unlocked = objects.furthest();
       startLevel(level.relic ? level.back : level.index); // its door stands open now
@@ -421,15 +422,16 @@ const menu = (() => {
   // Between the menu and the game the picture dips to night and back, so that
   // neither snaps into the other. The change happens while it is dark.
   let crossing = false;
-  function cross(change) {
+  function cross(change, slow = false) {
     if (crossing) return;
     crossing = true;
+    $('veil').classList.toggle('slow', slow); // into the film: a longer dark
     $('veil').classList.add('dark');
     setTimeout(() => {
       crossing = false;
       change();
-      $('veil').classList.remove('dark');
-    }, 230);
+      $('veil').classList.remove('dark', 'slow');
+    }, slow ? 950 : 230);
   }
 
   function onClick(id, action) {
@@ -441,7 +443,10 @@ const menu = (() => {
 
   // Entering from the main menu always starts the level over; only Resume, in
   // the pause menu, carries on from where the hero was.
-  onClick('play', () => cross(() => begin(level.relic ? level.back : level.index, true)));
+  onClick('play', () => {
+    const i = level.relic ? level.back : level.index;
+    cross(() => begin(i, true), intro.due(i));
+  });
   onClick('show-how', () => {
     show('menu-how');
     drawHow();
@@ -549,7 +554,7 @@ const menu = (() => {
     play();
     enterRelicRoom('menu');
   }
-  onClick('trailer', () => opening.replay());
+  onClick('trailer', () => (chapter ? opening : intro).replay()); // the story of the page in view
   onClick('relic-room', () => {
     if (levelsFrom === 'menu-home') return cross(enterRoom);
     goingTo = 'room';
@@ -581,7 +586,7 @@ const menu = (() => {
   // Everything that was earned or seen. Language, sound and the hidden-HUD
   // choice are how someone likes to play, and stay.
   const progressKeys = () => [SAVE_KEY, UNLOCK_KEY, FRAGMENT_KEY, ENDING_KEY, DOOR_KEY, SLOT_KEY, VAULT_SAVE,
-    'orbbound-spot', 'orbbound-road', 'orbbound-opening', 'orbbound-relics', 'glow-found-orb'];
+    'orbbound-spot', 'orbbound-road', 'orbbound-opening', 'orbbound-relics', 'glow-found-orb', 'glow-intro'];
   onClick('erase', () => show('menu-erase'));
   onClick('erase-keep', () => show('menu-settings'));
   // Erasing takes a held press, so that no single slip can do it.
@@ -651,7 +656,7 @@ const menu = (() => {
   i18n.apply();
   sound.label();
   window.addEventListener('keydown', (e) => {
-    if (e.code !== 'Escape' || e.repeat || crossing || ceremony.active || opening.active || awakening.active) return;
+    if (e.code !== 'Escape' || e.repeat || crossing || ceremony.active || intro.active || opening.active || awakening.active) return;
     if (!open) show('menu-pause');
     else if (card === 'menu-pause') play();
     else if (card === 'menu-leave') show('menu-pause');
@@ -668,7 +673,7 @@ const menu = (() => {
   // Looking away pauses the game: another window or tab, the phone's home
   // screen, a call. Coming back, it waits on Resume.
   function away() {
-    if (!open && !ceremony.active && !opening.active && !awakening.active) show('menu-pause');
+    if (!open && !ceremony.active && !intro.active && !opening.active && !awakening.active) show('menu-pause');
   }
   window.addEventListener('blur', away);
   window.addEventListener('pagehide', away);
@@ -683,7 +688,7 @@ const menu = (() => {
     complete,
     refresh,
     home: () => show('menu-home'),
-    get paused() { return open || ceremony.active || opening.active || awakening.active || (isTouch() && portrait.matches); },
+    get paused() { return open || ceremony.active || intro.active || opening.active || awakening.active || (isTouch() && portrait.matches); },
     get touch() { return isTouch(); },
   };
 })();

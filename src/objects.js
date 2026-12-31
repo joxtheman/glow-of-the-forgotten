@@ -696,7 +696,7 @@ const objects = {
   // once more, so start empty too) or, with no index, in all.
   resetFragments(from = 0) {
     if (from < 10) ceremony.forget(), opening.forget(); // the relic of a chapter being redone
-    if (from === 0) waking.forget(); // the orb waits to be found again
+    if (from === 0) waking.forget(), intro.forget(); // the orb waits to be found again
     vault.forget(); // its shrines stand in levels that are being shut or redone
     this.flights = [];
     for (let i = from; i < LEVELS.length; i++) {
