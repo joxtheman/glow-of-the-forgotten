@@ -13,6 +13,10 @@ const ORB_TALES = [
   'It brings back what the world forgot. It has not woken yet.',
   'An ember with the weight of mountains. It breaks what light cannot.',
 ];
+// Until the ten runes of chapter I forge it, the Ember Orb sleeps as the Memory
+// Orb does: no fire, and nothing named as the next to win.
+const EMBER_UNFORGED = 'An ember with the weight of mountains. Ten runes will forge it.';
+const sleeps = (i) => i === 1 || (i === 2 && !ceremony.earned());
 const AT_ORB = 6;      // the place of the orb itself on a limb
 const ORB_ALONG = 0.2; // how far out along its limb the orb sits
 
@@ -234,7 +238,7 @@ const powerTree = {
   // or -1 where there is none to name yet.
   nextOn(i) {
     const n = BRANCHES[i].powers.findIndex((p) => !vault.has(p)), id = BRANCHES[i].powers[n];
-    return i !== 1 && id && !POWER_INFO[id].later ? n : -1;
+    return !sleeps(i) && id && !POWER_INFO[id].later ? n : -1;
   },
 
   // Only what has been won, and the one to be won next, shows itself. Everything
@@ -282,7 +286,7 @@ const powerTree = {
       const known = branch.powers.filter(Boolean), owned = known.filter((p) => vault.has(p)).length;
       words = [
         make('h3', t(branch.orb)),
-        make('p', t(ORB_TALES[i])),
+        make('p', t(i === 2 && sleeps(i) ? EMBER_UNFORGED : ORB_TALES[i])),
         ...(known.length ? [make('p', t('{n} of {total} powers awakened', { n: owned, total: known.length }), 'owned')] : []),
       ];
     } else {
@@ -531,7 +535,7 @@ const powerTree = {
   orb(c, limb, i, time) {
     const { rgb, powers } = BRANCHES[i], { x } = limb.orb;
     const y = limb.orb.y + Math.sin(time * 1.1 + i * 2) * 0.6;
-    const woken = powers.some((id) => id && vault.has(id)), asleep = i === 1;
+    const asleep = sleeps(i), woken = !asleep && powers.some((id) => id && vault.has(id));
     const chosen = this.chosen[0] === i && this.chosen[1] === AT_ORB;
     const r = 6.6;
     glowAt(c, x, y, r * (3 + 0.25 * Math.sin(time * 2 + i)), rgb, asleep ? 0.35 : woken ? 0.75 : 0.5);
@@ -551,11 +555,11 @@ const powerTree = {
       c.restore();
     }
     const ball = c.createRadialGradient(x - r * 0.3, y - r * 0.35, 0, x, y, r);
-    const [shine, body, edge] = [['#ffffff', '#9fe8ff', '#1c4e88'], ['#d9c4ff', '#4a3588', '#140f34'], ['#ffd9a0', '#d2571f', '#3a0f10']][i];
+    const [shine, body, edge] = [['#ffffff', '#9fe8ff', '#1c4e88'], ['#d9c4ff', '#4a3588', '#140f34'], ['#e0b59a', '#6e3526', '#210c10']][i];
     ball.addColorStop(0, shine);
     ball.addColorStop(0.45, body);
     ball.addColorStop(1, edge);
-    if (i === 2) { // the Ember Orb burns here just as it does in the hand
+    if (i === 2 && !asleep) { // the Ember Orb burns here just as it does in the hand
       drawEmberOrb(c, x, y, r * 0.95, time);
     } else {
     c.fillStyle = ball;
@@ -565,7 +569,7 @@ const powerTree = {
     c.save();
     c.clip();
     c.lineWidth = 0.55; // something turning inside
-      c.strokeStyle = asleep ? 'rgba(200, 170, 255, 0.45)' : 'rgba(255, 255, 255, 0.75)';
+      c.strokeStyle = asleep ? `rgba(${rgb}, 0.45)` : 'rgba(255, 255, 255, 0.75)';
       for (let n = 0; n < 3; n++) {
         const a = time * (asleep ? 0.35 : 0.9) + n * 2.1;
         c.beginPath();

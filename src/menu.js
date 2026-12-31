@@ -566,21 +566,6 @@ const menu = (() => {
   onClick('done-quit', () => cross(() => show('menu-home')));
   onClick('mute', () => sound.toggleMute());
 
-  // Where a button was pressed, its ring of light starts.
-  $('menu').addEventListener('pointerdown', (e) => {
-    const pressed = e.target.closest('button:not(.lamp):not(:disabled)');
-    if (!pressed) return;
-    const box = pressed.getBoundingClientRect(), k = pressed.offsetWidth / box.width || 1;
-    pressed.style.setProperty('--x', (e.clientX - box.left) * k + 'px');
-    pressed.style.setProperty('--y', (e.clientY - box.top) * k + 'px');
-    pressed.classList.remove('struck');
-    void pressed.offsetWidth; // so that a second press starts it again
-    pressed.classList.add('struck');
-  });
-  $('menu').addEventListener('animationend', (e) => {
-    if (e.animationName === 'menu-ring') e.target.classList.remove('struck');
-  });
-
   // Settings opens from the main menu and from a pause, and goes back there.
   let settingsFrom = 'menu-home';
   onClick('open-settings', () => {

@@ -47,6 +47,7 @@ const i18n = (() => {
     '{n} of {total} powers awakened': 'Probuđeno moći: {n} od {total}',
     'The first light. It opens, shows and shields.': 'Prva svetlost. Ona otvara, otkriva i štiti.',
     'It brings back what the world forgot. It has not woken yet.': 'Vraća ono što je svet zaboravio. Još se nije probudila.',
+    'An ember with the weight of mountains. Ten runes will forge it.': 'Žar težak kao planina. Iskovaće ga deset runa.',
     'An ember with the weight of mountains. It breaks what light cannot.': 'Žar težak kao planina. Lomi ono što svetlost ne može.',
     'Lasting Light': 'Svetlost koja traje',
     'Warm Light': 'Topla svetlost',

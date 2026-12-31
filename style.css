@@ -778,20 +778,22 @@ body.touch .card#menu-lock { align-self: flex-start; margin-top: 0; margin-botto
 #menu.scenic #menu-relics.card.panel { box-shadow: 0 0 40px rgba(95, 196, 200, 0.25), 0 0 0 200vmax rgba(8, 11, 24, 0.66); }
 
 /* Lantern light on the menus: a button warms when pointed at or pressed, the
-   main menu's Play breathes, and a press sends a ring across it.
+   main menu's Play breathes. A finger has no pointing, so on a phone the glow
+   lasts only as long as the press and never stays on a tapped button.
    The relics, the lamps of the road and the power tree keep their own. */
-@property --ripple { syntax: '<length>'; inherits: false; initial-value: 0px; }
 .card:where(:not(#menu-relics, #menu-tree)) button:where(:not(#show-relics, #show-powers, .lamp)) { transition: box-shadow 0.25s, border-color 0.25s, filter 0.25s, transform 0.15s; }
-#menu .card:where(:not(#menu-relics, #menu-tree)) button:where(:not(#show-relics, #show-powers, .lamp)):not(:disabled):is(:hover, :focus-visible, :active),
-#menu.scenic .card:where(:not(#menu-relics, #menu-tree)) button:where(:not(#show-relics, #show-powers, .lamp)):not(:disabled):is(:hover, :focus-visible, :active) {
+#menu .card:where(:not(#menu-relics, #menu-tree)) button:where(:not(#show-relics, #show-powers, .lamp)):not(:disabled):is(:focus-visible, :active),
+#menu.scenic .card:where(:not(#menu-relics, #menu-tree)) button:where(:not(#show-relics, #show-powers, .lamp)):not(:disabled):is(:focus-visible, :active) {
   animation: none; border-color: #ffd98a; filter: brightness(1.12);
   box-shadow: 0 0 16px 2px rgba(255, 196, 100, 0.55), inset 0 0 14px rgba(255, 196, 100, 0.28); }
+@media (hover: hover) {
+  #menu .card:where(:not(#menu-relics, #menu-tree)) button:where(:not(#show-relics, #show-powers, .lamp)):not(:disabled):hover,
+  #menu.scenic .card:where(:not(#menu-relics, #menu-tree)) button:where(:not(#show-relics, #show-powers, .lamp)):not(:disabled):hover {
+  animation: none; border-color: #ffd98a; filter: brightness(1.12);
+  box-shadow: 0 0 16px 2px rgba(255, 196, 100, 0.55), inset 0 0 14px rgba(255, 196, 100, 0.28); }
+}
 #menu #play { animation: menu-breathe 2.8s ease-in-out infinite; }
 @keyframes menu-breathe { 0%, 100% { box-shadow: 0 0 6px rgba(255, 200, 110, 0.25); } 50% { box-shadow: 0 0 20px 3px rgba(255, 200, 110, 0.55); } }
-#menu .card button.struck:not(#erase-hold) {
-  animation: menu-ring 0.55s ease-out;
-  background-image: radial-gradient(circle at var(--x) var(--y), transparent calc(var(--ripple) - 16px), rgba(255, 226, 150, 0.8) calc(var(--ripple) - 6px), transparent var(--ripple)); }
-@keyframes menu-ring { from { --ripple: 0px; } to { --ripple: 320px; } }
 /* A menu opening fades in whole, its dimming with it, and nothing moves. So
    does the main menu each time it is come back to, over its steady scene.
    So does whatever opens from the main menu or a pause. From one panel to the next there
@@ -799,5 +801,37 @@ body.touch .card#menu-lock { align-self: flex-start; margin-top: 0; margin-botto
 #menu:not([hidden]), #menu #menu-home:not([hidden]), #menu .card.fades:not([hidden]) { animation: menu-fade 0.16s ease-out; }
 @keyframes menu-fade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  #menu:not([hidden]), #menu #menu-home:not([hidden]), #menu .card.fades:not([hidden]), #menu #play, #menu .card button.struck:not(#erase-hold) { animation: none; }
+  #menu:not([hidden]), #menu #menu-home:not([hidden]), #menu .card.fades:not([hidden]), #menu #play { animation: none; }
+}
+/* The older lift and shadow on a pointed-at button would stick after a tap too. */
+@media (hover: none) {
+  #menu .card:where(:not(#menu-relics, #menu-tree)) button:where(:not(#show-relics, #show-powers, .lamp)):not(#erase-hold):hover:not(:active):not(:focus-visible) {
+    transform: none; box-shadow: none; }
+  #menu .card:where(:not(#menu-relics, #menu-tree)) button:where(:not(#show-relics, #show-powers, .lamp)):not(.primary):not([aria-pressed="true"]):not(#erase-hold):hover:not(:active):not(:focus-visible) {
+    border-color: var(--bronze); }
+}
+
+/* Settings on a phone held sideways: little height and much width, so two
+   columns, taller things to tap, and Erase progress well away from Back. */
+@media (max-height: 430px) and (min-width: 600px) {
+  #menu #menu-settings.card.panel:not([hidden]) { width: min(760px, 92vw); max-width: none; box-sizing: border-box; padding: 12px 28px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto repeat(3, 46px) auto; gap: 8px 40px; font-size: 15px; }
+  #menu #menu-settings.card.panel h2 { grid-area: 1 / 1 / 2 / -1; margin: 0; font-size: 23px; }
+  #menu #menu-settings .setting { min-height: 46px; margin: 0; gap: 10px; }
+  #menu #menu-settings .setting > span { width: 92px; }
+  #menu #menu-settings div.setting:has(#sound-on) { grid-area: 2 / 1; }
+  #menu #menu-settings label.setting:has(#volume-air) { grid-area: 3 / 1; }
+  #menu #menu-settings label.setting:has(#volume-effects) { grid-area: 4 / 1; }
+  #menu #menu-settings #full-setting { grid-area: 2 / 2; }
+  #menu #menu-settings div.setting:has([data-lang]) { grid-area: 3 / 2; }
+  /* With no full screen to offer, as on an iPhone, Language moves up. */
+  #menu #menu-settings:has(#full-setting[hidden]) div.setting:has([data-lang]) { grid-area: 2 / 2; }
+  #menu #menu-settings input[type="range"] { height: 40px; }
+  #menu .card#menu-settings .pair button { width: 100px; padding: 9px 0; font-size: 15px; }
+  #menu .card#menu-settings #settings-back { grid-area: 5 / 1 / 6 / -1; justify-self: center; width: 230px; margin: 4px 0 0; padding: 10px 0; font-size: 17px; }
+  #menu .card#menu-settings #erase { grid-area: 5 / 2; justify-self: end; align-self: end; width: auto; margin: 0; padding: 6px 12px; font-size: 12px; }
+}
+@media (max-height: 430px) and (min-width: 600px) and (max-width: 780px) {
+  #menu #menu-settings.card.panel:not([hidden]) { padding: 10px 18px; column-gap: 22px; }
+  #menu #menu-settings .setting > span { width: 80px; font-size: 13px; }
+  #menu .card#menu-settings .pair button { width: 78px; font-size: 13px; }
 }
