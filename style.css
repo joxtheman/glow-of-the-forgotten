@@ -776,3 +776,28 @@ body.touch .card#menu-lock { align-self: flex-start; margin-top: 0; margin-botto
 /* Any panel over the title's scene darkens it, as a pause darkens the level. */
 #menu.scenic .card.panel:not(#menu-relics) { box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5), 0 0 0 200vmax rgba(8, 11, 24, 0.66); }
 #menu.scenic #menu-relics.card.panel { box-shadow: 0 0 40px rgba(95, 196, 200, 0.25), 0 0 0 200vmax rgba(8, 11, 24, 0.66); }
+
+/* Lantern light on the menus: a button warms when pointed at or pressed, the
+   main menu's Play breathes, and a press sends a ring across it.
+   The relics, the lamps of the road and the power tree keep their own. */
+@property --ripple { syntax: '<length>'; inherits: false; initial-value: 0px; }
+.card:where(:not(#menu-relics, #menu-tree)) button:where(:not(#show-relics, #show-powers, .lamp)) { transition: box-shadow 0.25s, border-color 0.25s, filter 0.25s, transform 0.15s; }
+#menu .card:where(:not(#menu-relics, #menu-tree)) button:where(:not(#show-relics, #show-powers, .lamp)):not(:disabled):is(:hover, :focus-visible, :active),
+#menu.scenic .card:where(:not(#menu-relics, #menu-tree)) button:where(:not(#show-relics, #show-powers, .lamp)):not(:disabled):is(:hover, :focus-visible, :active) {
+  animation: none; border-color: #ffd98a; filter: brightness(1.12);
+  box-shadow: 0 0 16px 2px rgba(255, 196, 100, 0.55), inset 0 0 14px rgba(255, 196, 100, 0.28); }
+#menu #play { animation: menu-breathe 2.8s ease-in-out infinite; }
+@keyframes menu-breathe { 0%, 100% { box-shadow: 0 0 6px rgba(255, 200, 110, 0.25); } 50% { box-shadow: 0 0 20px 3px rgba(255, 200, 110, 0.55); } }
+#menu .card button.struck:not(#erase-hold) {
+  animation: menu-ring 0.55s ease-out;
+  background-image: radial-gradient(circle at var(--x) var(--y), transparent calc(var(--ripple) - 16px), rgba(255, 226, 150, 0.8) calc(var(--ripple) - 6px), transparent var(--ripple)); }
+@keyframes menu-ring { from { --ripple: 0px; } to { --ripple: 320px; } }
+/* A menu opening fades in whole, its dimming with it, and nothing moves. So
+   does the main menu each time it is come back to, over its steady scene.
+   So does whatever opens from the main menu or a pause. From one panel to the next there
+   is no animation at all. */
+#menu:not([hidden]), #menu #menu-home:not([hidden]), #menu .card.fades:not([hidden]) { animation: menu-fade 0.16s ease-out; }
+@keyframes menu-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  #menu:not([hidden]), #menu #menu-home:not([hidden]), #menu .card.fades:not([hidden]), #menu #play, #menu .card button.struck:not(#erase-hold) { animation: none; }
+}
