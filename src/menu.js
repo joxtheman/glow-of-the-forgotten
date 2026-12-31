@@ -239,6 +239,18 @@ const menu = (() => {
   // chapter to a page like the level map.
   let memoriesFrom = 'menu-home';
   let memoryChapter = 0;
+  // A colour for each level, so a place is known again at a glance.
+  const MEMORY_COLOURS = ['176, 186, 214', '170, 140, 235', '110, 205, 180', '235, 150, 140', '255, 150, 90',
+    '110, 180, 235', '170, 225, 255', '205, 165, 135', '222, 192, 110', '150, 150, 178',
+    '90, 195, 170', '212, 160, 100', '188, 200, 120', '100, 170, 222', '200, 125, 200'];
+  const LIT = '#ffd98a', UNLIT = '#5d6282';
+  const doorIcon = (open) => `<svg viewBox="0 0 24 24" fill="none" stroke="${open ? LIT : UNLIT}" stroke-width="1.6" stroke-linejoin="round">
+    <path d="M5 22V10a7 7 0 0 1 14 0v12M3 22h18"/><path d="M12 9l2.2 3.2L12 15.4 9.8 12.2z" fill="${open ? LIT : 'none'}"/></svg>`;
+  const shardIcon = (found) => `<svg viewBox="0 0 24 24" stroke-width="1.3" stroke-linejoin="round">${[[12, 6], [6, 16], [18, 16]]
+    .map(([x, y], i) => `<path d="M${x} ${y - 5}l3.6 5-3.6 5-3.6-5z" fill="${i < found ? LIT : 'none'}" stroke="${i < found ? LIT : UNLIT}"/>`)
+    .join('')}</svg>`;
+  const orbIcon = (colour) => `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="${colour}" opacity="0.22"/>
+    <circle cx="12" cy="12" r="6" fill="${colour}"/><circle cx="10" cy="10" r="2.2" fill="#fff" opacity="0.85"/></svg>`;
   function drawMemories() {
     const make = (tag, text, className = '') => {
       const el = document.createElement(tag);
@@ -251,36 +263,46 @@ const menu = (() => {
     $('memory-chapter-name').textContent = t((unlocked >= start && CHAPTER_NAMES[memoryChapter]) || 'Still forgotten');
     $('memory-prev').disabled = memoryChapter === 0;
     $('memory-next').disabled = memoryChapter === CHAPTERS - 1;
-    const entries = LEVELS.slice(start, start + PER_CHAPTER).map((data, at) => {
+    // Only the places the player has been; the rest is one line at the end.
+    const entries = LEVELS.slice(start, start + PER_CHAPTER).flatMap((data, at) => {
       const i = start + at;
-      const entry = document.createElement('section');
-      const number = t('Level {n}', { n: i + 1 });
       const { found, total } = objects.fragmentCount(i);
-      const heading = make('h3', i <= unlocked ? number + ' · ' + t(data.name) : number);
-      // Every fragment of the level found: a gold badge to show for it.
-      if (total && found === total) heading.append(make('span', found + ' / ' + total + (objects.doorOpened(i) ? ' ✓' : ''), 'badge'));
+      const open = objects.hasEnding(i);
+      if (i > unlocked && !found && !open) return [];
+      const entry = document.createElement('section');
+      entry.style.setProperty('--c', MEMORY_COLOURS[i] || MEMORY_COLOURS[0]);
+      const heading = make('h3', '');
+      heading.append(make('small', t('Level {n}', { n: i + 1 })), make('b', t(data.name)));
       entry.append(heading);
-      entry.append(objects.hasEnding(i)
-        ? make('p', t(data.memory.text))
-        : make('p', t('Still forgotten'), 'forgotten'));
+      // Where each memory comes from: its picture, a name, and the words.
+      const row = (icon, label, text, lost) => {
+        const line = make('div', '', lost ? 'memory lost' : 'memory');
+        const picture = make('span', '', 'memory-icon');
+        picture.innerHTML = icon;
+        const words = make('div', '');
+        words.append(make('small', label), make('p', text));
+        line.append(picture, words);
+        entry.append(line);
+      };
+      row(doorIcon(open), t('The door'), open ? t(data.memory.text) : t('Still shut'), !open);
       if (total) {
-        entry.append(found === total
-          ? make('p', '◆ ' + t(data.fragments.text), 'whole')
-          : make('p', '◆ ' + t('Still forgotten') + ' · ' + found + ' / ' + total, 'forgotten'));
+        const whole = found === total;
+        row(shardIcon(found, total), t('Three shards · {found} / {total}', { found, total }),
+          whole ? t(data.fragments.text) : t('Not yet whole'), !whole);
       }
-      // What a shrine gave.
+      // What a shrine told, once it has been used. The power itself is on the
+      // Powers tree; here it is one more memory.
       for (const s of SHRINES) {
         if (i !== s.level || !vault.hasShrine(s.power)) continue;
-        const card = make('div', '', shrine.ember(s) ? 'upgrade ember' : 'upgrade');
-        const words = make('div', '');
-        words.append(make('strong', '◆ ' + t(s.title)), make('small', t('From a memory shrine')), make('p', t(s.story)));
-        card.append(make('span', '', 'upgrade-orb'), words);
-        entry.append(card);
+        row(orbIcon(shrine.ember(s) ? '#f07a30' : '#8fe3e8'), t('The shrine · {power}', { power: t(s.title) }), t(s.story), false);
       }
-      return entry;
+      return [entry];
     });
-    // A chapter with no levels yet has nothing to recall.
-    $('memories').replaceChildren(...(entries.length ? entries : [make('p', t('Still forgotten'), 'forgotten')]));
+    // A chapter not yet reached, or not yet made, has nothing to recall.
+    if (entries.length < PER_CHAPTER) {
+      entries.push(make('p', t(entries.length ? 'The rest is still forgotten.' : 'Still forgotten'), 'memory-rest'));
+    }
+    $('memories').replaceChildren(...entries);
   }
 
   // What the paused level holds: its memory fragments, and the rune of its door.

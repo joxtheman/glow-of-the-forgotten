@@ -136,18 +136,22 @@ body.clean:has(#menu[hidden]) .help { opacity: 0; }
 /* The Memories journal. It scrolls when it is taller than the screen. */
 body.touch #menu-memories { box-sizing: border-box; width: 76vw; max-width: 640px; }
 #memories { min-width: 280px; max-height: calc(100vh - 215px); overflow-y: auto; text-align: left; scrollbar-width: thin; scrollbar-color: #5d7890 transparent; }
-#memories section { padding: 8px 4px; border-top: 1px solid rgba(143, 180, 205, 0.25); }
-#memories h3 { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 4px; font-size: 14px; color: #8fe3e8; }
-#memories h3 .badge { flex: none; margin-right: 6px; padding: 1px 10px; border: 1.5px solid #ffd682; border-radius: 8px; background: rgba(10, 13, 30, 0.92); color: #ffe3a3; font-size: 14px; font-weight: 700; box-shadow: 0 0 9px rgba(255, 214, 130, 0.55); }
-#memories h3 .badge::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 8px; background: linear-gradient(90deg, #fff0c4 50%, #f0b95a 50%); transform: rotate(45deg); }
-#memories p { margin: 3px 0; font: italic 16px/1.4 Georgia, serif; color: #ffe3a3; }
-#memories p.whole { color: #dccdff; }
-#memories p.forgotten { color: #7d8aa0; }
+#memories section { position: relative; margin: 0 4px 12px 0; padding: 12px 14px 14px 20px; border: 1px solid rgba(255, 255, 255, 0.07); border-radius: 12px; background: linear-gradient(100deg, rgba(var(--c), 0.16), rgba(var(--c), 0.02) 70%); }
+#memories section::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 3px; background: rgb(var(--c)); box-shadow: 0 0 10px rgba(var(--c), 0.8); }
+#memories h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 0; font-family: Georgia, serif; }
+#memories h3 small { color: rgb(var(--c)); font: 700 11px system-ui, sans-serif; letter-spacing: 2px; text-transform: uppercase; }
+#memories h3 b { color: #f4ead2; font-weight: 400; font-size: 18px; }
+#memories .memory { display: grid; grid-template-columns: 30px 1fr; gap: 8px; margin-top: 10px; }
+#memories .memory-icon svg { width: 26px; height: 26px; margin-top: 2px; }
+#memories .memory small { display: block; font: 700 11px system-ui, sans-serif; letter-spacing: 1.5px; text-transform: uppercase; color: #a9a4c4; }
+#memories p { margin: 2px 0 0; font: italic 16px/1.4 Georgia, serif; color: #f1ecff; }
+#memories .lost p, #memories p.memory-rest { color: #7f84a0; }
+#memories p.memory-rest { margin: 18px 0 8px; text-align: center; }
 .upgrade { display: flex; align-items: flex-start; gap: 12px; margin: 9px 6px 3px 0; padding: 10px 12px; border: 1.5px solid #ffd682; border-radius: 12px; background: linear-gradient(135deg, rgba(255, 196, 90, 0.2), rgba(10, 13, 30, 0.85) 70%); box-shadow: 0 0 12px rgba(255, 214, 130, 0.35); }
 .upgrade-orb { flex: none; width: 24px; height: 24px; margin: 4px 2px 0; border-radius: 50%; background: radial-gradient(circle at 36% 34%, #fff6d0, #ecc46c 55%, #d99a35); box-shadow: 0 0 0 5px rgba(255, 214, 130, 0.18), 0 0 16px 4px rgba(255, 214, 130, 0.65); }
 .upgrade strong { display: block; font-size: 15px; color: #ffe3a3; }
 .upgrade small { display: block; margin-bottom: 3px; font-size: 12px; color: #c9b88e; }
-#memories .upgrade p, #relic-info .upgrade p { margin: 0; color: #f4ead2; }
+#relic-info .upgrade p { margin: 0; color: #f4ead2; }
 
 /* Small on phones, so they do not crowd the fragment count. The tap area
    reaches further than the button looks. */
@@ -212,6 +216,10 @@ body.touch #open-menu span { width: 3px; height: 10px; }
   #menu-memories .chapter button { width: 34px; height: 34px; }
   #menu-memories .chapter h2 { font-size: 20px; }
   #memories { max-height: calc(100vh - 160px); }
+  #memories section { margin-bottom: 8px; padding: 8px 10px 10px 16px; }
+  #memories .memory { margin-top: 6px; }
+  #memories p { font-size: 14px; }
+  #memories h3 b { font-size: 15px; }
   .card #memories-back { margin-top: 6px; padding-top: 7px; padding-bottom: 7px; }
 }
 
@@ -392,9 +400,8 @@ body.two-orbs.orb-away #touch #touch-recall { display: block; }
 .card.panel:where(:not(#menu-relics)) > h2::after {
   content: ''; display: block; width: 130px; height: 1px; margin: 6px auto 0;
   background: linear-gradient(90deg, transparent, #d9b26a, transparent); }
-.card.panel:where(:not(#menu-relics)) .chapter p, #menu-how th, #memories h3 { color: #d9b26a; }
+.card.panel:where(:not(#menu-relics)) .chapter p, #menu-how th { color: #d9b26a; }
 #memories { scrollbar-color: #7a5c33 transparent; }
-#memories section { border-top-color: rgba(217, 178, 106, 0.3); }
 
 /* Chapter arrows: small medallions */
 .card .chapter button { border-radius: 50%; }
@@ -710,8 +717,10 @@ body.touch .card#menu-lock { align-self: flex-start; margin-top: 0; margin-botto
 .card:where(:not(#menu-relics)) #levels .lamp:focus-visible { outline: 2px solid #ffe3a3; }
 .card #levels-back { position: absolute; left: 380px; top: 488px; width: 200px; margin: 0; padding: 9px; }
 .card #relic-room, .card #trailer { position: absolute; margin: 0; width: 140px; padding: 7px 0; font-size: 15px; color: #ffe3a3; }
-.card #relic-room { left: 16px; top: 92px; }
-.card #trailer { left: 610px; top: 490px; }
+.card #relic-room { left: 24px; top: 112px; }
+/* The chapter's film, under its rune counter: a pill with a play mark. */
+.card #trailer { left: 24px; top: 68px; display: flex; align-items: center; justify-content: center; gap: 8px; width: auto; min-width: 0; min-height: 0; padding: 6px 16px 6px 12px; border-radius: 999px; }
+.card #trailer::before { content: ""; border-left: 10px solid currentColor; border-top: 6px solid transparent; border-bottom: 6px solid transparent; }
 .card #relic-room[hidden], .card #trailer[hidden] { display: none; }
 /* A small screen shrinks the stage, so its words are set larger on it. */
 #road-stage.small #road-card { top: 80px; height: 84px; left: 160px; width: 640px; }
@@ -721,8 +730,8 @@ body.touch .card#menu-lock { align-self: flex-start; margin-top: 0; margin-botto
 .card #road-stage.small #road-play { width: 170px; padding: 15px 0; font-size: 24px; }
 .card #road-stage.small #levels-back { top: 470px; padding: 10px; font-size: 24px; }
 .card #road-stage.small #relic-room, .card #road-stage.small #trailer { width: 136px; padding: 10px 0; font-size: 20px; }
-.card #road-stage.small #relic-room { left: 14px; }
-.card #road-stage.small #trailer { top: 472px; left: 600px; width: 170px; }
+.card #road-stage.small #relic-room { left: 10px; top: 126px; min-width: 0; min-height: 0; width: 112px; padding: 5px 0; font-size: 17px; line-height: 1.15; white-space: normal; }
+.card #road-stage.small #trailer { width: auto; padding: 8px 18px 8px 14px; }
 .card #road-stage.small .chapter button { width: 60px; height: 60px; font-size: 34px; }
 #road-stage.small #haul { transform: scale(1.4); transform-origin: left top; }
 

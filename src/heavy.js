@@ -30,12 +30,15 @@ const heavy = {
   // The throw toward the mouse. It reaches that point and carries on falling.
   aim() {
     if (!input.mouse) return null;
-    const from = orb.origin();
     let x = input.mouse.x + cameraX(), y = input.mouse.y - Math.round(rise);
+    const from = orb.start(x);
     const far = Math.hypot(x - from.x, y - from.y);
     const more = vault.has('longArm') ? HEAVY_FARTHER : 0;
     const range = HEAVY_RANGE + more, strongest = HEAVY_SPEED + more * 2;
-    if (far > range) {
+    // Aimed right at a plate a little past the usual reach, it still goes there.
+    const onPlate = level.switches.some(([sx, sy, sw]) => Math.abs(x - (sx + sw / 2)) < sw / 2 + 34
+      && Math.abs(y - sy) < 44 && Math.hypot(sx + sw / 2 - from.x, sy - 4 - from.y) <= range + 90);
+    if (far > range && !onPlate) {
       x = from.x + (x - from.x) * range / far;
       y = from.y + (y - from.y) * range / far;
     }
@@ -48,14 +51,14 @@ const heavy = {
     let vx = dx / time, vy = dy / time - (HEAVY_GRAVITY * (time + STEP)) / 2;
     const speed = Math.hypot(vx, vy);
     if (speed > strongest) { vx *= strongest / speed; vy *= strongest / speed; }
-    return { vx, vy };
+    return { velocity: { vx, vy }, from };
   },
 
   // The dots of the arc, and where it will come down.
   preview() {
-    const velocity = this.aim();
-    if (!velocity) return null;
-    const ghost = { r: ORB_FLY_RADIUS, ...orb.origin(), ...velocity };
+    const aim = this.aim();
+    if (!aim) return null;
+    const ghost = { r: ORB_FLY_RADIUS, ...aim.from, ...aim.velocity };
     const points = [], through = []; // the floors the upgraded orb will break
     for (let i = 1; i <= 360; i++) {
       const { floor, speed } = heavyStep(ghost, STEP, through);
@@ -102,10 +105,10 @@ const heavy = {
       return;
     }
     if (this.state === 'held') {
-      const velocity = throwPressed && this.aim();
-      if (velocity) {
-        player.facing = Math.sign(velocity.vx) || player.facing;
-        Object.assign(this, orb.origin(), velocity, { state: 'flying', spent: false });
+      const aim = throwPressed && this.aim();
+      if (aim) {
+        player.facing = Math.sign(aim.velocity.vx) || player.facing;
+        Object.assign(this, aim.from, aim.velocity, { state: 'flying', spent: false });
         this.throws++;
         sound.play('throw');
       }

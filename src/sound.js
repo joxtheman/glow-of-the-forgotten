@@ -532,35 +532,6 @@ const sound = (() => {
     page(c, d) {
       hiss(c, d, 4200, 1400, 0, 0.16, 0.3);
     },
-    // A page turning, for the reading lamps. Paper is not a hiss: it is many
-    // small uneven crackles as the leaf bends, then a soft flap as it lands.
-    leaf(c, d) {
-      const rate = c.sampleRate, length = 0.62;
-      const buffer = c.createBuffer(1, Math.ceil(rate * length), rate);
-      const data = buffer.getChannelData(0);
-      const bump = (t, from, to) => (t < from || t > to ? 0 : Math.sin(Math.PI * (t - from) / (to - from)) ** 2);
-      let grain = 0, left = 0, soft = 0;
-      for (let k = 0; k < data.length; k++) {
-        const t = k / rate, white = Math.random() * 2 - 1;
-        if (--left <= 0) { // a new crinkle every few thousandths of a second
-          left = Math.floor(rate * (0.0015 + Math.random() * 0.007));
-          grain = Math.random() ** 3;
-        }
-        soft += (white - soft) * 0.09; // the low body of the flap
-        const lift = bump(t, 0, 0.17) * 0.55, over = bump(t, 0.13, 0.45), flap = bump(t, 0.43, 0.5);
-        data[k] = white * grain * (lift + over) + soft * flap * 2.6 + white * flap * 0.18;
-      }
-      const source = c.createBufferSource();
-      source.buffer = buffer;
-      const thin = c.createBiquadFilter(), dull = c.createBiquadFilter(), gain = c.createGain();
-      thin.type = 'highpass';
-      thin.frequency.value = 450;
-      dull.type = 'lowpass';
-      dull.frequency.value = 6500;
-      gain.gain.value = 0.55;
-      source.connect(thin).connect(dull).connect(gain).connect(d);
-      source.start();
-    },
     kindle(c, d) {
       tone(c, d, 'sine', 392, 784, 0, 0.5, 0.25);
       tone(c, d, 'triangle', 1175, 1175, 0.15, 0.8, 0.1);

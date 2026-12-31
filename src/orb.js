@@ -7,6 +7,8 @@ const ORB_MELTS_IN = 1.5;   // seconds of fire a plain orb can take
 const ORB_FLY_RADIUS = 8;   // must stay under half the player's width, so it never starts inside a wall
 const ORB_REST_RADIUS = 16; // big enough to stand on
 const ORB_PULL = 48;          // how close to a plate or lamp it is drawn onto it
+const THROW_ROOM = 24;        // nearer than this to something low, the arm lifts over it
+const SPOT_REACH = 90;        // how far past the usual reach a plate or lamp still counts
 const ORB_PULL_SPEED = 420;
 
 // Where each spark of a burst orb lies until it lifts, and how it flies home.
@@ -95,28 +97,64 @@ const orb = {
     return { x: player.x + player.w / 2, y: player.y + player.h - 22 };
   },
 
-  // The throw that would reach the mouse, or null if there is none: the mouse is
-  // out of range, deep inside a wall, or behind something. No path, no throw.
+  // Where a throw toward `x` leaves from. Hard against something low, the hand
+  // would throw straight into it, so the arm lifts the orb clear over its top.
+  start(x) {
+    const from = this.origin(), way = Math.sign(x - from.x) || 1;
+    const low = level.solids.filter(([sx, sy, sw, sh]) => {
+      const gap = way > 0 ? sx - from.x : from.x - (sx + sw);
+      return gap >= 0 && gap <= THROW_ROOM && sy >= player.y - 12 &&
+             sy < from.y + ORB_FLY_RADIUS && sy + sh > from.y - ORB_FLY_RADIUS;
+    });
+    if (!low.length) return from;
+    const over = { x: from.x, y: Math.min(...low.map((r) => r[1])) - ORB_FLY_RADIUS - 3 };
+    const room = !level.solids.some((r) => touches({ ...over, r: ORB_FLY_RADIUS }, ...r));
+    return room ? over : from;
+  },
+
+  // The throw toward the mouse, or null if there is none: deep inside a wall,
+  // or behind something. No path, no throw. Aimed past the reach, it goes as
+  // far that way as it can.
   aim() {
-    this.why = null; // what stands in the way of a throw, if anything does
     if (!input.mouse) return null;
-    const from = this.origin();
     const mouseX = input.mouse.x + cameraX();
     const mouseY = input.mouse.y - Math.round(rise);
-    if (Math.hypot(mouseX - from.x, mouseY - from.y) > config.throwRange) return void (this.why = 'Too far');
+    const from = this.start(mouseX);
+    const aim = this.aimFrom(from, mouseX, mouseY);
+    return aim && { ...aim, from };
+  },
 
-    const point = { x: mouseX, y: mouseY, r: ORB_REST_RADIUS };
+  aimFrom(from, mouseX, mouseY) {
+    const far = Math.hypot(mouseX - from.x, mouseY - from.y);
+    if (far <= config.throwRange) return this.aimAt(from, mouseX, mouseY);
+
+    // A plate or lamp pointed at, a little past the reach, is still thrown to.
+    const spot = spotNear(mouseX, mouseY);
+    if (spot && Math.hypot(spot.x - from.x, spot.y - from.y) <= config.throwRange + SPOT_REACH) {
+      const velocity = findThrow(from, spot);
+      if (velocity) return { point: { ...spot, r: ORB_REST_RADIUS }, velocity };
+    }
+    // Otherwise to the edge of the reach, or short of it if that is in stone.
+    for (let reach = config.throwRange; reach >= 60; reach -= 16) {
+      const aim = this.aimAt(from, from.x + (mouseX - from.x) * reach / far, from.y + (mouseY - from.y) * reach / far);
+      if (aim) return aim;
+    }
+    return null;
+  },
+
+  // A throw to one point within reach.
+  aimAt(from, x, y) {
+    const point = { x, y, r: ORB_REST_RADIUS };
     pushOut(point); // the orb can't hover inside a wall or floor
     // Allow a small nudge off a surface, not a jump to somewhere else.
-    if (Math.hypot(point.x - mouseX, point.y - mouseY) > ORB_REST_RADIUS + 4) return void (this.why = 'Solid stone');
-
+    const solid = Math.hypot(point.x - x, point.y - y) > ORB_REST_RADIUS + 4;
     // Near a plate or a lamp the ring jumps onto it, if a throw can get there.
     const spot = spotNear(point.x, point.y);
-    for (const to of spot ? [spot, point] : [point]) {
+    if (solid && !spot) return null;
+    for (const to of [spot, solid ? null : point].filter(Boolean)) {
       const velocity = findThrow(from, to);
       if (velocity) return { point: { ...to, r: ORB_REST_RADIUS }, velocity };
     }
-    this.why = 'No way there';
     return null;
   },
 
@@ -154,10 +192,7 @@ const orb = {
       else if (aim) {
         player.facing = Math.sign(aim.velocity.vx) || player.facing;
         // The point to stop at is fixed at the moment of the throw.
-        Object.assign(this, this.origin(), aim.velocity, { state: 'flying', goal: aim.point });
-      } else if (throwPressed && !slot && this.why) {
-        // A throw that cannot be made is marked where it was meant to go.
-        this.refused = { x: input.mouse.x + cameraX(), y: input.mouse.y - Math.round(rise), why: this.why, at: clock };
+        Object.assign(this, aim.from ?? this.origin(), aim.velocity, { state: 'flying', goal: aim.point });
       }
       return;
     }
@@ -232,7 +267,7 @@ const orb = {
     const aim = gate.aim() || this.aim();
     if (!aim) return null;
     const { point, velocity, slot } = aim;
-    const ghost = { r: ORB_FLY_RADIUS, ...this.origin(), ...velocity, pass: slot !== undefined };
+    const ghost = { r: ORB_FLY_RADIUS, ...(aim.from ?? this.origin()), ...velocity, pass: slot !== undefined };
     const points = [];
     for (let i = 1; i <= 480; i++) {
       const { hit } = flyStep(ghost, STEP);

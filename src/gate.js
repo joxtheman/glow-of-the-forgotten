@@ -227,9 +227,9 @@ const gate = {
       sound.play('lantern');
       return;
     }
-    // In the first level the door also speaks up by itself, once each time the
-    // hero walks up to it: nobody has met a door like it yet.
-    if (level.index === 0 && near && !this.greeted && !this.flights.length && this.filled().length < 3) {
+    // The door also speaks up by itself, once each time the hero walks up to
+    // it: what it wants is never left to be guessed.
+    if (near && !this.greeted && !this.flights.length && this.filled().length < 3) {
       this.greeted = true;
       this.say(this.inHand() ? 'hint' : 'missing');
     }

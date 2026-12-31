@@ -17,6 +17,15 @@ const waking = (() => {
     { x: 5000, name: 'Mara', line: 'I keep a lamp in the window. I don\'t know why.' },
     { x: 5370, name: 'Nela', line: 'I fold boats. They\'re for somebody.' },
   ];
+  // Level 2: three who were reading when the city forgot. Each sits where they
+  // were until the door opens; then they read together on the last ledge.
+  const READERS = [
+    { x: 300, y: 440, tall: 62, name: 'Boy', title: 'A boy', line: 'Keeper? I lost my place.', seat: 5250 },
+    { x: 1350, y: 440, tall: 78, name: 'Woman', title: 'An old woman', line: 'I learned my letters old. Who was so patient?', seat: 5342 },
+    { x: 5385, y: 300, tall: 62, name: 'Girl', title: 'A girl', line: 'Stay till the end? It\'s dark down here.', seat: 5385 },
+  ];
+  const HER_SEAT = 5432, LEDGE = 300;
+  const TALL_STAND = 2200; // the stand someone needed a crate to see over
   // Level 1's hints: each belongs to one stretch of the road, known by where
   // its sign stands. One shows at a time.
   const AREA = {
@@ -295,8 +304,53 @@ const waking = (() => {
     arm(c, sleeve, skin, [sx, sy], elbow, hand);
   }
 
+  // A book held open, a page going over when `turn` is between 0 and 1.
+  function openBook(c, x, y, turn) {
+    path(c, `M ${x - 13} ${y - 3} Q ${x - 6} ${y - 7} ${x} ${y - 2} Q ${x + 6} ${y - 7} ${x + 13} ${y - 3} L ${x + 13} ${y + 7} Q ${x + 6} ${y + 3} ${x} ${y + 8} Q ${x - 6} ${y + 3} ${x - 13} ${y + 7} Z`, '#f2e6c4', LINE, 1.1);
+    path(c, `M ${x} ${y - 2} L ${x} ${y + 8} M ${x - 10} ${y - 1} L ${x - 3} ${y} M ${x + 3} ${y} L ${x + 10} ${y - 1} M ${x - 10} ${y + 2} L ${x - 3} ${y + 3} M ${x + 3} ${y + 3} L ${x + 10} ${y + 2}`, null, '#6b5c3c', 0.8);
+    if (turn > 0 && turn < 1) {
+      const a = Math.PI * turn;
+      path(c, `M ${x} ${y - 2} Q ${x + Math.cos(a) * 7} ${y - 7 - Math.sin(a) * 10} ${x + Math.cos(a) * 12} ${y - 3 - Math.sin(a) * 8}`, null, '#fff6da', 1.8);
+    }
+  }
+
   // Each is drawn with feet at (0, 0), facing out; `w` is how much they wave.
   const FOLK = {
+    Boy(c, eyes, turn) { // on a stone step, a finger under the line
+      path(c, 'M -16 0 L 16 0 L 16 -10 L -16 -10 Z', '#57507a', LINE);
+      path(c, 'M -9 -12 L -13 -1 L -6 -1 L -3 -11 Z M 9 -12 L 13 -1 L 6 -1 L 3 -11 Z', '#5a4a40', LINE);
+      path(c, 'M -9 -34 Q 0 -38 9 -34 L 10 -11 L -10 -11 Z', '#4f7f9f', LINE);
+      head(c, 0, -45, '#e8b48c', eyes);
+      path(c, 'M -9 -46 Q -10 -57 0 -56 Q 11 -57 9 -46 Q 5 -52 0 -50 Q -5 -48 -9 -46 Z', '#6b4128', LINE);
+      openBook(c, 0, -23, turn);
+      arm(c, '#4f7f9f', '#e8b48c', [-9, -31], [-16, -22], [-12, -18]);
+      arm(c, '#4f7f9f', '#e8b48c', [9, -31], [15, -19], [4, -21]);
+    },
+    Woman(c, eyes, turn) { // shawl, grey hair, a book held with care
+      legs(c, '#4a4350', '#2b2320', -8);
+      path(c, 'M -10 -48 Q 0 -53 10 -48 L 16 -4 Q 0 0 -16 -4 Z', '#6c5a8c', LINE);
+      path(c, 'M -13 -52 Q 0 -60 13 -52 L 6 -36 L 0 -30 L -6 -36 Z', '#a4677a', LINE);
+      head(c, 0, -62, '#d9a585', eyes);
+      disc(c, 0, -75, 5, '#cfcbc4');
+      path(c, 'M -9 -62 Q -11 -74 0 -73 Q 11 -74 9 -62 Q 6 -69 0 -68 Q -6 -69 -9 -62 Z', '#cfcbc4', LINE);
+      for (const x of [-3, 3.2]) { c.strokeStyle = '#8a6a2c'; c.lineWidth = 0.8; c.beginPath(); c.arc(x, -62.6, 2.8, 0, Math.PI * 2); c.stroke(); }
+      openBook(c, 0, -35, turn);
+      arm(c, '#6c5a8c', '#d9a585', [-10, -45], [-20, -34], [-12, -29]);
+      arm(c, '#6c5a8c', '#d9a585', [10, -45], [20, -34], [12, -29]);
+    },
+    Girl(c, eyes, turn) { // hugging a shut book, until there is someone to read it with
+      legs(c, '#f0c4a2', '#7a3b38', -12);
+      path(c, 'M -7 -33 Q 0 -36 7 -33 L 13 -10 Q 0 -6 -13 -10 Z', '#4e8f6a', LINE);
+      head(c, 0, -44, '#c98e6c', eyes);
+      path(c, 'M -9 -43 Q -12 -56 0 -55 Q 12 -56 9 -43 L 11 -30 Q 7 -34 7 -44 Q 2 -52 -7 -46 L -7 -34 Q -10 -32 -11 -30 Z', '#2f2522', LINE);
+      if (turn > 0) openBook(c, 0, -26, turn);
+      else {
+        path(c, 'M -8 -33 L 8 -33 L 8 -18 L -8 -18 Z', '#a8495f', LINE);
+        path(c, 'M -5 -33 L -5 -18', null, '#f2e6c4', 1.4);
+      }
+      arm(c, '#4e8f6a', '#c98e6c', [-7, -30], [-16, -22], [-1, -21]);
+      arm(c, '#4e8f6a', '#c98e6c', [7, -30], [16, -23], [3, -24]);
+    },
     Oren(c, eyes, w, time) { // the old lamp keeper: hat, long coat, cane and lantern
       const coat = '#5b6248', skin = '#c98f6e', brass = '#b8863c';
       path(c, 'M -19 -36 L -21 0', null, LINE, 3.6);
@@ -405,28 +459,50 @@ const waking = (() => {
     },
   };
 
-  function person(c, { x, name }, i, time) {
+  // Stone keeps the light and shade of what it was, so a face, a book and a
+  // hat can still be told apart; only the colour is gone.
+  function petrify(f, k) {
+    if (k >= 1) return;
+    const copy = stoneRim.ctx, { width, height } = folk.canvas;
+    copy.setTransform(1, 0, 0, 1, 0, 0);
+    copy.globalCompositeOperation = 'copy';
+    copy.drawImage(folk.canvas, 0, 0);
+    copy.globalCompositeOperation = 'source-over';
+    f.save();
+    f.setTransform(1, 0, 0, 1, 0, 0);
+    f.globalCompositeOperation = 'color';
+    f.globalAlpha = 1 - k;
+    f.fillStyle = 'rgb(122, 134, 164)';
+    f.fillRect(0, 0, width, height);
+    f.globalAlpha = 1;
+    f.globalCompositeOperation = 'destination-in';
+    f.drawImage(stoneRim.canvas, 0, 0);
+    f.restore();
+    f.globalCompositeOperation = 'source-atop';
+    f.fillStyle = `rgba(160, 170, 196, ${0.4 * (1 - k)})`;
+    f.fillRect(-50, -104, 100, 120);
+    f.strokeStyle = `rgba(30, 34, 48, ${0.7 * (1 - k)})`;
+    f.lineWidth = 0.7;
+    f.stroke(new Path2D('M -6 -40 L -2 -33 L -5 -26 L 0 -19 M 7 -30 L 3 -24 L 6 -18 M -3 -8 L 1 -13'));
+  }
+
+  function person(c, { x, y = 440, name }, i, time, made) {
     // Awake once the door is open, or for as long as the orb rests by them.
-    const city = wakeAt(x, 400), k = Math.max(city, lit[i] ?? 0), awake = k > 0.35;
+    const city = made ?? wakeAt(x, y - 40), k = Math.max(city, lit[i] ?? 0), awake = k > 0.35;
     // They wave for a while at whoever woke the city.
-    const greet = city <= 0.35 || woken ? 0 : city < 1 ? clamp((city - 0.5) * 2) : clamp(Math.sin(time * 0.5 + x) * 3);
+    // A reader has no hand to spare: theirs turns a page, all of them at once.
+    const greet = made !== undefined ? (city < 1 ? 0 : (time % 3.2) / 0.8)
+      : city <= 0.35 || woken ? 0 : city < 1 ? clamp((city - 0.5) * 2) : clamp(Math.sin(time * 0.5 + x) * 3);
     const f = fresh(folk);
     f.save();
     f.translate(0, awake ? Math.sin(time * 2 + x) * 0.5 : 0);
     FOLK[name](f, awake, greet, time);
     f.restore();
-    if (k < 1) { // turned to stone, until the colour reaches them
-      f.globalCompositeOperation = 'source-atop';
-      f.fillStyle = `rgba(148, 158, 182, ${0.9 * (1 - k)})`;
-      f.fillRect(-50, -104, 100, 120);
-      f.strokeStyle = `rgba(30, 34, 48, ${0.7 * (1 - k)})`;
-      f.lineWidth = 0.7;
-      f.stroke(new Path2D('M -6 -40 L -2 -33 L -5 -26 L 0 -19 M 7 -30 L 3 -24 L 6 -18 M -3 -8 L 1 -13'));
-    }
-    oval(c, x, 440, 19, 3.5, 'rgba(0, 0, 0, 0.35)'); // shadow under their feet
-    if (awake) glow(c, x, 404, 56, '255, 205, 130', 0.3 * k);
+    petrify(f, k); // turned to stone, until the colour reaches them
+    oval(c, x, y, 19, 3.5, 'rgba(0, 0, 0, 0.35)'); // shadow under their feet
+    if (awake) glow(c, x, y - 36, 56, '255, 205, 130', 0.3 * k);
     if (k < 1) { // stands clear of the grey road: pale air behind, a dark edge
-      glow(c, x, 405, 52, '190, 205, 240', 0.2 * (1 - k));
+      glow(c, x, y - 35, 52, '190, 205, 240', 0.2 * (1 - k));
       const e = fresh(stoneRim);
       e.setTransform(1, 0, 0, 1, 0, 0);
       e.drawImage(folk.canvas, 0, 0);
@@ -435,22 +511,45 @@ const waking = (() => {
       e.fillRect(0, 0, stoneRim.canvas.width, stoneRim.canvas.height);
       c.save();
       c.globalAlpha *= 1 - k;
-      for (const [dx, dy] of [[-1.6, 0], [1.6, 0], [0, -1.6], [-1.1, -1.1], [1.1, -1.1]]) put(c, stoneRim, x + dx, 440 + dy);
+      for (const [dx, dy] of [[-1.6, 0], [1.6, 0], [0, -1.6], [-1.1, -1.1], [1.1, -1.1]]) put(c, stoneRim, x + dx, y + dy);
       c.restore();
     }
-    put(c, folk, x, 440);
+    put(c, folk, x, y);
   }
+
+  // Where the readers are: at their own places, or gathered once the door gives.
+  const gathered = () => reading() && (read || gate.state === 'open');
+  const readers = () => (gathered() ? READERS.map((r) => ({ ...r, x: r.seat, y: LEDGE })) : READERS);
+  const sleepers = () => (level.index === 1 ? readers() : PEOPLE);
+  // How awake the opened door has made them.
+  const together = () => (!gathered() ? 0 : read || gate.quiet ? 1 : clamp((gate.openFor - 0.3) / 1.2));
 
   // A sleeper wakes and speaks when the orb comes to rest on them, not merely
   // near: each new throw that lands there brings the words again.
   const TALL = { Oren: 90, Nela: 60 };
   const resting = (p) => !orbless && !player.dead && orb.state === 'resting'
-    && Math.abs(orb.x - p.x) < 28 && orb.y < 448 && orb.y > 440 - (TALL[p.name] ?? 76) - 8;
+    && Math.abs(orb.x - p.x) < 28 && orb.y < (p.y ?? 440) + 8 && orb.y > (p.y ?? 440) - (p.tall ?? TALL[p.name] ?? 76) - 8;
+  // The orb resting on a sleeper wakes them; each new throw that reaches them
+  // brings their words back. One already lying there does not, however often
+  // you jump on it.
+  function listen() {
+    sleepers().forEach((p, i) => {
+      const under = resting(p);
+      if (under && lit[i] < 0.02) sound.bell(i);
+      lit[i] = clamp(lit[i] + (under ? STEP * 1.6 : -STEP * 0.9));
+      if (under && !shone[i]) {
+        voice = { i, left: SAY, alpha: voice.i === i ? voice.alpha : 0 };
+        heard[i] = true;
+      }
+      shone[i] = under;
+    });
+    talk();
+  }
   function talk() {
     const mid = player.x + player.w / 2;
     // The words never stand in the hero's way, and wait until there is room.
-    const p = PEOPLE[voice.i];
-    const covering = p && Math.abs(p.x - mid) < 135 && player.y < 358 && player.y + player.h > 262;
+    const p = sleepers()[voice.i], floor = p?.y ?? 440;
+    const covering = p && Math.abs(p.x - mid) < 135 && player.y < floor - 82 && player.y + player.h > floor - 178;
     if (!covering) voice.left = Math.max(0, voice.left - STEP);
     // Gone before it was read: they will say it next time. A throw can wake
     // them from as far as the orb flies, so only going beyond that counts.
@@ -466,15 +565,16 @@ const waking = (() => {
   // Before it wakes, the stone calls for light: a slow warm heartbeat in its
   // chest, stronger as the light comes near or is aimed at it, and then sparks
   // that leave the orb for it.
-  function stir(c, { x }, i, time) {
-    const l = lamp();
-    if (!l || orbless || heard[i] || touring() || wakeAt(x, 400) > 0) return;
-    const near = clamp((190 - Math.hypot(x - l.x, 410 - l.y)) / 90) * (1 - (lit[i] ?? 0));
+  function stir(c, { x, y: floor = 440, tall }, i, time) {
+    const l = level.index === 1 ? (orb.state === 'broken' || player.dead ? null
+      : orb.state === 'held' ? { x: player.x + player.w / 2, y: player.y + player.h / 2 } : orb) : lamp();
+    if (!l || orbless || heard[i] || touring() || wakeAt(x, floor - 40) > 0) return;
+    const near = clamp((190 - Math.hypot(x - l.x, floor - 30 - l.y)) / 90) * (1 - (lit[i] ?? 0));
     const aimed = input.aiming && input.mouse && orb.state === 'held'
-      && Math.hypot(input.mouse.x + cameraX() - x, input.mouse.y - Math.round(rise) - 408) < 60;
+      && Math.hypot(input.mouse.x + cameraX() - x, input.mouse.y - Math.round(rise) - (floor - 32)) < 60;
     const call = Math.max(near, aimed ? 0.85 : 0, 0.45 * (1 - (lit[i] ?? 0)));
     if (call <= 0) return;
-    const beat = Math.max(0, Math.sin(time * 4.2)) ** 3, y = i === 0 ? 398 : 411; // Oren stands taller
+    const beat = Math.max(0, Math.sin(time * 4.2)) ** 3, y = floor - (i === 0 && !tall ? 42 : 29); // Oren stands taller
     c.save();
     c.globalCompositeOperation = 'lighter';
     const r = 20 + 16 * beat, g = c.createRadialGradient(x, y, 0, x, y, r);
@@ -495,9 +595,33 @@ const waking = (() => {
 
   // What a sleeper says: a small warm bubble, one at a time.
   function speech(c) {
-    const who = PEOPLE[voice.i];
+    const who = sleepers()[voice.i];
     if (!who || voice.alpha <= 0) return;
-    plate(c, [who.name, t(who.line)], who.x, who.name === 'Nela' ? 368 : who.name === 'Oren' ? 336 : 348, voice.alpha, true);
+    const above = who.tall ? who.y - who.tall - 14 : who.name === 'Nela' ? 368 : who.name === 'Oren' ? 336 : 348;
+    plate(c, [who.title ? t(who.title) : who.name, t(who.line)], who.x, above, voice.alpha, true);
+  }
+
+  // Words broken into lines of much the same length, so that one is never
+  // left by itself at the end.
+  function wrapped(c, text) {
+    const words = text.split(' ');
+    const fill = (width) => {
+      const rows = [];
+      for (const word of words) {
+        const row = rows.at(-1);
+        if (row && c.measureText(row + ' ' + word).width <= width) rows[rows.length - 1] = row + ' ' + word;
+        else rows.push(word);
+      }
+      return rows;
+    };
+    const lines = fill(210).length;
+    // The narrowest setting that needs no more lines than the widest one.
+    let narrow = 60, wide = 210;
+    while (wide - narrow > 2) {
+      const mid = (narrow + wide) / 2;
+      if (fill(mid).length > lines) narrow = mid; else wide = mid;
+    }
+    return fill(wide);
   }
 
   // Words in a frame: warm for a voice, cut stone for a hint. (x, y) is the
@@ -512,12 +636,7 @@ const waking = (() => {
     c.font = body;
     for (const [i, text] of lines.entries()) {
       if (voice && !i) { rows.push({ text, name: true }); continue; }
-      let row = '';
-      for (const word of text.split(' ')) {
-        if (row && c.measureText(row + ' ' + word).width > 210) { rows.push({ text: row }); row = word; }
-        else row = row ? row + ' ' + word : word;
-      }
-      rows.push({ text: row });
+      for (const row of wrapped(c, text)) rows.push({ text: row });
     }
     const wide = Math.max(...rows.map((r) => c.measureText(r.text).width)) + 26, tall = rows.length * 19 + 14;
     let left = x - wide / 2;
@@ -525,7 +644,7 @@ const waking = (() => {
     // A hint never leaves the screen while it is wanted, and keeps clear of
     // the arrow back at the start of a level.
     if (hint) {
-      const eye = cameraX() + view.safeLeft, edge = level.index && cameraX() === 0 ? 74 : 8;
+      const eye = cameraX() + view.safeLeft, edge = level.index && cameraX() === 0 ? 44 : 8;
       left = Math.max(eye + edge, Math.min(left, cameraX() + view.width - wide - 8));
       x = left + wide / 2;
     }
@@ -585,7 +704,7 @@ const waking = (() => {
       const listening = word && !word.done && player.x + player.w / 2 < 160;
       const seen = hintAlpha * (listening ? 1 - presence() : 1);
       if (signs.length && seen > 0) {
-        plate(c, signs.map((sign) => t((menu.touch && sign.touch) || sign.text)), hint + 90, Math.max(...signs.map((sign) => sign.y)) + 6, seen, false, true);
+        plate(c, [signs.map((sign) => t((menu.touch && sign.touch) || sign.text)).join(' ')], hint + 90, Math.max(...signs.map((sign) => sign.y)) + 6, seen, false, true);
       }
       return;
     }
@@ -600,7 +719,7 @@ const waking = (() => {
     }
     const signs = level.signs.filter((sign) => sign.x === hint && sign !== throwing);
     if (!signs.length) return;
-    const lines = signs.map((sign) => t((menu.touch && sign.touch) || sign.text));
+    const lines = [signs.map((sign) => t((menu.touch && sign.touch) || sign.text)).join(' ')];
     if (hint === 1130) lines.push(...lesson);
     plate(c, lines, hint + 90, Math.max(...signs.map((sign) => sign.y)) + 6, hintAlpha, false, true);
   }
@@ -939,7 +1058,8 @@ const waking = (() => {
   // in her own hand, pale blue, written as it is said. In the gardens she rings
   // the first chime too, so its bridge is seen before it is needed.
   const WORDS = {
-    1: { x: 370, y: 440, line: 'Glim?', write: 1, stay: 6.5 },
+    // In the archive she sits down with a book and pats the stone beside her.
+    1: { x: 492, y: 400, line: 'Glim?', write: 1, stay: 9, sits: true },
     2: { x: 215, y: 440, line: 'Listen. That one\'s mine.', write: 0.6, stay: 6, rings: 1.9 },
     // On the stair she rides the first wind, up and up again, reaching for the
     // chime tied over it.
@@ -1020,8 +1140,37 @@ const waking = (() => {
     const near = Math.abs(player.x + player.w / 2 - her.x) < 70;
     const touched = orb.state !== 'held' && Math.hypot(orb.x - her.x, orb.y - (her.y - 35)) < 45;
     // In the foundry she stays for her tune: nothing sends her off before it.
-    const done = her.burns ? word.burnt && word.age > word.burnt + 4.4 : word.age > her.stay || (word.age > 2.8 && (near || touched));
+    const done = her.burns ? word.burnt && word.age > word.burnt + 4.4 : word.age > her.stay || (word.age > (her.sits ? 4.5 : 2.8) && (near || touched));
     if (done) word.leaving = 0;
+  }
+
+  // Her, sitting on a ledge with a book in her lap; her feet hang out of sight.
+  // When she is asking for company she pats the stone beside her.
+  function seated(c, x, y, alpha, time, pats) {
+    if (alpha <= 0) return;
+    c.save();
+    c.beginPath();
+    c.rect(x - 90, y - 140, 180, 143);
+    c.clip();
+    girl(c, x, y + 22, alpha, time);
+    c.restore();
+    c.save();
+    c.globalAlpha = clamp(alpha);
+    openBook(c, x - 3, y - 12, (time % 3.2) / 0.8);
+    if (pats) {
+      const beat = (time % 1.5) / 1.5, down = beat < 0.35 ? Math.sin((beat / 0.35) * Math.PI) : 1;
+      path(c, `M ${x + 8} ${y - 22} Q ${x + 18} ${y - 20} ${x + 22} ${y - 3 - 9 * (1 - down)}`, null, 'rgba(225, 240, 252, 0.9)', 2.4);
+      disc(c, x + 22, y - 3 - 9 * (1 - down), 2.4, '#e6f3fd');
+      if (beat > 0.18 && beat < 0.7) {
+        const k = (beat - 0.18) / 0.52;
+        c.strokeStyle = `rgba(200, 232, 255, ${(1 - k) * 0.9})`;
+        c.lineWidth = 1.4;
+        c.beginPath();
+        c.ellipse(x + 23, y, 5 + k * 13, 2 + k * 3, 0, 0, Math.PI * 2);
+        c.stroke();
+      }
+    }
+    c.restore();
   }
 
   function firstWord(c, time) {
@@ -1030,7 +1179,8 @@ const waking = (() => {
     // She looks to the hero, then turns to her chime and sends a spark to it.
     const chime = her.rings ? objects.chimes[0] : null;
     const sent = chime ? (word.age - (her.rings - 0.6)) / 0.6 : -1;
-    girl(c, her.x, her.y, seen, time, (sent > 0 && sent < 2.5) || (her.burns && !word.burnt) ? 1 : -1);
+    if (her.sits) seated(c, her.x, her.y, seen, time, true);
+    else girl(c, her.x, her.y, seen, time, (sent > 0 && sent < 2.5) || (her.burns && !word.burnt) ? 1 : -1);
     if (her.burns && word.burnt) glow(c, her.x - 6, her.y - 42, 9, '255, 120, 60', seen * (0.55 + 0.35 * Math.sin(time * 9))); // the sore finger
     if (sent > 0 && sent < 1) {
       const sx = mix(her.x + 4, chime.x, sent), sy = mix(her.y - 45, chime.y, sent) - Math.sin(sent * Math.PI) * 40;
@@ -1064,7 +1214,7 @@ const waking = (() => {
     [3960, 440], [4640, 440], [4940, 440], [5110, 440], [5300, 300]];
   const WAKES = 4.3; // seconds from the open door until the last one burns
   let glows = [], read = false; // how brightly each burns; whether passed before
-  let close = [], touched = []; // lamps and bells a resting orb is beside now
+  let touched = []; // bells a resting orb is beside now
 
   const reading = () => level.index === 1 && !level.relic && !level.testRoom;
   const relighting = () => reading() && !read && gate.state === 'open' && !gate.quiet;
@@ -1078,10 +1228,6 @@ const waking = (() => {
       const awake = read || (gate.state === 'open' && gate.quiet) || (relighting() && gate.openFor > 0.5 + rank * 0.3);
       const before = glows[i];
       glows[i] = clamp(before + (awake || beside ? STEP * 2.2 : -STEP * 1.6));
-      // A resting orb stirs a page each time it arrives, lit or not. The door
-      // wakes it with one too.
-      if ((beside && !close[i]) || (!beside && !read && before === 0 && glows[i] > 0)) sound.play('leaf');
-      close[i] = beside;
     });
   }
 
@@ -1090,7 +1236,16 @@ const waking = (() => {
     const k = ease(glows[i] ?? 0);
     c.save();
     c.translate(x, y);
-    path(c, 'M -11 0 L 11 0 L 8 -5 L -8 -5 Z M -4 -5 L 4 -5 L 3 -30 L -3 -30 Z', '#2b2547', '#1a1630', 1);
+    const up = x === TALL_STAND ? 28 : 0;
+    path(c, `M -11 0 L 11 0 L 8 -5 L -8 -5 Z M -4 -5 L 4 -5 L 3 ${-30 - up} L -3 ${-30 - up} Z`, '#2b2547', '#1a1630', 1);
+    if (up) { // and before it, a crate worn by two small feet
+      path(c, 'M -46 0 L -13 0 L -13 -26 L -46 -26 Z', '#8a6138', '#1a1630', 1.6);
+      path(c, 'M -46 -17 L -13 -17 M -46 -9 L -13 -9', null, '#5c3f24', 1.4);
+      path(c, 'M -43 -3 L -16 -23', null, '#a87c4a', 3);
+      for (const [nx, ny] of [[-43, -23], [-16, -23], [-43, -3], [-16, -3]]) disc(c, nx, ny, 1.2, '#2b2320');
+      path(c, 'M -39 -26 q 4 -2.5 8 0 M -27 -26 q 4 -2.5 8 0', null, '#e6d6ac', 1.6);
+      c.translate(0, -up);
+    }
     path(c, 'M -19 -30 L 19 -34 L 20 -30 L -18 -26 Z', '#4a3a55', '#1a1630', 1);
     // The book: two pages, one of them lifting when the lamp is lit.
     const page = k > 0.02 ? '#f2e6c4' : '#8d87a3';
@@ -1356,7 +1511,6 @@ const waking = (() => {
       kindled = false;
       bells = BELLS.map(() => (read ? 1 : 0));
       answered = [];
-      close = [];
       touched = [];
       glows = STANDS.map(() => (read ? 1 : 0));
       woken = active && objects.doorOpened(0);
@@ -1366,12 +1520,12 @@ const waking = (() => {
       rung = 0;
       far = 0;
       thrown = false;
-      lit = PEOPLE.map(() => 0);
+      lit = sleepers().map(() => 0);
       hint = null;
       hintAlpha = 0;
       far = 0;
-      heard = PEOPLE.map(() => false);
-      shone = PEOPLE.map(() => false);
+      heard = sleepers().map(() => false);
+      shone = sleepers().map(() => false);
       voice = { i: -1, left: 0, alpha: 0 };
       foundAt = -Infinity;
       seen = GLIMPSES.map(() => null);
@@ -1409,6 +1563,7 @@ const waking = (() => {
       light();
       forge();
       if (level.index && !level.relic && !level.testRoom && !player.dead) steer();
+      if (reading() && !player.dead) listen();
       if (!active || player.dead) return;
       // The door gives, and then each of them is heard as they wake.
       if (opened()) {
@@ -1419,19 +1574,7 @@ const waking = (() => {
       const mx = player.x + player.w / 2, my = player.y + player.h / 2;
       far = Math.max(far, mx);
       if (!orbless && orb.state !== 'held') thrown = true;
-      PEOPLE.forEach((p, i) => {
-        const under = resting(p);
-        if (under && lit[i] < 0.02) sound.bell(i);
-        lit[i] = clamp(lit[i] + (under ? STEP * 1.6 : -STEP * 0.9));
-        // Each new throw that reaches them brings their words back. An orb
-        // already lying there does not, however often you jump on it.
-        if (under && !shone[i]) {
-          voice = { i, left: SAY, alpha: voice.i === i ? voice.alpha : 0 };
-          heard[i] = true;
-        }
-        shone[i] = under;
-      });
-      talk();
+      listen();
       steer();
       if (orbless && Math.hypot(mx - ORB.x, my - ORB.y) < 34) {
         orbless = false;
@@ -1459,7 +1602,11 @@ const waking = (() => {
 
     // Behind everything that lives: the grey, and what stands in it.
     under(c, camera, up, time) {
-      if (reading()) STANDS.forEach((at, i) => stand(c, at, i, time));
+      if (reading()) {
+        STANDS.forEach((at, i) => stand(c, at, i, time));
+        const woke = together();
+        readers().forEach((p, i) => person(c, p, i, time, woke));
+      }
       if (gardens()) BELLS.forEach((at, i) => littleBell(c, at, i, time));
       if (stairs()) {
         PANES.forEach((at, i) => pane(c, at, i));
@@ -1481,6 +1628,12 @@ const waking = (() => {
     over(c, time) {
       firstWord(c, time);
       if (level.index && !level.testRoom) hints(c);
+      if (reading()) {
+        if (!gathered()) READERS.forEach((p, i) => stir(c, p, i, time));
+        speech(c);
+        // When the door gives, she sits down at the end of their row.
+        if (!read && gate.state === 'open' && !gate.quiet) seated(c, HER_SEAT, LEDGE, clamp((gate.openFor - 1.4) / 1), time, false);
+      }
       if (!active) return;
       if (orbless) {
         const y = ORB.y + Math.sin(time * 2) * 3;

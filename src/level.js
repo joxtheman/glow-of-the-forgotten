@@ -412,8 +412,8 @@ const LEVEL_5 = {
   ],
   // Leapers: sit, then spring along their patch. They can be run under.
   hoppers: [
-    { x: 2130, floor: 440, range: [1900, 2230], hunt: [1790, 2430], through: { door: 0, max: 2740 } },
-    { x: 5740, floor: 440, range: [5690, 6080], hunt: [5040, 6220], over: { chime: 0, max: 6740 } }, // well off the lamp
+    { x: 2130, floor: 440, range: [1900, 2230], hunt: [1900, 2430], through: { door: 0, max: 2740 } },
+    { x: 5740, floor: 440, range: [5690, 6080], hunt: [5160, 6220], over: { chime: 0, max: 6740 } }, // never back as far as the lamp
   ],
   shades: [{ x: 3050, y: 300, range: [2630, 3670] }], // lamp to lamp, in reach of a throw from the near side
   chimes: [{ x: 6380, y: 260, time: 2.6, bridge: [6220, 440, 300, 14] }],
@@ -968,7 +968,7 @@ const LEVEL_12 = {
   doors: [{ rect: [8200, 340, 30, 100], switchIndex: 0 }],
   hoppers: [
     { x: 4500, floor: 440, range: [4380, 4640], hunt: [4200, 4780], clasp: true },
-    { x: 7300, floor: 440, range: [7180, 7460], hunt: [7000, 7540] },
+    { x: 7300, floor: 440, range: [7180, 7460], hunt: [7100, 7540] },
   ],
   mites: [
     { x: 3750, floor: 440, range: [3600, 3900], hunt: [3420, 3960], iron: true },
@@ -1277,7 +1277,7 @@ lengthen(LEVEL_7, 6500, 1300, {
   [LEVEL_2, [1600, 3660]],
   [LEVEL_3, [1880, 3680]],
   [LEVEL_4, [1680, 3465]],
-  [LEVEL_5, [1830, [3990, 760], 6080]],
+  [LEVEL_5, [1830, [3990, 760], 5060]],
   [LEVEL_6, [[2500, 300], 4240, 6540]],
   [LEVEL_7, [2160, 4650, 6660]],
   [LEVEL_8, [2040, 4020, 6030]],

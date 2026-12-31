@@ -399,20 +399,28 @@ function showTitle(black = false) {
   fromBlack = black;
 }
 
-// A bouncing arrow at a screen edge. side is 1 for the right, -1 for the left.
+// The way back, at a screen edge. side is 1 for the right, -1 for the left.
 function drawArrow(time, side) {
-  const inset = 62 - Math.sin(time * 4) * 8, y = 230;
-  const x = side > 0 ? view.width - inset : view.safeLeft + inset;
-  ctx.fillStyle = '#ffe3a3';
-  ctx.strokeStyle = '#111a2e';
-  ctx.lineWidth = 4;
-  ctx.lineJoin = 'round';
-  ctx.beginPath();
-  [[0, -10], [24, -10], [24, -24], [52, 0], [24, 24], [24, 10], [0, 10]]
-    .forEach(([dx, dy], i) => (i ? ctx.lineTo(x + side * dx, y + dy) : ctx.moveTo(x + side * dx, y + dy)));
-  ctx.closePath();
-  ctx.stroke();
-  ctx.fill();
+  // A quiet mark that there is a way back, not a call to take it: two thin
+  // strokes by the edge, faint until the hero comes toward them.
+  const off = side > 0 ? view.width - player.x - player.w : player.x;
+  const near = Math.max(0, Math.min(1, (130 - off) / 100));
+  const x = side > 0 ? view.width - 16 : view.safeLeft + 16, y = 230;
+  ctx.save();
+  ctx.globalAlpha = 0.28 + 0.5 * near;
+  ctx.lineCap = ctx.lineJoin = 'round';
+  for (const [width, colour] of [[6, 'rgba(10, 14, 28, 0.7)'], [2.5, '#dfe6f5']]) {
+    ctx.lineWidth = width;
+    ctx.strokeStyle = colour;
+    ctx.beginPath();
+    for (const dx of [0, 9]) {
+      ctx.moveTo(x - side * (dx + 7), y - 9);
+      ctx.lineTo(x - side * dx, y);
+      ctx.lineTo(x - side * (dx + 7), y + 9);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 // Along the top: the chapter's name, larger and in gold, on the left and the
@@ -990,12 +998,9 @@ function drawAim() {
   objects.aimedAt = aim && [aim.point, ...aim.points]; // what a throw would pass
   // The ring replaces the system cursor; without a path the normal one is back.
   canvas.style.cursor = aim ? 'none' : menu.paused ? 'default' : 'crosshair';
-  if (!weighty && !menu.paused && !waking.orbless && !level.relic) {
-    // Under the mouse, where no throw can go: a dim ring, struck through.
-    if (!aim && input.aiming && orb.state === 'held' && !player.dead && orb.why) {
-      drawNoThrow(input.mouse.x + cameraX(), input.mouse.y - Math.round(rise), 0.55);
-    }
-    drawRefusal();
+  if (!aim && !weighty && !menu.paused && !waking.orbless && !level.relic && input.aiming
+      && orb.state === 'held' && !player.dead && input.mouse) {
+    drawNoThrow(input.mouse.x + cameraX(), input.mouse.y - Math.round(rise));
   }
   if (aim) {
     // Gold when it is a fragment that will fly.
@@ -1005,9 +1010,10 @@ function drawAim() {
   }
 }
 
-function drawNoThrow(x, y, alpha) {
+// Under the pointer, where no throw can go: a dim ring, struck through.
+function drawNoThrow(x, y) {
   ctx.save();
-  ctx.globalAlpha = alpha;
+  ctx.globalAlpha = 0.55;
   ctx.lineCap = 'round';
   for (const [width, colour] of [[5, 'rgba(10, 14, 28, 0.8)'], [2, '#ffb4a0']]) {
     ctx.lineWidth = width;
@@ -1017,29 +1023,6 @@ function drawNoThrow(x, y, alpha) {
     ctx.moveTo(x - 7, y + 7);
     ctx.lineTo(x + 7, y - 7);
     ctx.stroke();
-  }
-  ctx.restore();
-}
-
-// After a refused throw: the mark, and for a far one how far the arm goes.
-function drawRefusal() {
-  const no = orb.refused;
-  if (!no) return;
-  const age = clock - no.at;
-  if (age < 0 || age > 1.1) return void (orb.refused = null);
-  const alpha = Math.min(1, (1.1 - age) / 0.4);
-  drawNoThrow(no.x, no.y, alpha);
-  ctx.save();
-  ctx.globalAlpha = alpha;
-  if (no.why === 'Too far') {
-    const from = orb.origin(), toward = Math.atan2(no.y - from.y, no.x - from.x);
-    ctx.setLineDash([8, 8]);
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = 'rgba(217, 251, 255, 0.7)';
-    ctx.beginPath();
-    ctx.arc(from.x, from.y, config.throwRange, toward - 0.45, toward + 0.45);
-    ctx.stroke();
-    ctx.setLineDash([]);
   }
   ctx.restore();
 }
