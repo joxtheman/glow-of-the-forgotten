@@ -436,16 +436,17 @@ body.touch #toolbar #open-menu, body.touch #toolbar #mute, body.touch #toolbar #
 #menu.scenic .card.panel { position: relative; }
 #menu-home h1 { font-size: clamp(44px, 9vh, 68px); text-shadow: 0 0 18px rgba(95, 196, 200, 0.55), 0 3px 0 #0a1124; }
 #menu-home .tagline { color: #c4d3e2; text-shadow: 0 1px 4px #050816; }
-.card#menu-home :is(#show-relics, #show-powers) { position: fixed; left: max(20px, env(safe-area-inset-left)); top: 20px; margin: 0; }
-.card#menu-home #show-powers { left: calc(max(20px, env(safe-area-inset-left)) + 130px); }
+.card:is(#menu-home, #menu-pause) :is(#show-relics, #show-powers) { position: fixed; left: max(20px, env(safe-area-inset-left)); top: 20px; margin: 0; }
+.card:is(#menu-home, #menu-pause) #show-powers { left: calc(max(20px, env(safe-area-inset-left)) + 130px); }
 #menu-home #langs { position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: 12px; margin: 0; }
 /* The hero on the left and the choices on the right, whatever the window's
    shape. In a window too narrow for that, everything is drawn smaller. */
 .card#menu-home { margin: auto 6% auto auto; min-width: 400px; zoom: var(--fit, 1); }
 @media (max-height: 430px) {
   .card#menu-home { margin-right: 4%; }
-  .card#menu-home #show-relics { left: max(26px, env(safe-area-inset-left)); top: 16px; }
-  .card#menu-home #show-powers { left: calc(max(26px, env(safe-area-inset-left)) + 100px); top: 16px; }
+  .card:is(#menu-home, #menu-pause) #show-relics { left: max(26px, env(safe-area-inset-left)); top: 16px; }
+  .card:is(#menu-home, #menu-pause) #show-powers { left: calc(max(26px, env(safe-area-inset-left)) + 100px); top: 16px; }
+  /* The pause card stands in the middle, so the two go one under the other. */
   #menu-home h1 { font-size: 46px; }
 }
 
@@ -722,7 +723,7 @@ body.touch .card#menu-lock { align-self: flex-start; margin-top: 0; margin-botto
 #menu:has(#menu-pause:not([hidden])) { background: radial-gradient(ellipse at 50% 45%, rgba(8, 11, 24, 0.7), rgba(8, 11, 24, 0.38) 75%); }
 #menu-pause.card.panel { min-width: 290px; }
 #pause-here { width: 220px; margin: 8px auto 4px; padding: 6px 0 4px; border-top: 1px solid rgba(217, 178, 106, 0.3); border-bottom: 1px solid rgba(217, 178, 106, 0.3); }
-#pause-here[hidden], .card #pause-lamp[hidden] { display: none; }
+#pause-here[hidden] { display: none; }
 #pause-drops, body.touch #pause-drops { position: static; display: block; width: 210px; height: 44px; max-width: none; max-height: none; margin: 0 auto; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; aspect-ratio: auto; cursor: default; }
 #pause-count { display: block; font-size: 11px; color: #aebfd0; }
 #menu-pause .pair { display: flex; justify-content: center; gap: 8px; }
@@ -736,3 +737,42 @@ body.touch .card#menu-lock { align-self: flex-start; margin-top: 0; margin-botto
   #pause-here { margin: 3px auto 0; padding: 1px 0; }
   #pause-drops, body.touch #pause-drops { width: 162px; height: 34px; }
 }
+
+/* Under the card, for the level in hand: the only way back to its beginning. */
+.card #road-again { position: absolute; left: 400px; top: 160px; width: 160px; margin: 0; padding: 3px 0; font-size: 13px; z-index: 2; }
+.card #road-again[hidden] { display: none; }
+.card #road-stage.small #road-again { left: 360px; top: 168px; width: 240px; padding: 4px 0; font-size: 19px; }
+
+/* On a short screen the pause badges are smaller, one under the other. */
+@media (max-height: 430px) {
+  .card#menu-pause :is(#show-relics, #show-powers) { width: 58px; height: 58px; }
+  .card#menu-pause #show-relics { left: max(34px, env(safe-area-inset-left)); top: 50px; }
+  .card#menu-pause #show-powers { left: max(34px, env(safe-area-inset-left)); top: 144px; }
+  #menu-pause :is(#show-relics, #show-powers) .label { font-size: 14px; }
+}
+
+/* The door's rune on the road's card, and the line for a lamp that waits. */
+#road-card { left: 185px; width: 590px; gap: 14px; }
+.card #road-rune, body.touch .card #road-rune { position: static; flex: none; width: 44px; height: 44px; margin: 0; padding: 0 0 0 10px; max-width: none; max-height: none; border: 0; border-left: 1px solid rgba(217, 178, 106, 0.35); border-radius: 0; background: none; box-shadow: none; aspect-ratio: auto; }
+.card #road-rune[hidden], #road-door[hidden] { display: none; }
+.card #road-door { position: absolute; left: 230px; top: 160px; width: 500px; margin: 0; text-align: center; font: italic 15px Georgia, serif; color: #ffe3a3; text-shadow: 0 1px 4px #050816; }
+.card #road-again.low { top: 186px; }
+#road-stage.small #road-card { left: 130px; width: 700px; }
+.card #road-stage.small #road-door { top: 168px; font-size: 21px; }
+.card #road-stage.small #road-again.low { top: 200px; }
+
+/* Erasing is set well apart from Back, and takes a held press. */
+.card#menu-settings #erase { display: block; margin: 26px auto 0; padding: 5px 18px; font-size: 13px; color: #e3a79c; border-color: rgba(227, 130, 115, 0.45); }
+.card#menu-settings #erase[hidden] { display: none; }
+#menu-erase.card { width: min(440px, 94vw); }
+.card#menu-erase #erase-hold { margin-top: 18px; color: #ffd9d2; border-color: rgba(227, 130, 115, 0.7); background-image: linear-gradient(#a2392f, #a2392f); background-repeat: no-repeat; background-size: 0 100%; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.card#menu-erase #erase-hold.holding { background-size: 100% 100%; transition: background-size 2s linear; }
+#go-note[hidden] { display: none; }
+@media (max-height: 430px) {
+  .card#menu-settings #erase { margin-top: 6px; padding: 2px 14px; font-size: 12px; }
+  #menu-settings.card .setting { min-height: 34px; }
+}
+
+/* Any panel over the title's scene darkens it, as a pause darkens the level. */
+#menu.scenic .card.panel:not(#menu-relics) { box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5), 0 0 0 200vmax rgba(8, 11, 24, 0.66); }
+#menu.scenic #menu-relics.card.panel { box-shadow: 0 0 40px rgba(95, 196, 200, 0.25), 0 0 0 200vmax rgba(8, 11, 24, 0.66); }

@@ -17,7 +17,7 @@ const menu = (() => {
   if (new URLSearchParams(location.search).has('phone')) useTouch(); // phone.html
   const isTouch = () => document.body.classList.contains('touch');
 
-  const CARDS = ['menu-home', 'menu-levels', 'menu-lock', 'menu-test', 'menu-tree', 'menu-how', 'menu-memories', 'menu-relics', 'menu-settings', 'menu-pause', 'menu-leave', 'menu-go', 'menu-done'];
+  const CARDS = ['menu-home', 'menu-levels', 'menu-lock', 'menu-test', 'menu-tree', 'menu-how', 'menu-memories', 'menu-relics', 'menu-settings', 'menu-erase', 'menu-pause', 'menu-leave', 'menu-go', 'menu-done'];
   let card = 'menu-home';
 
   let started = false;
@@ -59,9 +59,8 @@ const menu = (() => {
       if (total) label += ', ' + t('{found} of {total} memory fragments', { found, total });
       if (passed) label += ', ' + t('door opened');
       lamp.setAttribute('aria-label', label);
-      // The first press shows what the lamp holds, a second one goes there.
+      // A lamp only shows what it holds. Going there takes the button on the card.
       lamp.addEventListener('click', () => {
-        if (picked === i && open) return go(i);
         picked = i;
         showCard();
       });
@@ -84,7 +83,16 @@ const menu = (() => {
   }
 
   // From the pause menu this drops the level being played, so ask first.
-  const go = (i) => (levelsFrom === 'menu-home' ? cross(() => begin(i)) : askToGo(i));
+  // The level you are in the middle of: paused, or left with a lamp to go back to.
+  const inHand = (i) => !level.relic && i === level.index && (levelsFrom === 'menu-pause' || spot.has(i));
+  function go(i) {
+    if (inHand(i)) {
+      // Paused, it is exactly as you left it; from the main menu, at your lamp.
+      if (levelsFrom === 'menu-pause') return play();
+      return cross(() => begin(i, true));
+    }
+    return levelsFrom === 'menu-home' ? cross(() => begin(i)) : askToGo(i);
+  }
 
   function showCard() {
     const i = picked, open = i <= unlocked && i < LEVELS.length;
@@ -93,7 +101,15 @@ const menu = (() => {
     $('road-level').textContent = t('Level {n}', { n: i + 1 });
     $('road-name').textContent = open ? t(LEVELS[i].name) : t('Still forgotten');
     $('road-play').hidden = !open;
+    $('road-play').textContent = t(open && inHand(i) ? 'Continue' : 'Play');
+    $('road-again').hidden = !(open && inHand(i));
     $('road-drops').hidden = !open;
+    $('road-rune').hidden = !open;
+    // All found, yet the lamp is dark: say what is left to do.
+    const waits = open && total > 0 && found === total && !objects.doorOpened(i);
+    $('road-door').hidden = !waits;
+    $('road-door').textContent = t('All found. Open the door to light this lamp.');
+    $('road-again').classList.toggle('low', waits);
     // Said only where opening a door is what stands in the way.
     $('road-locked').hidden = open || i >= LEVELS.length;
   }
@@ -271,7 +287,6 @@ const menu = (() => {
   function drawHere() {
     Object.assign(here, level.relic ? { total: 0 } : { ...objects.fragmentCount(level.index), open: objects.doorOpened(level.index) });
     $('pause-here').hidden = !here.total;
-    $('pause-lamp').hidden = !!level.relic;
     if (!here.total) return;
     $('pause-count').textContent = t(here.open ? '{found} of {total} memories · the door is open' : '{found} of {total} memories · the door is shut', here);
   }
@@ -295,11 +310,27 @@ const menu = (() => {
     }
     c.fillStyle = 'rgba(217, 178, 106, 0.35)';
     c.fillRect(137, 10, 1, 26);
-    c.globalAlpha = passed ? 1 : 0.35; // the rune waits behind a shut door
-    drawRune(c, 170, 22, 12, level.index, { lit: passed ? 1 : 0 });
-    c.globalAlpha = 1;
+    paintRune(c, 170, 22, level.index, passed, time);
   }
   requestAnimationFrame(paintHere);
+  // A won rune glows; one still behind a shut door is dim stone.
+  function paintRune(c, x, y, n, won, time) {
+    if (won) return drawRuneWon(c, x, y, 12, n, time);
+    c.globalAlpha = 0.35;
+    drawRune(c, x, y, 12, n, { lit: 0 });
+    c.globalAlpha = 1;
+  }
+  // The same rune on the road's card, for the lamp being looked at.
+  function paintRoadRune(now) {
+    requestAnimationFrame(paintRoadRune);
+    const canvas = $('road-rune');
+    if (!canvas.offsetParent) return;
+    const c = canvas.getContext('2d');
+    c.setTransform(3, 0, 0, 3, 0, 0);
+    c.clearRect(0, 0, 44, 44);
+    paintRune(c, 24, 22, picked, objects.doorOpened(picked), now / 1000);
+  }
+  requestAnimationFrame(paintRoadRune);
 
   // The main button says which level it leads to.
   function refresh() {
@@ -335,6 +366,9 @@ const menu = (() => {
     if (name === 'menu-pause') atHome = false;
     screen.classList.toggle('scenic', atHome && name !== 'menu-done');
     screen.classList.toggle('farewell', name === 'menu-done'); // its own picture
+    // The two badges go with whichever of these screens is up.
+    if (name === 'menu-home') $(name).prepend($('show-relics'), $('show-powers'));
+    if (name === 'menu-pause') $(name).append($('show-relics'), $('show-powers'));
     refresh();
     open = true;
     card = name;
@@ -407,16 +441,21 @@ const menu = (() => {
     show('menu-how');
     drawHow();
   });
+  // Relics and Powers open from the main menu and from the pause screen, and
+  // Back returns to whichever it was.
+  let shelfFrom = 'menu-home';
   onClick('show-relics', () => {
+    shelfFrom = card;
     show('menu-relics');
     relics.open();
   });
-  onClick('relics-back', () => show('menu-home'));
+  onClick('relics-back', () => show(shelfFrom));
   onClick('show-powers', () => {
+    shelfFrom = card;
     show('menu-tree');
     powerTree.open();
   });
-  onClick('tree-back', () => show('menu-home'));
+  onClick('tree-back', () => show(shelfFrom));
   onClick('back', () => show('menu-home'));
   const openLevels = (from) => {
     levelsFrom = from;
@@ -428,6 +467,7 @@ const menu = (() => {
   onClick('pause-levels', () => openLevels('menu-pause'));
   onClick('levels-back', () => show(levelsFrom));
   onClick('road-play', () => go(picked));
+  onClick('road-again', () => askToGo(picked, 'Back to the start of Level {n}?', 'What you have found stays yours.'));
   // Test tools are behind a password, asked once until the page is loaded
   // again. Only its fingerprint is here. This keeps players out, though not
   // anyone who reads and changes the code.
@@ -487,16 +527,16 @@ const menu = (() => {
   onClick('pause-memories', () => openMemories('menu-pause'));
   onClick('memories-back', () => show(memoriesFrom));
   onClick('resume', play);
-  // For a player who is stuck: the same as falling there and then.
-  onClick('pause-lamp', () => { play(); player.hurt(); });
   // Leaving loses the progress through the level, so ask first.
   onClick('quit', () => show('menu-leave'));
 
   // A tile tapped during play: say where it leads, and wait to be told.
   let goingTo = 0;
-  function askToGo(index) {
+  function askToGo(index, question = 'Go to level {n}?', note = '') {
     goingTo = index;
-    $('go-title').textContent = t('Go to level {n}?', { n: index + 1 });
+    $('go-title').textContent = t(question, { n: index + 1 });
+    $('go-note').textContent = note && t(note);
+    $('go-note').hidden = !note;
     show('menu-go');
   }
   // Into the Relic Room, from the level map.
@@ -509,6 +549,7 @@ const menu = (() => {
     if (levelsFrom === 'menu-home') return cross(enterRoom);
     goingTo = 'room';
     $('go-title').textContent = t('Go to the Relic Room?');
+    $('go-note').hidden = true;
     show('menu-go');
   });
   onClick('go', () => cross(() => (goingTo === 'room' ? enterRoom() : begin(goingTo))));
@@ -526,9 +567,48 @@ const menu = (() => {
     settingsFrom = card;
     sound.label();
     showFull();
+    // Only from the main menu: never a slip away in the middle of a level.
+    $('erase').hidden = settingsFrom !== 'menu-home';
     show('menu-settings');
   });
   onClick('settings-back', () => show(settingsFrom));
+
+  // Everything that was earned or seen. Language, sound and the hidden-HUD
+  // choice are how someone likes to play, and stay.
+  const progressKeys = () => [SAVE_KEY, UNLOCK_KEY, FRAGMENT_KEY, ENDING_KEY, DOOR_KEY, SLOT_KEY, VAULT_SAVE,
+    'orbbound-spot', 'orbbound-road', 'orbbound-opening', 'orbbound-relics', 'glow-found-orb'];
+  onClick('erase', () => show('menu-erase'));
+  onClick('erase-keep', () => show('menu-settings'));
+  // Erasing takes a held press, so that no single slip can do it.
+  const ERASE_HOLD = 2000;
+  const holder = $('erase-hold');
+  let holding = 0;
+  const letGo = () => {
+    clearTimeout(holding);
+    holding = 0;
+    holder.classList.remove('holding');
+  };
+  const hold = () => {
+    if (holding) return;
+    holder.classList.add('holding');
+    holding = setTimeout(() => {
+      letGo();
+      if ($('menu-erase').hidden || $('menu').hidden) return;
+      for (const key of progressKeys()) {
+        try { localStorage.removeItem(key); } catch {}
+      }
+      location.reload(); // nothing remembered in memory outlives it
+    }, ERASE_HOLD);
+  };
+  holder.addEventListener('pointerdown', (e) => { if (!e.button) hold(); });
+  for (const type of ['pointerup', 'pointerleave', 'pointercancel', 'blur']) holder.addEventListener(type, letGo);
+  holder.addEventListener('keydown', (e) => {
+    if (e.code !== 'Enter' && e.code !== 'Space') return;
+    e.preventDefault();
+    if (!e.repeat) hold();
+  });
+  holder.addEventListener('keyup', letGo);
+  holder.addEventListener('contextmenu', (e) => e.preventDefault()); // a long press on a phone
   onClick('sound-on', () => sound.muted && sound.toggleMute());
   onClick('sound-off', () => sound.muted || sound.toggleMute());
   for (const kind of ['air', 'effects']) {
@@ -573,7 +653,9 @@ const menu = (() => {
     else if (card === 'menu-go') show('menu-levels');
     else if (card === 'menu-memories') show(memoriesFrom);
     else if (card === 'menu-settings') show(settingsFrom);
-    else if (card === 'menu-how' || card === 'menu-tree') show('menu-home');
+    else if (card === 'menu-erase') show('menu-settings');
+    else if (card === 'menu-relics' || card === 'menu-tree') show(shelfFrom);
+    else if (card === 'menu-how') show('menu-home');
     else if (card === 'menu-levels') show(levelsFrom);
     else if (card === 'menu-test' || card === 'menu-lock') show('menu-home');
   });

@@ -604,7 +604,16 @@ const objects = {
 
   updateChimes() {
     const thrown = orb.state === 'flying' || (this.wasFlying && orb.state === 'resting');
+    // A level whose door is open is at peace: its chimes stay rung, their
+    // bridges up and their wind blowing. Level 3 first answers in its own order.
+    const settled = !level.relic && !level.testRoom && gate.state === 'open' &&
+                    (gate.quiet || (level.index !== 2 && gate.openFor > 1));
     for (const c of this.chimes) {
+      if (settled) {
+        if (!c.kept && !gate.quiet) c.strikes++; // heard, when it happens in front of you
+        c.kept = true;
+        c.left = c.time;
+      }
       const hit = thrown && Math.hypot(orb.x - c.x, orb.y - c.y) < ORB_FLY_RADIUS + CHIME_R + CHIME_AIM;
       if (hit && c.left < c.time - 0.5) {
         c.left = c.time;

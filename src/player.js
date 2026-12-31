@@ -206,6 +206,9 @@ const spot = (() => {
     forget() {
       try { localStorage.removeItem(KEY); } catch {}
     },
+    has(index) {
+      try { return JSON.parse(localStorage.getItem(KEY))?.index === index; } catch { return false; }
+    },
     // On a level just started: light what was lit, and stand at the last of it.
     restore() {
       let saved = null;

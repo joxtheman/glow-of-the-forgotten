@@ -100,6 +100,48 @@ function drawRune(ctx, x, y, r, n, { lit = 1, turn = 0, squash = 1 } = {}) {
   ctx.restore();
 }
 
+// A rune that has been won, on a menu: its light breathes, the carving flares,
+// and small sparks of the stone's own colour circle it and rise.
+function drawRuneWon(ctx, x, y, r, n, time) {
+  const [light, , , halo] = runeStone(n);
+  const breath = 0.5 + 0.5 * Math.sin(time * 2.2);
+  const glow = ctx.createRadialGradient(x, y, r * 0.3, x, y, r * 1.75);
+  glow.addColorStop(0, `rgba(${halo}, ${0.45 + 0.3 * breath})`);
+  glow.addColorStop(1, `rgba(${halo}, 0)`);
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(x, y, r * 1.75, 0, Math.PI * 2);
+  ctx.fill();
+  drawRune(ctx, x, y, r, n);
+  // The carving again, over itself, swelling with the breath.
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.lineJoin = ctx.lineCap = 'round';
+  ctx.globalAlpha = breath;
+  ctx.shadowColor = `rgb(${halo})`;
+  ctx.shadowBlur = r * 2;
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = r * 0.14;
+  ctx.beginPath();
+  for (const stroke of RUNE_GLYPHS[n % RUNE_GLYPHS.length]) {
+    stroke.forEach(([px, py], i) => ctx[i ? 'lineTo' : 'moveTo'](px * r * 0.58, py * r * 0.58));
+  }
+  ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle = light;
+  for (let i = 0; i < 4; i++) {
+    const life = (time * 0.35 + i / 4) % 1, a = time * 0.8 + i * 1.7;
+    const s = r * 0.13 * Math.sin(life * Math.PI);
+    const px = x + Math.cos(a) * r * 1.35, py = y + Math.sin(a) * r * 0.8 + r * (0.5 - life);
+    ctx.beginPath();
+    ctx.moveTo(px, py - s * 2);
+    ctx.lineTo(px + s, py);
+    ctx.lineTo(px, py + s * 2);
+    ctx.lineTo(px - s, py);
+    ctx.fill();
+  }
+}
+
 const haul = {
   flights: [], // prizes on their way to a counter
   landedAt: {},
