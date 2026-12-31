@@ -535,9 +535,52 @@ const art = (() => {
 
       for (const l of enemies.lurkers) {
         const x = l.x + LURKER_W / 2, y = l.y + LURKER_H;
-        const creep = l.lit ? 0 : Math.sin(time * 14) * 3;
-        shape(ctx, [[x - 15, y], [x - 12, y - 24], [x - 6, y - 34], [x + 6, y - 34], [x + 12, y - 24], [x + 15, y],
-                    [x + 6 + creep, y - 5], [x, y], [x - 6 - creep, y - 5]], l.lit ? '#8b8794' : '#15101f', l.lit ? INK : '#7a5ab0');
+        const awake = !l.lit && !(l.dazed > 0);
+        // Its arm comes up when the hero is close, and as it takes a light.
+        const reach = awake && ((time - (l.crushed ?? -9)) < 0.5 ||
+          (Math.abs(player.x + player.w / 2 - x) < 90 && Math.abs(player.y + player.h - y) < 60));
+        const fill = l.lit ? '#8b8794' : '#15101f', rim = l.lit ? INK : '#9a78d0';
+        if (awake) glow(ctx, x, y - 12, 40, '122, 90, 176', reach ? 0.5 : 0.28);
+        const creep = l.lit ? 0 : Math.sin(time * 7) * 2;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(l.facing || -1, 1);
+        ctx.lineCap = ctx.lineJoin = 'round';
+        for (const side of [1, -1]) {
+          const up = reach && side > 0, far = side > 0 ? (up ? 17 : 7) : 2;
+          const hx = side * (27 + far + creep), hy = up ? -12 : -2;
+          for (const [colour, width] of [[rim, 6.4], [fill, 4]]) {
+            ctx.beginPath();
+            ctx.moveTo(side * 7, -20);
+            ctx.lineTo(side * (22 + far * 0.4), up ? -30 : -20);
+            ctx.lineTo(hx, hy);
+            ctx.strokeStyle = colour;
+            ctx.lineWidth = width;
+            ctx.stroke();
+          }
+          for (const k of [-1, 0, 1]) shape(ctx, [[hx, hy], [hx + side * 7, hy + k * 3 + 2]], null, l.lit ? INK : '#d9c4ff', 1.5);
+        }
+        ctx.beginPath(); // the hump, hunched low, running out into a pool
+        ctx.moveTo(-24, 0);
+        ctx.quadraticCurveTo(-13, -2, -13, -15);
+        ctx.quadraticCurveTo(-9, -33, 3, -30);
+        ctx.quadraticCurveTo(14, -26, 13, -13);
+        ctx.quadraticCurveTo(13, -2, 25, 0);
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+        ctx.strokeStyle = rim;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        if (!l.lit) { // a split of a mouth and a cluster of eyes
+          const open = reach ? 9 : 3;
+          shape(ctx, [[-7, -13], [-3, -11], [0, -14], [3, -11], [6, -14], [10, -12], [6, -13 + open], [2, -10 + open], [-2, -13 + open], [-5, -10 + open]], '#4a1a6a', '#d9c4ff', 1);
+          for (const [ex, ey, r] of [[0, -22, 2.2], [7, -21, 2.6], [4, -26, 1.3]]) {
+            if (l.dazed > 0) { ctx.fillStyle = '#9a78d0'; ctx.fillRect(ex - r, ey, r * 2, 1.5); }
+            else circle(ctx, ex, ey, reach ? r * 1.3 : r, reach ? '#ff6a6a' : '#d9b8ff');
+          }
+        }
+        ctx.restore();
         const gulp = (time - (l.crushed ?? -9)) / 0.5; // swallowing a light
         if (gulp >= 0 && gulp < 1) {
           glow(ctx, x, y - 18, 30 + 46 * gulp, '122, 90, 176', 0.85 * (1 - gulp));
@@ -555,9 +598,7 @@ const art = (() => {
           ctx.strokeStyle = INK;
           ctx.lineWidth = 1.5;
           ctx.beginPath();
-          ctx.moveTo(x - 4, y - 32); ctx.lineTo(x + 1, y - 20); ctx.lineTo(x - 5, y - 9);
-          ctx.moveTo(x - 8, y - 24); ctx.lineTo(x - 3, y - 24);
-          ctx.moveTo(x + 3, y - 24); ctx.lineTo(x + 8, y - 24);
+          ctx.moveTo(x - 2, y - 28); ctx.lineTo(x + 3, y - 18); ctx.lineTo(x - 3, y - 7);
           ctx.stroke();
         } else if (l.dazed > 0) { // circling sparks; they run out as it wakes
           for (let n = 0; n < Math.ceil(l.dazed); n++) {
@@ -685,31 +726,63 @@ const art = (() => {
           continue;
         }
         const dazed = h.dazed > 0;
-        const ground = h.floor - HOPPER_H;
-        const air = h.y < ground - 1;
-        const crouch = !dazed && !air && h.t > HOPPER_REST - 0.3 ? 4 : 0; // about to spring
+        const air = h.y < h.floor - HOPPER_H - 1;
+        const coil = !dazed && !air && h.t > HOPPER_REST - 0.3; // about to spring
         const x = h.x + HOPPER_W / 2, y = h.y + HOPPER_H;
-        if (!dazed) glow(ctx, x, y - 12, 30, '255, 120, 60', 0.4);
-        for (const side of [-1, 1]) { // long hind legs
-          shape(ctx, [[x + side * 8, y - 8], [x + side * 19, y - (air ? 4 : 14 - crouch)], [x + side * (air ? 14 : 17), y + (air ? 7 : 0)]], null, INK, 4);
+        const rim = dazed ? '#b9d8e0' : '#ff9a5a', body = dazed ? '#5a6480' : '#4a2228';
+        if (!dazed) glow(ctx, x, y - 16, coil ? 46 : 34, '255, 100, 40', coil ? 0.6 : 0.4);
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(h.dir * 1.12, 1.12); // a touch larger than what can hurt
+        ctx.lineCap = ctx.lineJoin = 'round';
+        const sink = coil ? 5 : 0;
+        const stroke = (points, colour, width) => {
+          ctx.beginPath();
+          points.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+          ctx.strokeStyle = colour;
+          ctx.lineWidth = width;
+          ctx.stroke();
+        };
+        for (const fx of [6, 13]) { // its small fore legs
+          const leg = [[fx, -11 + sink], [fx + 3, -5 + sink / 2], [fx + (air ? 7 : 2), air ? -1 : 0]];
+          stroke(leg, rim, 3.6);
+          stroke(leg, INK, 1.6);
         }
-        ctx.beginPath();
-        ctx.ellipse(x, y - 11 + crouch / 2, 15, 12 - crouch / 2, 0, 0, Math.PI * 2);
-        ctx.fillStyle = dazed ? '#5a6480' : '#4a2228';
-        ctx.fill();
-        ctx.strokeStyle = dazed ? '#b9d8e0' : '#ff9a5a';
+        shape(ctx, [[-19, -9 + sink], [-10, -19 + sink], [5, -22 + sink], [12, -17 + sink], [8, -8 + sink], [-8, -5 + sink]], body, rim, 1.8);
+        // One great hind leg: a heavy thigh up to a knee above the back, a
+        // thin shin down. In the air it is flung out behind.
+        const knee = air ? [-25, -24] : [-24, coil ? -32 : -36], foot = air ? [-36, -2] : [-17, 0];
+        const shin = [knee, foot, air ? [foot[0] - 4, foot[1] + 8] : [-7, 0]];
+        stroke(shin, rim, 5.4);
+        stroke(shin, INK, 2.8);
+        shape(ctx, [[1, -15 + sink], knee, [knee[0] + 4, knee[1] + 9], [-8, -8 + sink]], dazed ? '#8b95ab' : '#8a3424', rim, 1.8);
+        // Head, with feelers swept back and two hooked jaws.
+        shape(ctx, [[10, -23 + sink], [21, -20 + sink], [23, -10 + sink], [14, -7 + sink], [9, -12 + sink]], body, rim, 1.8);
+        ctx.strokeStyle = rim;
         ctx.lineWidth = 1.5;
-        ctx.stroke();
-        for (const side of [-1, 1]) {
-          if (dazed) {
-            ctx.fillStyle = INK;
-            ctx.fillRect(x + side * 6 - 3, y - 17, 6, 2);
-          } else circle(ctx, x + side * 6, y - 17 + crouch / 2, 3.2, '#ffd27a', INK, 1);
+        for (const k of [0, 5]) {
+          ctx.beginPath();
+          ctx.moveTo(15 - k, -22 + sink);
+          ctx.quadraticCurveTo(4 - k, -46 + sink, -12 - k, -42 + sink + Math.sin(time * 6 + k) * 2);
+          ctx.stroke();
         }
+        const gape = dazed ? 0 : coil || air ? 6 : 2 + Math.sin(time * 4);
+        for (const side of [-1, 1]) {
+          shape(ctx, [[20, -9 + sink + side], [28, -9 + sink + side * (gape + 2)], [25, -9 + sink + side * 0.5]], '#fff4e0', INK, 0.9);
+        }
+        if (dazed) {
+          ctx.fillStyle = INK;
+          ctx.fillRect(13, -17, 7, 2);
+        } else {
+          circle(ctx, 17, -16 + sink, 3.6, coil ? '#ffffff' : '#ffd27a', INK, 0.8);
+          stroke([[18, -18.5 + sink], [17, -13.5 + sink]], INK, 1.6);
+          shape(ctx, [[11, -23 + sink], [23, -18 + sink], [22, -16 + sink], [12, -20 + sink]], INK);
+        }
+        ctx.restore();
         if (dazed) {
           for (let i = 0; i < Math.ceil(h.dazed / 2); i++) {
             const a = time * 5 + i * 2.1;
-            circle(ctx, x + Math.cos(a) * 16, y - 30 + Math.sin(a) * 4, 2.2, '#d9fbff');
+            circle(ctx, x + Math.cos(a) * 16, y - 44 + Math.sin(a) * 4, 2.2, '#d9fbff');
           }
         }
       }

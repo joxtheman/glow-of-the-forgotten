@@ -260,25 +260,46 @@ const deep = {
   },
 
   drawBlank(c, b, time) {
-    c.save();
-    c.translate(b.x, b.y + Math.sin(time * 2 + b.homeX) * 3);
-    c.rotate(Math.sin(time * 1.4 + b.homeX) * 0.14);
-    c.fillStyle = 'rgba(232, 232, 220, 0.92)';
-    c.strokeStyle = '#51505a';
-    c.lineWidth = 2;
-    c.beginPath();
-    c.moveTo(-15, -19);
-    c.lineTo(9, -19);
-    c.lineTo(15, -12);
-    c.lineTo(14, 16);
-    for (let n = 3; n >= 0; n--) c.lineTo(-15 + n * 7.5, 16 + (n % 2 ? 5 : 0) + Math.sin(time * 7 + n) * 2);
-    c.closePath();
-    c.fill();
-    c.stroke();
-    c.fillStyle = '#23222c'; // two holes where nothing was written
-    for (const x of [-6, 5]) {
+    // What it is doing shows in how its pages hold together.
+    const cx = player.x + player.w / 2, cy = player.y + player.h / 2;
+    const shy = orb.state === 'resting' && Math.hypot(b.x - orb.x, b.y - orb.y) < lightRadius() + BLANK_R + 12;
+    const rush = !shy && !player.dead && cx > b.range[0] && cx < b.range[1] && Math.hypot(cx - b.x, cy - b.y) < BLANK_SIGHT;
+    const sheet = (x, y, turn, size, fill) => {
+      c.save();
+      c.translate(x, y);
+      c.rotate(turn);
+      c.scale(size, size);
       c.beginPath();
-      c.ellipse(x, -5, 3, 5, 0, 0, Math.PI * 2);
+      for (const [px, py] of [[-9, -12], [7, -13], [10, -6], [7, -2], [10, 4], [8, 12], [2, 9], [-3, 13], [-8, 8], [-10, -1], [-7, -5]]) c.lineTo(px, py);
+      c.closePath();
+      c.fillStyle = fill;
+      c.fill();
+      c.strokeStyle = '#51505a';
+      c.lineWidth = 1.8;
+      c.stroke();
+      c.restore();
+    };
+    c.save();
+    c.translate(b.x, b.y + 18);
+    const spread = shy ? 1.45 : rush ? 0.95 : 1.1;
+    const back = Math.sign(b.x - cx) || 1; // loose pages stream out behind it
+    [[-17, -30, -0.7, 0.55], [16, -34, 0.5, 0.5], [-20, -8, 0.4, 0.62], [19, -9, -0.5, 0.58], [2, -40, 0.15, 0.4]].forEach(([x, y, turn, size], i) => {
+      const swirl = time * (rush ? 6 : 2.2) + i * 1.7 + b.homeX;
+      sheet(x * spread + Math.cos(swirl) * 3 + (rush ? back * (8 + i * 3) : 0), -18 + (y + 18) * spread + Math.sin(swirl) * 3,
+            turn + Math.sin(swirl) * 0.5, size, 'rgba(208, 208, 198, 0.95)');
+    });
+    const bob = Math.sin(time * 2 + b.homeX) * 2;
+    sheet(0, -18 + bob, rush ? -back * 0.35 : shy ? back * 0.3 : Math.sin(time * 1.4 + b.homeX) * 0.14, 1.25, '#eeeee2');
+    c.fillStyle = '#23222c';
+    for (const x of [-5, 5]) { // two torn holes
+      const y = -21 + bob, tall = shy ? 2 : rush ? 7 : 5;
+      c.beginPath();
+      for (const [px, py] of [[x - 3, y], [x, y - tall], [x + 3.5, y - 1], [x + 1, y + tall], [x - 2, y + 2]]) c.lineTo(px, py);
+      c.fill();
+    }
+    if (rush) { // and a torn mouth
+      c.beginPath();
+      for (const [px, py] of [[-7, -9], [-3, -6], [0, -10], [3, -6], [8, -9], [3, -1], [-3, -1]]) c.lineTo(px, py + bob);
       c.fill();
     }
     c.restore();
