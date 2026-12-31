@@ -72,10 +72,6 @@ const LEVEL_1 = {
     spots: [[920, 80], [2030, -172], [3800, 130]], // early, up the tower, past the pits
     text: 'Every dusk you walked this road with a long taper, waking the lamps one by one.',
   },
-  checkpoints: [
-    { x: 2470, y: 440 }, // past the tower, before the first pits
-    { x: 3990, y: 440 }, // before the final puzzle
-  ],
   signs: [
     { x: 40, y: 300, text: 'Move and jump' },
     { x: 40, y: 330, text: 'Click to throw, E to call it back', touch: 'Drag to throw, tap to call it back' },
@@ -147,11 +143,6 @@ const LEVEL_2 = {
     rect: [5500, 268, 20, 24],
     text: 'You once taught this whole city to read by the light you carry.',
   },
-  checkpoints: [
-    { x: 2600, y: 440 }, // before the shade, clear of the door
-    { x: 3660, y: 440 }, // before the final puzzle
-    { x: 4815, y: 440 }, // before the last mite, clear of the door and its patrol
-  ],
   signs: [
     { x: 40, y: 345, text: 'Something else is awake down here.' },
     { x: 500, y: 250, text: 'Throw your orb at it to daze it.' },
@@ -216,10 +207,6 @@ const LEVEL_3 = {
     rect: [5400, 268, 20, 24],
     text: 'Your sister hung these chimes so you would always know the way back.',
   },
-  checkpoints: [
-    { x: 1235, y: 440 }, // before the first swarm
-    { x: 4465, y: 440 }, // before the last crossing
-  ],
   signs: [
     { x: 40, y: 300, text: 'These gardens still ring.' },
     { x: 360, y: 210, text: 'Strike the chime with your orb.' },
@@ -286,11 +273,6 @@ const LEVEL_4 = {
     rect: [5300, 168, 20, 24],
     text: 'From the top of this stair you watched every window light up, one by one.',
   },
-  checkpoints: [
-    { x: 2650, y: 440 }, // before the magpie
-    { x: 3465, y: 440 }, // before the stolen wind
-    { x: 4150, y: 440 }, // before the last climb
-  ],
   signs: [
     { x: 40, y: 300, text: 'The stair breathes here.' },
     { x: 380, y: 160, text: 'Step into the wind.' },
@@ -338,7 +320,6 @@ LEVEL_3.solids.push(...tower3.walls, tower3.first, tower3.second, tower3.top);
 LEVEL_3.hidden.push(tower3.steps[1]);
 LEVEL_3.chimes.push({ x: 3450, y: 60, time: 4, bridge: tower3.steps[0], step: true });
 LEVEL_3.climb = tower3.climb;
-LEVEL_3.checkpoints.push({ x: 3110, y: 440 }); // at the foot of the tower
 LEVEL_3.fragments = {
   spots: [[3900, 60], tower3.spot, [1900, 190]], // high above the perch, up the tower, by the first swarm
   text: 'She tied the last chime too high on purpose, and laughed while you jumped.',
@@ -351,7 +332,6 @@ LEVEL_4.hidden.push(...tower4.steps);
 LEVEL_4.vents.push({ rect: tower4.at(140, 120, 90, 320), plates: [LEVEL_4.switches.length] });
 LEVEL_4.switches.push([1170, 432, 60, 8]);
 LEVEL_4.climb = tower4.climb;
-LEVEL_4.checkpoints.push({ x: 1380, y: 440 }); // at the foot of the tower
 LEVEL_4.fragments = {
   spots: [tower4.spot, [4000, 190], [2945, 220]], // the last is in the first magpie's beak
   held: { spot: 2, magpie: 0 }, // daze that bird to make it drop it
@@ -446,13 +426,6 @@ const LEVEL_5 = {
     spots: [[1050, 185], [1475, 278], [3255, 232]],
     text: 'Your sister burned her finger on the first ember, and you sang until she laughed.',
   },
-  checkpoints: [
-    { x: 1080, y: 440 }, // before the breaking bridge
-    { x: 1830, y: 440 }, // before the leaper
-    { x: 2640, y: 440 }, // before the shade
-    { x: 3640, y: 440 }, // before the fallen wall
-    { x: 5080, y: 440 }, // out of the cellar, before the furnace floor
-  ],
   signs: [
     { x: 40, y: 300, text: 'The old fires still breathe.' },
     { x: 40, y: 325, text: 'Wait, then run.' },
@@ -539,12 +512,6 @@ const LEVEL_6 = {
     spots: [[1025, 300], [3815, 296], [5615, 300]],
     text: 'Your sister folded paper boats, and you set a spark of light in each one.',
   },
-  checkpoints: [
-    { x: 1400, y: 440 }, // across it
-    { x: 2500, y: 300 }, // on the quay
-    { x: 3150, y: 440 }, // before the pike
-    { x: 4240, y: 440 }, // before the dock
-  ],
   signs: [
     { x: 40, y: 300, text: 'The sea still comes and goes.' },
     { x: 40, y: 325, text: 'Cross while the water is low.' },
@@ -627,13 +594,6 @@ const LEVEL_7 = {
     spots: [[2035, 292], [4230, 140], [5115, 300]],
     text: 'Your sister pressed her hand to the ice and waited until it kept the shape.',
   },
-  checkpoints: [
-    { x: 1470, y: 440 }, // before the floes
-    { x: 3340, y: 440 }, // before the wind
-    { x: 3800, y: 220 }, // the high walk
-    { x: 4650, y: 440 }, // before the hidden stones
-    { x: 5360, y: 440 }, // before the long hall
-  ],
   signs: [
     { x: 40, y: 300, text: 'Ice. Your feet do not stop at once.' },
     { x: 40, y: 325, text: 'Only a warm light can melt it.' },
@@ -694,10 +654,6 @@ const LEVEL_8 = {
     spots: [[1790, 236], [3780, 210], [4860, 392]],
     text: 'Your sister held your hand so tightly that you remember it still.',
   },
-  checkpoints: [
-    { x: 1180, y: 440 }, { x: 2040, y: 440 }, { x: 3200, y: 440 },
-    { x: 4020, y: 440 }, { x: 5100, y: 440 }, { x: 6030, y: 440 },
-  ],
   signs: [
     { x: 40, y: 300, text: 'The city is coming down. Do not stop.' },
     { x: 1500, y: 220, text: 'Springs throw you higher than you can jump.' },
@@ -787,15 +743,6 @@ const LEVEL_9 = {
     spots: [[1560, 196], [3130, 140], [5465, 300]],
     text: 'Your sister counted the bells with you, and always lost count at seven.',
   },
-  checkpoints: [
-    { x: 1210, y: 440 }, // before the blades
-    { x: 1900, y: 440 }, // before the spiders
-    { x: 3520, y: 440 }, // before the door
-    { x: 4064, y: 440 }, // before the lifts, well clear of the door
-    { x: 4930, y: 440 }, // before the last pits
-    { x: 5720, y: 440 }, // before the great hall
-    { x: 8080, y: 300 }, // only past the long road, never along it
-  ],
   signs: [
     { x: 40, y: 300, text: 'The old clockwork still turns.' },
     { x: 40, y: 325, text: 'Step on, and ride.' },
@@ -865,10 +812,6 @@ const LEVEL_10 = {
     spots: [[1280, 318], [4735, 250], [6105, 345]],
     text: 'Your sister was afraid of the dark, and you told her it was only waiting for a lamp.',
   },
-  checkpoints: [
-    { x: 760, y: 440 }, { x: 1630, y: 440 }, { x: 2780, y: 440 },
-    { x: 3580, y: 440 }, { x: 5100, y: 440 }, { x: 6380, y: 440 },
-  ],
   signs: [
     { x: 40, y: 300, text: 'No lamps burn down here. Your light is all you have.' },
     { x: 40, y: 325, text: 'Crystals drink your light, and keep it a while.' },
@@ -955,10 +898,6 @@ const LEVEL_11 = {
     spots: [[3550, 330], [5435, 486], [6580, 262]],
     text: 'Your sister drew her letters backwards, and you told her they were only looking behind them.',
   },
-  checkpoints: [
-    { x: 2420, y: 440 }, { x: 3180, y: 440 }, { x: 4100, y: 440 },
-    { x: 4950, y: 440 }, { x: 5850, y: 440 }, { x: 6850, y: 440 },
-  ],
   signs: [
     { x: 60, y: 300, text: 'Heavy things fall.' },
     { x: 900, y: 270, text: 'Cracked stone cannot bear it.' },
@@ -1046,10 +985,6 @@ const LEVEL_12 = {
     spots: [[3320, 494], [5640, 330], [6885, 250]],
     text: 'Your sister stitched her own little book, and every page of it was about you.',
   },
-  checkpoints: [
-    { x: 1450, y: 440 }, { x: 2400, y: 440 }, { x: 3200, y: 440 }, { x: 4060, y: 440 },
-    { x: 4960, y: 440 }, { x: 5820, y: 440 }, { x: 6520, y: 440 }, { x: 7000, y: 440 }, { x: 7620, y: 440 },
-  ],
   signs: [
     { x: 60, y: 300, text: 'The presses never stopped.' },
     { x: 1500, y: 180, text: 'Heavy things can jam it.' },
@@ -1119,10 +1054,6 @@ const LEVEL_13 = {
     spots: [[3525, 260], [4850, 250], [5825, 215]],
     text: 'Your sister hid notes in the drawers for you to find, and you always pretended to be surprised.',
   },
-  checkpoints: [
-    { x: 1220, y: 440 }, { x: 2200, y: 440 }, { x: 3180, y: 440 }, { x: 4040, y: 440 },
-    { x: 5100, y: 440 }, { x: 6460, y: 440 }, { x: 7980, y: 440 },
-  ],
   signs: [
     { x: 60, y: 300, text: 'Every drawer has its weight.' },
     { x: 1300, y: 190, text: 'Two drawers. Two orbs.' },
@@ -1195,10 +1126,6 @@ const LEVEL_14 = {
     spots: [[2200, 330], [4560, 0], [7245, 245]],
     text: 'Your sister asked what a dome was for, and you said: so the stories have room to rise.',
   },
-  checkpoints: [
-    { x: 700, y: 440 }, { x: 1600, y: 440 }, { x: 2200, y: 440 }, { x: 3300, y: 440 },
-    { x: 4960, y: 440 }, { x: 5700, y: 440 }, { x: 6900, y: 440 }, { x: 7900, y: 440 },
-  ],
   signs: [
     { x: 60, y: 300, text: 'The dome is filling.' },
     { x: 760, y: 260, text: 'Many small ones. One throw stops one.' },
@@ -1265,10 +1192,6 @@ const LEVEL_15 = {
     spots: [[1070, 508], [5805, 250], [7910, 330]],
     text: 'Your sister made you promise that no story of yours would end with someone alone in the dark.',
   },
-  checkpoints: [
-    { x: 700, y: 440 }, { x: 2260, y: 440 }, { x: 3200, y: 440 }, { x: 4180, y: 440 },
-    { x: 5500, y: 440 }, { x: 6380, y: 440 }, { x: 7040, y: 440 }, { x: 8060, y: 440 },
-  ],
   signs: [
     { x: 60, y: 300, text: 'What was sealed here is awake.' },
     { x: 860, y: 260, text: 'Three floors, one below another.' },
@@ -1289,14 +1212,13 @@ function lengthen(data, at, by, add) {
   for (const key of ['solids', 'switches', 'hazards', 'hidden', 'crumbles', 'ice']) {
     if (data[key]) data[key] = data[key].map(rect);
   }
-  for (const key of ['doors', 'flames', 'hoppers', 'mites', 'rams', 'shades', 'chimes', 'vents', 'tides', 'floats', 'fish', 'icicles', 'checkpoints', 'signs']) {
+  for (const key of ['doors', 'flames', 'hoppers', 'mites', 'rams', 'shades', 'chimes', 'vents', 'tides', 'floats', 'fish', 'icicles', 'signs']) {
     if (data[key]) data[key] = data[key].map(thing);
   }
   data.memory = thing(data.memory);
   data.fragments = { ...data.fragments, spots: data.fragments.spots.map(rect) };
   data.width += by;
   for (const [key, list] of Object.entries(add)) data[key] = [...(data[key] || []), ...list];
-  data.checkpoints.sort((a, b) => a.x - b.x);
 }
 
 // The Old Foundry: three pits, fire, spikes and a leaper under the high road.
@@ -1311,7 +1233,6 @@ lengthen(LEVEL_5, 6220, 1200, {
   ],
   hazards: [[6820, 428, 48, 12]],
   hoppers: [{ x: 7180, floor: 440, range: [7100, 7260], hunt: [7080, 7280], over: { chime: 0, max: 7940 } }],
-  checkpoints: [{ x: 7830, y: 440 }], // past the long road and the chime's bridge
 });
 
 // The cellar under its fallen wall is a long one: a fire that never rests, a
@@ -1322,7 +1243,6 @@ lengthen(LEVEL_5, 4140, 1000, {
   crumbles: [[4460, 760, 60, 16], [4570, 760, 60, 16]],
   hoppers: [{ x: 4850, floor: 760, range: [4760, 4960], hunt: [4680, 5040] }],
   hazards: [[5060, 748, 48, 12]],
-  checkpoints: [{ x: 3990, y: 760 }], // where the drop ends
 });
 // Its floor, broken by the pit.
 LEVEL_5.solids = LEVEL_5.solids.filter(([x, y]) => !(x === 3860 && y === 760))
@@ -1338,7 +1258,6 @@ lengthen(LEVEL_6, 5300, 1300, {
   hazards: [[6120, 428, 48, 12]],
   flames: [{ x: 6440, y: 440, h: 130, period: 2.6, on: 1.2 }],
   mites: [{ x: 6260, floor: 440, range: [6200, 6340], hunt: [6140, 6380] }],
-  checkpoints: [{ x: 6540, y: 440 }], // only past the long road, never along it
 });
 
 // The Frozen Gallery: pits, spikes and a third ram on the ice.
@@ -1348,7 +1267,29 @@ lengthen(LEVEL_7, 6500, 1300, {
   hidden: [6460, 6670, 6880, 7090, 7300, 7510].map((x) => [x, 250, 80, 14]),
   hazards: [[6730, 428, 48, 12], [7650, 428, 48, 12]],
   rams: [{ x: 7280, floor: 440, range: [7000, 7400] }],
-  checkpoints: [{ x: 7750, y: 440 }], // only past the long road, never along it
+});
+
+// Where the lamps stand: about two screens apart, so that one is never in sight
+// of the next, and none by an exit door, which saves by itself. A plain number
+// is a lamp on the road; a pair is one up high.
+[
+  [LEVEL_1, [2100, 3990]],
+  [LEVEL_2, [1600, 3660]],
+  [LEVEL_3, [1880, 3680]],
+  [LEVEL_4, [1680, 3465]],
+  [LEVEL_5, [1830, [3990, 760], 6080]],
+  [LEVEL_6, [[2500, 300], 4240, 6540]],
+  [LEVEL_7, [2160, 4650, 6660]],
+  [LEVEL_8, [2040, 4020, 6030]],
+  [LEVEL_9, [1900, 4064, 5720]],
+  [LEVEL_10, [2780, 5100]],
+  [LEVEL_11, [2100, 4100, 5850]],
+  [LEVEL_12, [2400, 4960, 7000]],
+  [LEVEL_13, [2200, 4040, 6460]],
+  [LEVEL_14, [1600, 3300, 4960, 6900]],
+  [LEVEL_15, [2260, 4180, 6600]],
+].forEach(([data, lamps]) => {
+  data.checkpoints = lamps.map((at) => (Array.isArray(at) ? { x: at[0], y: at[1] } : { x: at, y: 440 }));
 });
 
 const LEVELS = [LEVEL_1, LEVEL_2, LEVEL_3, LEVEL_4, LEVEL_5, LEVEL_6, LEVEL_7, LEVEL_8, LEVEL_9, LEVEL_10, LEVEL_11, LEVEL_12, LEVEL_13, LEVEL_14, LEVEL_15];

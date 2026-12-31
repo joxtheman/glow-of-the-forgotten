@@ -416,6 +416,12 @@ const gate = {
       for (let i = 1; i < 14; i++) ctx.fillRect(x + (GATE_WIDTH * i) / 14 - 1.5, y + 2, 3, 3);
     }
     this.lantern(ctx, mid);
+    // A flame wakes at its foot once you have reached it: you come back here now.
+    if (player.doorLit()) {
+      const k = this.scale(), y = this.floor - 22 * k;
+      this.bloom(ctx, mid, y, 62 * k, '255, 180, 80', 0.6 + 0.08 * Math.sin(time * 4));
+      this.bloom(ctx, mid, y - Math.sin(time * 9) * k, 13 * k, '255, 244, 200', 1);
+    }
     this.hollows(ctx, time);
   },
 

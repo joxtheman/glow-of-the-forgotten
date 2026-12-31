@@ -44,6 +44,11 @@ const player = {
     this.respawn();
   },
 
+  doorLit() {
+    for (const c of this.lit.keys()) if (c.door) return true;
+    return false;
+  },
+
   // Every death waits this long before the hero is back at a checkpoint: the
   // one closest to where they fell, out of the level start and lit shrines.
   die() {
@@ -128,6 +133,15 @@ const player = {
       this.checkpoint = c;
       this.lit.set(c, clock);
       sound.play('checkpoint');
+      spot.keep();
+    }
+    // The exit's own lantern saves too: once at the door, you come back to it.
+    if (!level.relic && !level.testRoom && this.grounded && !this.doorLit()
+        && Math.abs(this.y + this.h - gate.floor) < 2 && this.x > gate.x - 170 && this.x < gate.x) {
+      this.checkpoint = { x: this.x, y: gate.floor, door: true };
+      this.lit.set(this.checkpoint, clock);
+      sound.play('checkpoint');
+      spot.keep();
     }
     if (this.y > pitDepth(this.x + this.w / 2)) this.die(); // fell down a pit
   },
@@ -176,3 +190,41 @@ const player = {
 function approach(value, target, step) {
   return value < target ? Math.min(value + step, target) : Math.max(value - step, target);
 }
+
+// Where you had got to in a level, kept so that Continue returns you there.
+const spot = (() => {
+  const KEY = 'orbbound-spot';
+  return {
+    keep() {
+      if (level.relic || level.testRoom) return;
+      const lit = [...player.lit.keys()];
+      try {
+        localStorage.setItem(KEY, JSON.stringify({ index: level.index, at: player.checkpoint.x,
+          lamps: lit.filter((c) => !c.door).map((c) => c.x), door: lit.find((c) => c.door) }));
+      } catch {}
+    },
+    forget() {
+      try { localStorage.removeItem(KEY); } catch {}
+    },
+    // On a level just started: light what was lit, and stand at the last of it.
+    restore() {
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem(KEY)); } catch {}
+      if (!saved || saved.index !== level.index) return;
+      const lit = level.checkpoints.filter((c) => saved.lamps.includes(c.x));
+      if (saved.door) lit.push(saved.door);
+      const at = lit.find((c) => c.x === saved.at) || lit.at(-1);
+      if (!at) return; // the lamps have moved since
+      for (const c of lit) player.lit.set(c, -9);
+      player.checkpoint = at;
+      player.respawn();
+      // A light orb that lay behind you is in your hand again.
+      if (orbs.lost && at.x > level.lostLight.x) {
+        orbs.lost = false;
+        orb.reset();
+        document.body.classList.add('two-orbs');
+      }
+      objects.resetTraps(); // a chase starts again from behind you
+    },
+  };
+})();

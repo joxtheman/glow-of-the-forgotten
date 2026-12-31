@@ -26,6 +26,7 @@ const menu = (() => {
   // the hero has reached it.
   const CHAPTERS = 10, PER_CHAPTER = 10;
   let chapter = 0; // the page of the level map being shown
+  let picked = -1; // the lamp whose card is shown
 
   function drawChapter() {
     const first = chapter * PER_CHAPTER;
@@ -35,44 +36,66 @@ const menu = (() => {
     $('chapter-prev').disabled = chapter === 0;
     $('chapter-next').disabled = chapter === CHAPTERS - 1;
 
-    const tiles = [];
+    // Ten lamps along the road, each a button over its place in the picture.
+    const lamps = [];
+    road.state.chapter = chapter;
+    road.state.lamps = [];
+    road.state.hero = -1;
+    const here = level.relic ? level.back : level.index;
     for (let i = first; i < first + PER_CHAPTER; i++) {
       const open = i <= unlocked && i < LEVELS.length;
-      const tile = document.createElement('button');
-      tile.type = 'button';
-      tile.id = 'level-' + (i + 1);
-      tile.disabled = !open;
-      tile.className = 'tile' + (open && i === level.index ? ' current' : '');
-      tile.setAttribute('aria-label', open
-        ? t('Level {n}, {name}', { n: i + 1, name: t(LEVELS[i].name) })
-        : t('Level {n}, locked', { n: i + 1 }));
-      const number = document.createElement('b');
-      number.textContent = i + 1;
-      const name = document.createElement('small');
-      if (open) name.textContent = t(LEVELS[i].name);
-      else name.className = 'lock';
-      tile.append(number, name);
-      const { found, total } = i < LEVELS.length ? objects.fragmentCount(i) : { total: 0 };
-      if (open && total) {
-        const count = document.createElement('em');
-        count.textContent = found + ' / ' + total + (objects.doorOpened(i) ? ' ✓' : '');
-        tile.append(count);
-        tile.setAttribute('aria-label', tile.getAttribute('aria-label') + ', ' + t('{found} of {total} memory fragments', { found, total }));
-      }
-      if (open && objects.doorOpened(i)) {
-        tile.classList.add('passed'); // a small open doorway in the corner
-        tile.setAttribute('aria-label', tile.getAttribute('aria-label') + ', ' + t('door opened'));
-      }
-      // From the pause menu this drops the level being played, so ask first.
-      tile.addEventListener('click', () => (levelsFrom === 'menu-home' ? cross(() => begin(i)) : askToGo(i)));
-      tiles.push(tile);
+      const passed = open && objects.doorOpened(i);
+      road.state.lamps.push({ open, lit: passed });
+      if (open && i === here) road.state.hero = i - first;
+      const lamp = document.createElement('button');
+      lamp.type = 'button';
+      lamp.id = 'level-' + (i + 1);
+      lamp.className = 'lamp';
+      const [x, y] = road.lamps[i - first];
+      lamp.style.left = x - 40 + 'px';
+      lamp.style.top = y - 92 + 'px';
+      let label = open ? t('Level {n}, {name}', { n: i + 1, name: t(LEVELS[i].name) }) : t('Level {n}, locked', { n: i + 1 });
+      const { found, total } = open ? objects.fragmentCount(i) : { total: 0 };
+      if (total) label += ', ' + t('{found} of {total} memory fragments', { found, total });
+      if (passed) label += ', ' + t('door opened');
+      lamp.setAttribute('aria-label', label);
+      // The first press shows what the lamp holds, a second one goes there.
+      lamp.addEventListener('click', () => {
+        if (picked === i && open) return go(i);
+        picked = i;
+        showCard();
+      });
+      lamps.push(lamp);
     }
-    $('levels').replaceChildren(...tiles);
-    // Chapter one's extras, each once it has been earned in play.
+    // Gone on to a later chapter: you are seen at this one's open door.
+    if (here >= first + PER_CHAPTER && road.state.lamps[PER_CHAPTER - 1].lit) road.state.hero = PER_CHAPTER;
+    $('levels').replaceChildren(...lamps);
+    if (picked < first || picked >= first + PER_CHAPTER) {
+      picked = road.state.hero >= 0 && road.state.hero < PER_CHAPTER ? first + road.state.hero
+        : first + Math.max(0, road.state.lamps.map((l) => l.open).lastIndexOf(true));
+    }
+    showCard();
+    // Each once it has been earned in play: the room past chapter one's door,
+    // and the story that opens chapter two.
     $('relic-room').hidden = !(chapter === 0 && ceremony.earned());
-    $('trailer').hidden = !(chapter === 0 && opening.watched());
+    $('trailer').hidden = !(chapter === 1 && opening.watched());
     drawHaul();
     drawTestRow();
+  }
+
+  // From the pause menu this drops the level being played, so ask first.
+  const go = (i) => (levelsFrom === 'menu-home' ? cross(() => begin(i)) : askToGo(i));
+
+  function showCard() {
+    const i = picked, open = i <= unlocked && i < LEVELS.length;
+    const { found, total } = open ? objects.fragmentCount(i) : { found: 0, total: 0 };
+    Object.assign(road.state, { picked: i - first(), found, total });
+    $('road-level').textContent = t('Level {n}', { n: i + 1 });
+    $('road-name').textContent = open ? t(LEVELS[i].name) : t('Still forgotten');
+    $('road-play').hidden = !open;
+    $('road-drops').hidden = !open;
+    // Said only where opening a door is what stands in the way.
+    $('road-locked').hidden = open || i >= LEVELS.length;
   }
 
   // What the chapter on this page has to collect, and how much of it is had.
@@ -145,6 +168,7 @@ const menu = (() => {
         objects.resetFragments(index);
         objects.closeDoors(index);
         objects.forgetEndings(index);
+        spot.forget();
         objects.unlockAll(index);
         vault.unlock(index);
         if (index >= PER_CHAPTER) ceremony.unlock(); // past the offering
@@ -242,12 +266,48 @@ const menu = (() => {
     $('memories').replaceChildren(...(entries.length ? entries : [make('p', t('Still forgotten'), 'forgotten')]));
   }
 
+  // What the paused level holds: its memory fragments, and the rune of its door.
+  const here = { found: 0, total: 0, open: false };
+  function drawHere() {
+    Object.assign(here, level.relic ? { total: 0 } : { ...objects.fragmentCount(level.index), open: objects.doorOpened(level.index) });
+    $('pause-here').hidden = !here.total;
+    $('pause-lamp').hidden = !!level.relic;
+    if (!here.total) return;
+    $('pause-count').textContent = t(here.open ? '{found} of {total} memories · the door is open' : '{found} of {total} memories · the door is shut', here);
+  }
+  function paintHere(now) {
+    requestAnimationFrame(paintHere);
+    const canvas = $('pause-drops');
+    if (!canvas.offsetParent) return;
+    const c = canvas.getContext('2d'), time = now / 1000, { found, total, open: passed } = here;
+    c.setTransform(3, 0, 0, 3, 0, 0);
+    c.clearRect(0, 0, 210, 44);
+    for (let n = 0; n < total; n++) {
+      if (n < found) drawDrop(c, 40 + n * 34, 24, 10, time, n);
+      else {
+        c.strokeStyle = 'rgba(150, 170, 220, 0.6)';
+        c.setLineDash([3, 3]);
+        c.beginPath();
+        c.arc(40 + n * 34, 24, 8, 0, Math.PI * 2);
+        c.stroke();
+        c.setLineDash([]);
+      }
+    }
+    c.fillStyle = 'rgba(217, 178, 106, 0.35)';
+    c.fillRect(137, 10, 1, 26);
+    c.globalAlpha = passed ? 1 : 0.35; // the rune waits behind a shut door
+    drawRune(c, 170, 22, 12, level.index, { lit: passed ? 1 : 0 });
+    c.globalAlpha = 1;
+  }
+  requestAnimationFrame(paintHere);
+
   // The main button says which level it leads to.
   function refresh() {
     const index = level.relic ? level.back : level.index;
     // Once the last level is done there is nothing to continue.
     $('play').textContent = started || index > 0 ? t('Continue · Level {n}', { n: index + 1 }) : t('Play');
     $('pause-level').textContent = level.relic ? t(level.name) : t('Level {n}', { n: level.index + 1 }) + ' · ' + t(level.name);
+    drawHere();
     drawChapter();
     drawMemories();
     relics.refresh();
@@ -310,8 +370,11 @@ const menu = (() => {
   // Not offered where the browser cannot do it, as on iPhones.
   $('full-hint').hidden = !document.documentElement.requestFullscreen;
 
-  function begin(index) {
+  // Continue goes back to the last lamp; a level picked from the map starts afresh.
+  function begin(index, resume = false) {
     startLevel(index);
+    if (resume) spot.restore();
+    else spot.forget();
     showTitle();
     play();
   }
@@ -339,7 +402,7 @@ const menu = (() => {
 
   // Entering from the main menu always starts the level over; only Resume, in
   // the pause menu, carries on from where the hero was.
-  onClick('play', () => cross(() => begin(level.relic ? level.back : level.index)));
+  onClick('play', () => cross(() => begin(level.relic ? level.back : level.index, true)));
   onClick('show-how', () => {
     show('menu-how');
     drawHow();
@@ -358,11 +421,13 @@ const menu = (() => {
   const openLevels = (from) => {
     levelsFrom = from;
     chapter = Math.floor(level.index / PER_CHAPTER);
+    picked = -1;
     show('menu-levels');
   };
   onClick('show-levels', () => openLevels('menu-home'));
   onClick('pause-levels', () => openLevels('menu-pause'));
   onClick('levels-back', () => show(levelsFrom));
+  onClick('road-play', () => go(picked));
   // Test tools are behind a password, asked once until the page is loaded
   // again. Only its fingerprint is here. This keeps players out, though not
   // anyone who reads and changes the code.
@@ -422,6 +487,8 @@ const menu = (() => {
   onClick('pause-memories', () => openMemories('menu-pause'));
   onClick('memories-back', () => show(memoriesFrom));
   onClick('resume', play);
+  // For a player who is stuck: the same as falling there and then.
+  onClick('pause-lamp', () => { play(); player.hurt(); });
   // Leaving loses the progress through the level, so ask first.
   onClick('quit', () => show('menu-leave'));
 

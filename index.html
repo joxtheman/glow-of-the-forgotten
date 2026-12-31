@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Glow of the Forgotten</title>
-  <link rel="stylesheet" href="style.css?v=552">
+  <link rel="stylesheet" href="style.css?v=564">
 </head>
 <body>
   <main>
@@ -113,23 +113,32 @@
       </div>
       <button id="settings-back" class="primary" type="button">Back</button>
     </div>
-    <div id="menu-levels" class="card panel" hidden>
-      <div class="chapter">
-        <button id="chapter-prev" type="button" aria-label="Previous chapter">‹</button>
-        <div>
-          <p id="chapter-number"></p>
-          <h2 id="chapter-name"></h2>
+    <div id="menu-levels" class="card" hidden>
+      <canvas id="road-canvas" aria-hidden="true"></canvas>
+      <div id="road-stage">
+        <div class="chapter">
+          <button id="chapter-prev" type="button" aria-label="Previous chapter">‹</button>
+          <div>
+            <p id="chapter-number"></p>
+            <h2 id="chapter-name"></h2>
+          </div>
+          <button id="chapter-next" type="button" aria-label="Next chapter">›</button>
         </div>
-        <button id="chapter-next" type="button" aria-label="Next chapter">›</button>
-      </div>
-      <div id="haul"></div>
-      <p class="door-note"><span class="doorway" aria-hidden="true"></span><span>Open a level's door to unlock the next one.</span></p>
-      <div id="levels"></div>
-      <div id="chapter-extras">
+        <div id="haul"></div>
+        <div id="road-card">
+          <div class="what">
+            <p id="road-level"></p>
+            <h3 id="road-name"></h3>
+          </div>
+          <canvas id="road-drops" width="330" height="150" aria-hidden="true"></canvas>
+          <button id="road-play" class="primary" type="button">Play</button>
+          <p id="road-locked">Open a level's door to unlock the next one.</p>
+        </div>
+        <div id="levels"></div>
         <button id="relic-room" type="button" hidden>Relic Room</button>
         <button id="trailer" type="button" hidden>Story</button>
+        <button id="levels-back" type="button">Back</button>
       </div>
-      <button id="levels-back" type="button">Back</button>
     </div>
     <form id="menu-lock" class="card panel" hidden>
       <h2>Test tools</h2>
@@ -230,9 +239,16 @@
     <div id="menu-pause" class="card panel" hidden>
       <h2>Paused</h2>
       <p id="pause-level"></p>
+      <div id="pause-here">
+        <canvas id="pause-drops" width="630" height="132" aria-hidden="true"></canvas>
+        <small id="pause-count"></small>
+      </div>
       <button id="resume" type="button">Resume</button>
-      <button id="pause-levels" type="button">Levels</button>
-      <button id="pause-memories" type="button">Memories</button>
+      <button id="pause-lamp" type="button">Back to last lamp</button>
+      <div class="pair">
+        <button id="pause-levels" type="button">Levels</button>
+        <button id="pause-memories" type="button">Memories</button>
+      </div>
       <button id="quit" type="button">Main menu</button>
     </div>
     <div id="menu-leave" class="card panel" hidden>
@@ -275,18 +291,18 @@
 
   <!-- Plain scripts (no modules) so the file also opens by double-click. Order matters.
        Raise ?v= (here and on style.css) when releasing, so phones do not mix old and new files. -->
-  <script src="src/config.js?v=552"></script>
-  <script src="src/input.js?v=552"></script>
-  <script src="src/lang.js?v=552"></script>
-  <script src="src/level.js?v=552"></script>
-  <script src="src/orbroom.js?v=552"></script>
-  <script src="src/player.js?v=552"></script>
-  <script src="src/debris.js?v=552"></script>
-  <script src="src/orb.js?v=552"></script>
-  <script src="src/objects.js?v=552"></script>
-  <script src="src/chapter2.js?v=552"></script>
-  <script src="src/gate.js?v=552"></script>
-  <script src="src/vault.js?v=552"></script>
+  <script src="src/config.js?v=564"></script>
+  <script src="src/input.js?v=564"></script>
+  <script src="src/lang.js?v=564"></script>
+  <script src="src/level.js?v=564"></script>
+  <script src="src/orbroom.js?v=564"></script>
+  <script src="src/player.js?v=564"></script>
+  <script src="src/debris.js?v=564"></script>
+  <script src="src/orb.js?v=564"></script>
+  <script src="src/objects.js?v=564"></script>
+  <script src="src/chapter2.js?v=564"></script>
+  <script src="src/gate.js?v=564"></script>
+  <script src="src/vault.js?v=564"></script>
   <div id="awaken" hidden>
     <canvas id="awaken-canvas"></canvas>
     <div id="awaken-card">
@@ -298,26 +314,27 @@
       <button id="awaken-go" type="button">Continue</button>
     </div>
   </div>
-  <script src="src/shrine.js?v=552"></script>
-  <script src="src/haul.js?v=552"></script>
-  <script src="src/enemies.js?v=552"></script>
-  <script src="src/art.js?v=552"></script>
-  <script src="src/heavy.js?v=552"></script>
-  <script src="src/ink.js?v=552"></script>
-  <script src="src/library.js?v=552"></script>
-  <script src="src/sound.js?v=552"></script>
-  <script src="src/ceremony.js?v=552"></script>
-  <script src="src/opening.js?v=552"></script>
-  <script src="src/powers.js?v=552"></script>
-  <script src="src/tree.js?v=552"></script>
-  <script src="src/menu.js?v=552"></script>
-  <script src="src/hud.js?v=552"></script>
-  <script src="src/orbpics.js?v=552"></script>
-  <script src="src/relics.js?v=552"></script>
-  <script src="src/waking.js?v=552"></script>
-  <script src="src/passage.js?v=552"></script>
-  <script src="src/main.js?v=552"></script>
-  <script src="src/backdrop.js?v=552"></script>
-  <script src="src/farewell.js?v=552"></script>
+  <script src="src/shrine.js?v=564"></script>
+  <script src="src/haul.js?v=564"></script>
+  <script src="src/enemies.js?v=564"></script>
+  <script src="src/art.js?v=564"></script>
+  <script src="src/heavy.js?v=564"></script>
+  <script src="src/ink.js?v=564"></script>
+  <script src="src/library.js?v=564"></script>
+  <script src="src/sound.js?v=564"></script>
+  <script src="src/ceremony.js?v=564"></script>
+  <script src="src/opening.js?v=564"></script>
+  <script src="src/powers.js?v=564"></script>
+  <script src="src/tree.js?v=564"></script>
+  <script src="src/road.js?v=564"></script>
+  <script src="src/menu.js?v=564"></script>
+  <script src="src/hud.js?v=564"></script>
+  <script src="src/orbpics.js?v=564"></script>
+  <script src="src/relics.js?v=564"></script>
+  <script src="src/waking.js?v=564"></script>
+  <script src="src/passage.js?v=564"></script>
+  <script src="src/main.js?v=564"></script>
+  <script src="src/backdrop.js?v=564"></script>
+  <script src="src/farewell.js?v=564"></script>
 </body>
 </html>

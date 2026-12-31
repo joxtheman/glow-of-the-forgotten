@@ -181,8 +181,7 @@ body.touch #open-menu span { width: 3px; height: 10px; }
 .card .row { display: flex; gap: 10px; justify-content: center; }
 .card .row button { width: 125px; margin: 10px 0 0; font-size: 15px; }
 
-/* Level map: ten tiles to a chapter */
-#menu-levels { max-width: 540px; }
+/* A chapter's heading, and what it has to collect */
 .chapter { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .chapter p { margin: 0; color: #8fe3e8; font-size: 12px; letter-spacing: 3px; text-transform: uppercase; }
 .chapter h2 { margin: 0; font-size: 24px; }
@@ -193,39 +192,16 @@ body.touch #open-menu span { width: 3px; height: 10px; }
 #haul span.whole { border-color: #ffd682; color: #ffe3a3; }
 /* The game's own canvas rules must not reach these little pictures. */
 #haul canvas, body.touch #haul canvas { position: static; flex: none; width: 26px; height: 26px; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; aspect-ratio: auto; cursor: default; }
-/* Short screens: draw the map closer together, so that Back stays in reach. */
+/* Short screens. */
 @media (max-height: 430px) {
-  #menu-levels.panel { padding-top: 8px; padding-bottom: 10px; }
   #haul { margin-top: 2px; }
-  .card #levels .tile { height: 68px; }
-  #levels { margin-top: 6px; gap: 7px; }
-  .door-note { margin-bottom: 0; }
   #test-reset { margin-top: 4px; }
-  .card #levels-back { margin-top: 6px; padding: 6px; }
 }
-#levels { display: grid; grid-template-columns: repeat(5, 88px); gap: 10px; justify-content: center; margin: 14px 0 4px; }
-.card #levels .tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  width: 88px; height: 84px; margin: 0; padding: 4px; border-radius: 14px; }
-.card #levels .tile { position: relative; }
-.tile.passed::after, .doorway { width: 9px; height: 12px; border: 1.5px solid #ffd682; border-bottom-width: 0; border-radius: 6px 6px 0 0; background: #fff0c4; box-shadow: 0 0 7px rgba(255, 214, 130, 0.9); }
-.tile.passed::after { content: ''; position: absolute; top: 6px; right: 7px; }
-.door-note { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 0 6px; font-size: 12px; color: #aebfd0; }
-.doorway { display: inline-block; flex: none; }
-.tile b { font: 24px/1 Georgia, serif; color: #bff6f6; }
-.tile small { font-size: 10px; line-height: 1.15; }
-.tile em { font: normal 600 11px/1 system-ui, sans-serif; color: #d9c8ff; }
-.card #levels .tile.current { border-color: #ffe3a3; box-shadow: 0 0 14px rgba(255, 227, 163, 0.5); }
-.card #levels .tile:disabled { background: #161d2e; border-color: #2e3b52; opacity: 0.65; }
 #test-reset { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin-top: 10px; font-size: 12px; color: #aebfd0; }
 .card #test-reset button { width: auto; min-width: 40px; margin: 0; padding: 4px 10px; font-size: 13px; }
-/* a little padlock */
-.lock { position: relative; width: 12px; height: 9px; margin-top: 7px; border-radius: 2px; background: #7d8ba3; }
-.lock::before { content: ''; position: absolute; left: 2px; bottom: 8px; width: 8px; height: 7px; border: 2px solid #7d8ba3; border-bottom: 0; border-radius: 5px 5px 0 0; box-sizing: border-box; }
 
 /* The test tools share one line where the screen is short, so Back stays on it. */
 @media (max-height: 430px) {
-  #levels { margin-top: 6px; gap: 7px; }
-  .card #levels .tile { height: 72px; }
   #test-reset { gap: 4px; margin-top: 4px; }
   #test-reset span { display: none; }
   .card #test-reset button { min-width: 32px; padding: 4px 7px; font-size: 12px; }
@@ -383,10 +359,7 @@ body.two-orbs.orb-away #touch #touch-recall { display: block; }
 #opening[hidden] { display: none; }
 #opening-canvas, body.touch #opening-canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; aspect-ratio: auto; background: none; box-shadow: none; }
 
-/* The Relic Room: its door on the level map, and the walking buttons over it. */
-#chapter-extras { display: flex; justify-content: center; gap: 10px; margin: 6px 0 8px; }
-.card #chapter-extras button { margin: 0; padding: 7px 26px; width: auto; border: 1px solid #ffd682; color: #ffe3a3; }
-.card #chapter-extras button[hidden] { display: none; }
+/* The walking buttons over the Relic Room. */
 
 /* The gilded look of the orb wheel and the counters, carried quietly to every
    menu and button: one thin bronze line, no glow until it is pointed at. The
@@ -419,11 +392,7 @@ body.two-orbs.orb-away #touch #touch-recall { display: block; }
 /* Chapter arrows: small medallions */
 .card .chapter button { border-radius: 50%; }
 
-/* The level map and its tallies */
-.card #levels .tile { background: var(--night); }
-.card #levels .tile.current { border-color: #e7c27c; box-shadow: none; }
-.card #levels .tile:disabled { border-color: #3a3428; background: #141a2b; }
-.tile b { color: #ffe9b8; }
+/* The tallies on the level map */
 #haul span { border-color: var(--bronze); }
 #haul span.whole { border-color: #e7c27c; }
 
@@ -447,12 +416,6 @@ body.touch #toolbar #open-menu, body.touch #toolbar #mute, body.touch #toolbar #
 /* The ceremony room's quiet button */
 #ceremony-skip { border-color: #7a5c33; color: #e7d3a6; }
 
-/* Short screens: the heavier rims must not push Back off the map. */
-@media (max-height: 430px) {
-  #menu-levels.card.panel { padding-top: 6px; padding-bottom: 6px; outline-offset: -5px; }
-  .card #levels .tile { height: 66px; }
-  .card #levels-back { margin-top: 4px; padding: 3px; }
-}
 
 /* In play the phone buttons keep their gold and glow, like the wheel and the
    counters beside them. The top buttons stay as quiet as the menus. */
@@ -558,18 +521,6 @@ body.touch #open-settings svg { width: 17px; height: 17px; }
 
 /* The test button that opens everything, apart from the resets. */
 .card #test-reset #test-unlock { border-color: #e7c27c; color: #ffe3a3; font-weight: 600; }
-/* A finished game has the Relic Room and Story buttons as well: draw the map
-   close enough on short screens that Back is still on it. */
-@media (max-height: 430px) {
-  #menu-levels:has(#relic-room:not([hidden])) .tile { height: 60px; }
-  #menu-levels #chapter-extras { margin: 3px 0; }
-  .card #chapter-extras button { padding: 2px 22px; font-size: 14px; }
-  #menu-levels:has(#relic-room:not([hidden])) .door-note { display: none; }
-}
-@media (max-height: 430px) {
-  #menu-levels:has(#relic-room:not([hidden])) .tile { gap: 0; }
-  #menu-levels:has(#relic-room:not([hidden])) .tile b { font-size: 18px; }
-}
 
 /* Test tools: a panel of their own, Unlock all above the resets. */
 #menu-test { max-width: 420px; }
@@ -723,4 +674,65 @@ body.touch .card#menu-lock { align-self: flex-start; margin-top: 0; margin-botto
   .card#menu-home #play { margin-top: 2px; padding: 8px; }
   .card#menu-home .row button { padding-top: 7px; padding-bottom: 7px; }
   .card#menu-home .second #show-test { margin-top: 6px; padding: 7px; }
+}
+
+/* The level map: a road of lamps filling the window. road.js paints it, and
+   the words and buttons lie over it on a stage of 960 by 540, scaled to fit. */
+#menu-levels.card { position: fixed; inset: 0; width: auto; min-width: 0; max-width: none; max-height: none; margin: 0; padding: 0; overflow: hidden; zoom: 1; z-index: 2; }
+#menu-levels.card[hidden] { display: none; }
+#road-canvas, body.touch #road-canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; aspect-ratio: auto; background: none; box-shadow: none; cursor: default; }
+#road-stage { position: absolute; left: 50%; top: 50%; width: 960px; height: 540px; transform: translate(-50%, -50%) scale(var(--k, 1)); }
+#road-stage .chapter { position: absolute; left: 240px; top: 10px; width: 480px; }
+#road-stage .chapter h2 { font: 32px/1.2 Georgia, serif; color: #f4ecd8; }
+#road-stage .chapter p { color: #d9b26a; font-size: 14px; }
+#road-stage #haul { position: absolute; left: 24px; top: 24px; margin: 0; }
+#road-card { position: absolute; left: 215px; top: 84px; width: 530px; height: 70px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 20px; padding: 0 20px; border: 1px solid #a9894f; border-radius: 999px; background: rgba(16, 22, 46, 0.94); }
+#road-card .what { min-width: 190px; text-align: center; }
+#road-card p, #road-card h3 { margin: 0; }
+#road-level { font-size: 13px; color: #d9b26a; }
+#road-name { font: 21px/1.25 Georgia, serif; color: #f4ecd8; }
+#road-drops, body.touch #road-drops { position: static; flex: none; width: 110px; height: 50px; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; aspect-ratio: auto; cursor: default; }
+#road-drops[hidden], #road-locked[hidden] { display: none; }
+.card #road-play { width: 120px; margin: 0; padding: 9px 0; }
+.card #road-play[hidden] { display: none; }
+#road-locked { max-width: 230px; font-size: 13px; line-height: 1.3; color: #aebfd0; }
+.card:where(:not(#menu-relics)) #levels .lamp { position: absolute; width: 80px; height: 128px; margin: 0; padding: 0; border: 0; border-radius: 16px; background: transparent; box-shadow: none; }
+.card:where(:not(#menu-relics)) #levels .lamp:hover { background: rgba(255, 225, 160, 0.07); }
+.card:where(:not(#menu-relics)) #levels .lamp:focus-visible { outline: 2px solid #ffe3a3; }
+.card #levels-back { position: absolute; left: 380px; top: 488px; width: 200px; margin: 0; padding: 9px; }
+.card #relic-room, .card #trailer { position: absolute; margin: 0; width: 140px; padding: 7px 0; font-size: 15px; color: #ffe3a3; }
+.card #relic-room { left: 16px; top: 92px; }
+.card #trailer { left: 610px; top: 490px; }
+.card #relic-room[hidden], .card #trailer[hidden] { display: none; }
+/* A small screen shrinks the stage, so its words are set larger on it. */
+#road-stage.small #road-card { top: 80px; height: 84px; left: 160px; width: 640px; }
+#road-stage.small #road-level { font-size: 18px; }
+#road-stage.small #road-name { font-size: 28px; }
+#road-stage.small #road-locked { max-width: 320px; font-size: 18px; }
+.card #road-stage.small #road-play { width: 170px; padding: 15px 0; font-size: 24px; }
+.card #road-stage.small #levels-back { top: 470px; padding: 10px; font-size: 24px; }
+.card #road-stage.small #relic-room, .card #road-stage.small #trailer { width: 136px; padding: 10px 0; font-size: 20px; }
+.card #road-stage.small #relic-room { left: 14px; }
+.card #road-stage.small #trailer { top: 472px; left: 600px; width: 170px; }
+.card #road-stage.small .chapter button { width: 60px; height: 60px; font-size: 34px; }
+#road-stage.small #haul { transform: scale(1.4); transform-origin: left top; }
+
+/* The pause menu: the level stays in sight behind it, and it says what that
+   level still holds. */
+#menu:has(#menu-pause:not([hidden])) { background: radial-gradient(ellipse at 50% 45%, rgba(8, 11, 24, 0.7), rgba(8, 11, 24, 0.38) 75%); }
+#menu-pause.card.panel { min-width: 290px; }
+#pause-here { width: 220px; margin: 8px auto 4px; padding: 6px 0 4px; border-top: 1px solid rgba(217, 178, 106, 0.3); border-bottom: 1px solid rgba(217, 178, 106, 0.3); }
+#pause-here[hidden], .card #pause-lamp[hidden] { display: none; }
+#pause-drops, body.touch #pause-drops { position: static; display: block; width: 210px; height: 44px; max-width: none; max-height: none; margin: 0 auto; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; aspect-ratio: auto; cursor: default; }
+#pause-count { display: block; font-size: 11px; color: #aebfd0; }
+#menu-pause .pair { display: flex; justify-content: center; gap: 8px; }
+.card #menu-pause .pair button, .card#menu-pause .pair button { width: 106px; }
+@media (max-height: 430px) {
+  .card #menu-pause button, .card#menu-pause button { margin-top: 5px; padding-top: 4px; padding-bottom: 4px; }
+  #menu-pause.card.panel { padding-top: 8px; padding-bottom: 8px; }
+  #menu-pause h2 { margin: 0; font-size: 18px; }
+  #menu-pause.card.panel > h2::after { display: none; }
+  #menu-pause p { margin: 0; }
+  #pause-here { margin: 3px auto 0; padding: 1px 0; }
+  #pause-drops, body.touch #pause-drops { width: 162px; height: 34px; }
 }
