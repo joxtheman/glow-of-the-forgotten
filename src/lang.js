@@ -424,6 +424,7 @@ const i18n = (() => {
     'Someone kept this light burning so you could find your way home.': 'Neko je čuvao ovu svetlost da bi ti pokazala put kući.',
     'Glim?': 'Sjajko?',
     'Ow! Sing, Glim.': 'Au! Pevaj, Sjajko.',
+    'Light mine, Glim.': 'Upali moj, Sjajko.',
     'Higher, Glim!': 'Više, Sjajko!',
     'Listen. That one\'s mine.': 'Slušaj. Ovaj je moj.',
     'You once taught this whole city to read by the light you carry.': 'Uz svetlost koju nosiš, ceo ovaj grad nekada je naučio da čita.',

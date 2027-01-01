@@ -1084,6 +1084,8 @@ const waking = (() => {
     3: { x: 655, y: 440, line: 'Higher, Glim!', write: 1.9, stay: 7.5, rides: true },
     // In the foundry she reaches for the first fire, and it bites.
     4: { x: 270, y: 440, line: 'Ow! Sing, Glim.', write: 0, stay: 11, burns: true },
+    // At the harbor she kneels at the water's edge and sets a boat on the tide.
+    5: { x: 655, y: 440, line: 'Light mine, Glim.', write: 2.6, stay: 11, kneels: true },
   };
   // Where her feet are, this long after she appears: up and over toward the
   // chime, down, and up again.
@@ -1198,7 +1200,14 @@ const waking = (() => {
     const chime = her.rings ? objects.chimes[0] : null;
     const sent = chime ? (word.age - (her.rings - 0.6)) / 0.6 : -1;
     if (her.sits) seated(c, her.x, her.y, seen, time, true);
-    else girl(c, her.x, her.y, seen, time, (sent > 0 && sent < 2.5) || (her.burns && !word.burnt) ? 1 : -1);
+    else if (her.kneels) {
+      c.save();
+      c.beginPath();
+      c.rect(her.x - 60, her.y - 140, 120, 141);
+      c.clip();
+      girl(c, her.x, her.y + 16, seen, time, 1);
+      c.restore();
+    } else girl(c, her.x, her.y, seen, time, (sent > 0 && sent < 2.5) || (her.burns && !word.burnt) ? 1 : -1);
     if (her.burns && word.burnt) glow(c, her.x - 6, her.y - 42, 9, '255, 120, 60', seen * (0.55 + 0.35 * Math.sin(time * 9))); // the sore finger
     if (sent > 0 && sent < 1) {
       const sx = mix(her.x + 4, chime.x, sent), sy = mix(her.y - 45, chime.y, sent) - Math.sin(sent * Math.PI) * 40;
@@ -1508,6 +1517,98 @@ const waking = (() => {
     c.restore();
   }
 
+  // ---------- Level 6: the old harbor ----------
+  // She has set her own boat on the tide. Others wait dark on the stone: a
+  // light rested beside one gives it a spark, and it slides into the water and
+  // floats. When the door opens the harbor lamps light, from the door back.
+  // Each boat: where it waits, where it floats, and which tide carries it.
+  const BOATS = [[470, 440, 760, 0], [1440, 440, 1300, 0], [2060, 440, 2150, 1],
+    [3560, 440, 3660, 2], [5270, 440, 5340, 4], [6540, 440, 6640, 3]];
+  const LAMPS = [[560, 440], [1560, 440], [2560, 300], [3180, 440], [4330, 440], [5050, 440],
+    [6080, 440], [7300, 440], [7500, 300], [7640, 300]];
+  let boats = [], lamps = [], herBoat = 0;
+
+  const harbor = () => level.index === 5 && !level.relic && !level.testRoom;
+  const landing = () => harbor() && !read && gate.state === 'open' && !gate.quiet;
+
+  function sail() {
+    if (!harbor()) return;
+    const whole = read || (gate.state === 'open' && gate.quiet);
+    // Hers stays on the water once set down, long after she has gone.
+    if (herBoat > 0 || (word && !word.done && word.age > 1.2)) herBoat += STEP;
+    BOATS.forEach(([x, y], i) => {
+      if (boats[i] !== null) boats[i] += STEP;
+      else if (orb.state === 'resting' && Math.hypot(orb.x - x, orb.y - (y - 10)) < lightRadius()) {
+        boats[i] = 0;
+        sound.play('kindle');
+      }
+    });
+    LAMPS.forEach((_, i) => {
+      const rank = LAMPS.length - 1 - i; // the one by the door comes first
+      const lit = whole || (landing() && gate.openFor > 0.4 + rank * 0.35);
+      if (lit && !whole && !lamps[i]) sound.bell(rank);
+      lamps[i] = clamp((lamps[i] ?? 0) + (lit ? STEP * 2 : -STEP * 2));
+    });
+  }
+
+  // A folded paper boat, its keel at (x, y).
+  function paperBoat(c, x, y, spark, time, tilt = 0) {
+    c.save();
+    c.translate(x, y);
+    c.rotate(tilt);
+    if (spark) glow(c, 0, -10, 44, '255, 210, 130', 0.55 * spark);
+    const paper = spark ? '#fff3d6' : '#8f9cab', fold = spark ? '#e8cf9e' : '#6e7c8d';
+    path(c, 'M -3 -9 L 1 -23 L 8 -9 Z', paper, '#111a2e', 1.2);
+    path(c, 'M -18 -10 L 18 -10 L 10 0 L -10 0 Z', paper, '#111a2e', 1.2);
+    path(c, 'M -18 -10 L -4 -10 L -10 0 Z', fold, '#111a2e', 1.2);
+    path(c, 'M 18 -10 L 4 -10 L 10 0 Z', fold, '#111a2e', 1.2);
+    if (spark) {
+      glow(c, 2, -15, 11, '255, 236, 170', spark);
+      disc(c, 2, -15, 2.6 + Math.sin(time * 7) * 0.6, '#fffbe8');
+    }
+    c.restore();
+  }
+
+  function harborLamp(c, [x, y], i) {
+    const k = ease(lamps[i] ?? 0);
+    c.save();
+    c.translate(x, y);
+    path(c, 'M -3 0 L -2 -86 L 2 -86 L 3 0 Z', '#1d3038', '#111a2e', 1.2);
+    path(c, 'M -2 -82 L 14 -90 L 16 -86 L -2 -76 Z', '#1d3038', '#111a2e', 1.2);
+    if (k > 0) glow(c, 14, -72, 90, '255, 196, 100', 0.55 * k);
+    path(c, 'M 7 -84 L 21 -84 L 18 -64 L 10 -64 Z', k > 0.4 ? '#ffd98a' : '#33484f', '#111a2e', 1.2);
+    path(c, 'M 5 -84 L 23 -84 L 14 -92 Z', '#1d3038', '#111a2e', 1.2);
+    c.restore();
+  }
+
+  // On the stone: the lamps, and the boats still dark and calling.
+  function quay(c, time) {
+    LAMPS.forEach((at, i) => harborLamp(c, at, i));
+    const l = carried();
+    BOATS.forEach(([x, y], i) => {
+      if (boats[i] !== null) return;
+      paperBoat(c, x, y, 0, time);
+      if (l && gate.state !== 'open') heartbeat(c, x, y - 10, l, 1, time);
+    });
+  }
+
+  // On the water, drawn over it: they ride their tide up and down.
+  function afloat(c, time) {
+    const surface = (tide) => objects.tides[tide].surface + 3;
+    const rock = (x) => Math.sin(time * 2 + x) * 0.08;
+    BOATS.forEach(([x, y, to, tide], i) => {
+      if (boats[i] === null) return;
+      const k = clamp((boats[i] - 0.5) / 1.1); // a spark, then a hop off the stone
+      paperBoat(c, mix(x, to, k) + (k === 1 ? Math.sin(time * 0.7 + x) * 14 : 0),
+        mix(y, surface(tide), k) - Math.sin(k * Math.PI) * 55,
+        Math.max(clamp(boats[i] / 0.5), 0.05), time, k === 1 ? rock(x) : 0);
+    });
+    if (herBoat > 0) {
+      const { x, y } = WORDS[5], k = clamp(herBoat / 1.2);
+      paperBoat(c, x + 18 + 92 * k + Math.sin(time * 0.7) * 10, mix(y - 24, surface(0), k), 1, time, k === 1 ? rock(x) : 0);
+    }
+  }
+
   return {
     girl, // the chapter openings remember her too
     // Bare signs keep quiet while she is there: one voice at a time.
@@ -1520,7 +1621,10 @@ const waking = (() => {
     load() {
       active = here();
       word = WORDS[level.index] ? { age: 0, leaving: null, rung: false, done: false } : null;
-      read = level.index >= 1 && level.index <= 4 && objects.doorOpened(level.index);
+      read = level.index >= 1 && level.index <= 5 && objects.doorOpened(level.index);
+      boats = BOATS.map(() => (read ? 9 : null));
+      lamps = LAMPS.map(() => (read ? 1 : 0));
+      herBoat = read ? 9 : 0;
       pipes = PIPES.map(() => (read ? 0.6 : 0));
       drawn = [];
       sung = [];
@@ -1581,6 +1685,7 @@ const waking = (() => {
       peal();
       light();
       forge();
+      sail();
       if (level.index && !level.relic && !level.testRoom && !player.dead) steer();
       if (reading() && !player.dead) listen();
       if (!active || player.dead) return;
@@ -1637,6 +1742,7 @@ const waking = (() => {
         PIPES.forEach((at, i) => pipe(c, at, i, time));
       }
       beckon(c, time);
+      if (harbor()) quay(c, time);
       if (!active) return;
       if (!woken) veil(c, camera, up, time);
       for (const mark of CHALK) chalk(c, mark);
@@ -1646,6 +1752,7 @@ const waking = (() => {
     },
 
     over(c, time) {
+      if (harbor()) afloat(c, time);
       firstWord(c, time);
       if (level.index && !level.testRoom) hints(c);
       if (reading()) {
