@@ -1,7 +1,8 @@
-// The Relic Room, entered on leaving the last level of chapter one. The ten
-// runes gather over an old pedestal, the hero wakes it, and what it forges flies
-// into the second seat of the relic circle. That happens once. After it the room
-// stays, to be walked into: Level 10 lies to its left, Level 11 to its right.
+// The Lamp House, entered on leaving the last level of chapter one: the hero's
+// own home, which they no longer know. The ten runes light its ten lamps, and
+// what the lamps forge on the workbench flies into the second seat of the relic
+// circle. That happens once. After it the house stays, to be walked into:
+// Level 10 lies to its left, Level 11 to its right.
 
 // The second relic: a living coal. Molten at the heart, crusted over with black
 // rock that cracks to show it, wrapped in flame and throwing sparks.
@@ -152,8 +153,6 @@ function drawFigure(c, x, feet, { time = 0, scale = 1, turn = 0, facing = 1, vx 
 const ceremony = (() => {
   const SAVE = 'orbbound-relics';
   const W = 960, H = 540, FLOOR = 440, MID = 480;
-  const BOWL = 318; // the top of the pedestal
-  const RING_Y = 168, RING_R = 112; // where the runes gather
   const HEAVY_STORY = '“Some memories are heavy,” said the voice. “Carry this one gently.”';
   const $ = (id) => document.getElementById(id);
 
@@ -186,184 +185,273 @@ const ceremony = (() => {
     if (close) c.closePath();
   }
 
-  // ---------- The room ----------
-  function hall(c, waken) {
-    const back = c.createLinearGradient(0, 0, 0, FLOOR);
-    back.addColorStop(0, '#05060f');
-    back.addColorStop(1, '#141427');
-    c.fillStyle = back;
-    c.fillRect(-700, -500, W + 1400, FLOOR + 500);
+  // ---------- The Lamp House ----------
+  // The hero's own home, which they no longer know. Ten lamps hang over it, one
+  // for each level: a rune lights each and stays set on top, and together they
+  // forge the Ember Orb on the old workbench.
+  const BENCH_ORB = FLOOR - 112; // where an orb stands on the bench
+  const noise = (n) => { const v = Math.sin(n * 91.7 + 13.1) * 4375.5; return v - Math.floor(v); };
+  const ink = '#1a1018';
 
-    c.lineWidth = 2; // a great carved wheel on the far wall
-    for (const [r, a] of [[232, 0.1], [196, 0.16], [150, 0.08]]) {
-      c.strokeStyle = `rgba(150, 160, 210, ${a + 0.1 * waken})`;
-      c.beginPath();
-      c.arc(MID, RING_Y + 30, r, 0, Math.PI * 2);
-      c.stroke();
+  // A shape from its outline, written as SVG writes it.
+  function draw(c, d, fill, stroke, width = 2) {
+    const shape = new Path2D(d);
+    if (fill) { c.fillStyle = fill; c.fill(shape); }
+    if (stroke) {
+      c.strokeStyle = stroke;
+      c.lineWidth = width;
+      c.lineCap = c.lineJoin = 'round';
+      c.stroke(shape);
     }
-    for (let i = 0; i < 40; i++) {
-      const a = (i / 40) * Math.PI * 2 + time * 0.02;
-      path(c, [[MID + Math.cos(a) * 200, RING_Y + 30 + Math.sin(a) * 200], [MID + Math.cos(a) * (214 + (i % 3) * 5), RING_Y + 30 + Math.sin(a) * (214 + (i % 3) * 5)]], false);
-      c.stroke();
+  }
+  function box(c, x, y, w, h, fill) {
+    c.fillStyle = fill;
+    c.fillRect(x, y, w, h);
+  }
+
+  // What each level woke, drawn small on its lamp, about (0, 0).
+  const PICTURES = [
+    (c) => draw(c, 'M -8 16 L -7 -2 Q -9 -10 0 -10 Q 9 -10 7 -2 L 8 16 Z M -6 -16 a 6 6 0 1 0 12 0 a 6 6 0 1 0 -12 0 Z', '#c9c2d6', ink),
+    (c) => draw(c, 'M 0 -8 Q -9 -14 -17 -9 L -17 11 Q -9 6 0 12 Q 9 6 17 11 L 17 -9 Q 9 -14 0 -8 Z M 0 -8 L 0 12', '#f3e6c4', ink),
+    (c) => draw(c, 'M -13 10 Q -9 6 -9 -4 Q -8 -15 0 -15 Q 8 -15 9 -4 Q 9 6 13 10 Z M -3 13 a 3 3 0 1 0 6 0', '#e0b458', ink),
+    (c) => {
+      draw(c, 'M -12 15 L -12 -4 Q -12 -17 0 -17 Q 12 -17 12 -4 L 12 15 Z', '#ffd98a', ink);
+      draw(c, 'M 0 -17 L 0 15 M -12 1 L 12 1', null, ink);
+    },
+    (c) => {
+      draw(c, 'M -11 16 L -11 -6 L -5 -6 L -5 16 M -1 16 L -1 -12 L 5 -12 L 5 16 M 9 16 L 9 -2 L 15 -2 L 15 16', '#b98a55', ink);
+      draw(c, 'M 2 -14 Q -5 -20 1 -26 Q 2 -21 6 -20 Q 8 -15 2 -14 Z', '#ff9a3c', null);
+    },
+    (c) => draw(c, 'M -18 4 L 18 4 L 10 13 L -10 13 Z M -12 4 L 0 -15 L 12 4 Z M 0 -15 L 0 4', '#f4f0e6', ink),
+    (c) => {
+      draw(c, 'M -13 17 L -14 -10 L -5 -18 L 8 -15 L 14 -6 L 12 17 Z', 'rgba(170, 215, 250, 0.75)', ink);
+      draw(c, 'M -4 6 a 5 6 0 1 0 10 0 a 5 6 0 1 0 -10 0 Z M -5 -2 L -7 -7 M -1 -4 L -1 -10 M 4 -4 L 5 -10 M 7 -1 L 10 -6', '#ffffff', '#ffffff', 2.6);
+    },
+    (c) => draw(c, 'M -15 15 L -11 -2 Q -16 -14 -6 -14 Q 3 -13 0 -2 L 3 15 Z M 6 15 L 9 2 a 4 4 0 1 1 5 0 L 17 15 Z M -2 4 Q 3 9 9 5', '#3a2630', '#3a2630', 2),
+    (c) => {
+      draw(c, 'M -15 0 a 15 15 0 1 0 30 0 a 15 15 0 1 0 -30 0 Z', '#f6e4bd', ink);
+      draw(c, 'M 0 0 L -1 -12 M 0 0 L -5 8', null, ink, 2.4);
+    },
+    (c) => {
+      draw(c, 'M -13 2 Q -12 -14 0 -14 Q 12 -14 13 2 Z', '#6e6478', ink);
+      draw(c, 'M -4 -5 a 4 4 0 1 0 8 0 a 4 4 0 1 0 -8 0 Z', '#ffe2a0', ink);
+      draw(c, 'M -12 15 L 12 3 M -4 5 Q -12 -1 -18 3', null, '#9aa0b4', 3);
+    },
+  ];
+
+  // There is one house, and its ten lamps show the chapter behind the hero: a
+  // set of pictures for each chapter that has its ceremony (so far only the
+  // first), with that chapter's runes. Each set also leaves its light in one of
+  // the glasses on the shelf, which stays when the lamps change.
+  const SETS = [PICTURES];
+  const chapter = 0; // the set that hangs; it moves on with the next ceremony
+
+  // Where lamp i hangs: ten in an arc over the room, swaying a little.
+  function lampAt(i) {
+    const k = (i - 4.5) / 4.5;
+    return [MID + k * 385 + Math.sin(time * 0.9 + i) * 2, 168 - (1 - k * k) * 62];
+  }
+
+  function walls(c) {
+    const wall = c.createLinearGradient(0, -100, 0, FLOOR);
+    wall.addColorStop(0, '#171019');
+    wall.addColorStop(1, '#3a2733');
+    box(c, -700, -500, W + 1400, FLOOR + 500, wall);
+    for (let row = 0; row < 12; row++) { // old stone
+      for (let i = -8; i < 18; i++) {
+        c.fillStyle = `rgba(255, 215, 190, ${0.015 + noise(row * 31 + i) * 0.035})`;
+        c.beginPath();
+        c.roundRect(i * 92 + (row % 2) * 46 + 3, FLOOR - 37 - row * 40, 84, 34, 7);
+        c.fill();
+      }
     }
-
-    for (const [x, w] of [[-150, 70], [70, 54], [236, 38], [686, 38], [836, 54], [1040, 70]]) { // pillars
-      c.fillStyle = w > 50 ? '#1b1b30' : '#151527';
-      c.fillRect(x, -500, w, FLOOR + 500);
-      c.fillStyle = 'rgba(255, 255, 255, 0.05)';
-      c.fillRect(x + 6, -500, 5, FLOOR + 500);
-      c.fillStyle = '#23233b';
-      c.fillRect(x - 8, FLOOR - 26, w + 16, 26);
-      c.fillRect(x - 8, 62, w + 16, 14);
+    // The window: night, the city, and the clock a minute short of seven.
+    const x = 118, y = 250;
+    draw(c, `M ${x - 52} ${y + 90} L ${x - 52} ${y} Q ${x - 52} ${y - 56} ${x} ${y - 56} Q ${x + 52} ${y - 56} ${x + 52} ${y} L ${x + 52} ${y + 90} Z`, '#1d2a52', '#6a4630', 8);
+    for (let i = 0; i < 16; i++) box(c, x - 44 + noise(i) * 86, y - 40 + noise(i + 9) * 60, 1.6, 1.6, '#cfe0ff');
+    draw(c, `M ${x - 48} ${y + 86} L ${x - 48} ${y + 52} L ${x - 26} ${y + 40} L ${x - 8} ${y + 58} L ${x + 10} ${y + 58} L ${x + 10} ${y + 2} L ${x + 24} ${y - 16} L ${x + 38} ${y + 2} L ${x + 38} ${y + 86} Z`, '#0d1228');
+    disc(c, x + 24, y + 12, 8, '#ffe9b8');
+    draw(c, `M ${x + 24} ${y + 12} L ${x + 23} ${y + 6} M ${x + 24} ${y + 12} L ${x + 21} ${y + 16}`, null, ink, 1.4);
+    draw(c, `M ${x} ${y - 56} L ${x} ${y + 90} M ${x - 52} ${y + 18} L ${x + 52} ${y + 18}`, null, '#6a4630', 4);
+    box(c, x - 62, y + 90, 124, 10, '#7a5238');
+    // Beams.
+    box(c, -700, 40, W + 1400, 22, '#4a2f24');
+    box(c, -700, 40, W + 1400, 4, '#6a4630');
+    for (const post of [24, 920]) {
+      box(c, post, 40, 20, FLOOR - 40, '#43291f');
+      box(c, post, 40, 5, FLOOR - 40, '#5c3b2a');
     }
-
-    const shaft = c.createLinearGradient(0, -40, 0, FLOOR); // light from high above
-    shaft.addColorStop(0, `rgba(170, 190, 255, ${0.16 + 0.12 * waken})`);
-    shaft.addColorStop(1, 'rgba(170, 190, 255, 0.02)');
-    c.fillStyle = shaft;
-    path(c, [[MID - 40, -500], [MID + 40, -500], [MID + 150, FLOOR], [MID - 150, FLOOR]]);
-    c.fill();
-
+    // The floor and a rug.
     const floor = c.createLinearGradient(0, FLOOR, 0, H);
-    floor.addColorStop(0, '#2a2638');
-    floor.addColorStop(1, '#0b0a12');
-    c.fillStyle = floor;
-    c.fillRect(-700, FLOOR, W + 1400, H - FLOOR + 500);
-    c.strokeStyle = 'rgba(0, 0, 0, 0.45)';
-    for (let x = -640; x < W + 640; x += 92) {
-      path(c, [[x, FLOOR], [x + (x - MID) * 0.25, H]], false);
-      c.stroke();
-    }
-    c.fillStyle = 'rgba(190, 180, 230, 0.25)';
-    c.fillRect(-700, FLOOR, W + 1400, 2);
+    floor.addColorStop(0, '#5a3a2a');
+    floor.addColorStop(1, '#1e120f');
+    box(c, -700, FLOOR, W + 1400, H - FLOOR + 500, floor);
+    box(c, -700, FLOOR, W + 1400, 3, '#8a5c40');
+    for (let i = -8; i < 20; i++) draw(c, `M ${i * 80} ${FLOOR} L ${i * 80 + (i * 80 - MID) * 0.3} ${H}`, null, 'rgba(0, 0, 0, 0.35)', 2);
+    draw(c, `M 300 ${FLOOR + 6} L 660 ${FLOOR + 6} L 730 ${FLOOR + 46} L 230 ${FLOOR + 46} Z`, '#6b2f3a', '#b98a55', 3);
   }
 
-  function brazier(c, x, lit) {
-    c.fillStyle = '#2d2a40';
-    path(c, [[x - 6, FLOOR], [x - 3, FLOOR - 62], [x + 3, FLOOR - 62], [x + 6, FLOOR]]);
-    c.fill();
-    path(c, [[x - 18, FLOOR - 76], [x + 18, FLOOR - 76], [x + 9, FLOOR - 60], [x - 9, FLOOR - 60]]);
-    c.fill();
-    if (lit <= 0) return;
-    glow(c, x, FLOOR - 92, 120, '255, 140, 60', 0.3 * lit);
+  const glassX = (n) => 386 + n * 22; // where chapter n's glass stands
+
+  // What was left as it was: two of everything, one of them very small.
+  // Nothing here is explained.
+  // `kept(n)` is how full of light the glass of chapter n is, 0 to 1.
+  function belongings(c, kept) {
+    // Warmth on the wall, and shadow up in the rafters.
+    glow(c, MID, 330, 520, '255, 150, 80', 0.13);
+    const roof = c.createLinearGradient(0, 62, 0, 150);
+    roof.addColorStop(0, 'rgba(6, 3, 8, 0.75)');
+    roof.addColorStop(1, 'rgba(6, 3, 8, 0)');
+    box(c, -700, 62, W + 1400, 90, roof);
+    for (const x of [200, 480, 760]) draw(c, `M ${x - 60} 62 L ${x} 44 L ${x + 60} 62`, null, '#3a241b', 12);
+    draw(c, 'M 70 340 L 166 340 L 300 440 L 150 440 Z', 'rgba(140, 170, 255, 0.08)'); // moonlight
+
+    for (const [x, long] of [[62, 70], [90, 52], [888, 64]]) { // herbs drying
+      draw(c, `M ${x} 62 L ${x} ${40 + long}`, null, '#8a7a55', 1.5);
+      for (let i = -3; i <= 3; i++) draw(c, `M ${x} ${40 + long} Q ${x + i * 5} ${56 + long} ${x + i * 6} ${68 + long}`, null, i % 2 ? '#6f7a48' : '#87905a', 3);
+    }
+
+    // Two coats on their pegs.
+    box(c, 216, 236, 132, 8, '#6a4630');
+    for (const x of [244, 318]) disc(c, x, 246, 4, '#2a1a14');
+    draw(c, 'M 244 244 Q 224 252 220 280 L 214 348 Q 244 358 274 346 L 268 278 Q 264 252 244 244 Z', '#3f4a6a', ink, 2.5);
+    draw(c, 'M 244 250 L 244 350 M 230 262 Q 244 274 258 262', null, '#2b3350', 2.5);
+    draw(c, 'M 318 244 Q 305 249 303 264 L 299 298 Q 318 305 337 297 L 333 262 Q 330 249 318 244 Z', '#8a3f4c', ink, 2.5);
+    draw(c, 'M 318 248 Q 306 268 308 310 M 318 248 Q 330 266 329 286', null, '#c98a50', 4);
+
+    // The shelf over the bench: lamp glasses, oil, books.
+    box(c, 372, 262, 216, 8, '#6a4630');
+    draw(c, 'M 386 270 L 386 292 L 406 270 Z M 574 270 L 574 292 L 554 270 Z', '#4a2f24');
+    [32, 26, 35, 28, 31].forEach((high, n) => {
+      const x = glassX(n), full = kept(n);
+      if (full > 0) {
+        glow(c, x, 262 - high / 2, 30, '255, 200, 110', 0.6 * full);
+        disc(c, x, 262 - high * 0.42, 5 * full, '#ffe2a0');
+        disc(c, x - 1.5, 262 - high * 0.42 - 1.5, 2 * full, '#fffbe8');
+      }
+      draw(c, `M ${x - 5} 262 Q ${x - 15} ${262 - high / 2} ${x - 4} ${262 - high} L ${x + 4} ${262 - high} Q ${x + 15} ${262 - high / 2} ${x + 5} 262 Z`, 'rgba(170, 215, 235, 0.22)', '#9fc4d8', 1.5);
+      draw(c, `M ${x - 4} ${258 - high / 3} Q ${x - 7} ${262 - high * 0.7} ${x - 2} ${266 - high}`, null, 'rgba(255, 255, 255, 0.5)', 1.2);
+    });
+    draw(c, 'M 492 262 L 492 242 L 498 235 L 498 227 L 508 227 L 508 235 L 514 242 L 514 262 Z', '#7a5a2c', ink);
+    for (const [colour, x, high] of [['#7a3440', 522, 36], ['#3f5a4a', 533, 30], ['#4a4a72', 544, 34]]) {
+      draw(c, `M ${x} 262 L ${x} ${262 - high} L ${x + 10} ${262 - high} L ${x + 10} 262 Z`, colour, ink, 1.5);
+    }
+    draw(c, 'M 558 262 L 580 240 L 588 246 L 568 262 Z', '#8a6a3c', ink, 1.5);
+
+    // The drawing over the little bed: two hand in hand, and a name written backwards.
+    c.save();
+    c.translate(722, 300);
+    c.rotate(-0.05);
+    box(c, -46, -34, 92, 70, '#e9dcc0');
+    draw(c, 'M -20 24 L -20 4 M -26 26 L -20 14 L -14 26 M -20 10 L -6 14 L 8 16 M 8 26 L 8 14 M 4 28 L 8 20 L 12 28', null, '#3a2a40', 2);
+    draw(c, 'M -27 -4 a 7 7 0 1 0 14 0 a 7 7 0 1 0 -14 0 Z M 3 6 a 5 5 0 1 0 10 0 a 5 5 0 1 0 -10 0 Z', null, '#3a2a40', 2);
+    glow(c, 28, -6, 16, '255, 180, 60', 0.9);
+    draw(c, 'M 24 -6 a 4 5 0 1 0 8 0 a 4 5 0 1 0 -8 0 Z M 28 -1 L 14 14', '#ffb030', '#3a2a40', 1.4);
+    const name = t('Glim?').replace('?', '');
+    c.scale(-1, 1);
+    c.fillStyle = '#6a3a5a';
+    c.font = 'italic 19px "Segoe Print", cursive';
+    c.textAlign = 'center';
+    c.fillText(name, 12, -16);
+    c.restore();
+    disc(c, 722, 267, 3.5, '#c9584a');
+
+    // The table laid for two, with a stool for each.
+    draw(c, `M 190 ${FLOOR - 46} L 300 ${FLOOR - 46} L 300 ${FLOOR - 38} L 190 ${FLOOR - 38} Z M 200 ${FLOOR - 38} L 196 ${FLOOR} M 290 ${FLOOR - 38} L 294 ${FLOOR}`, '#7a5238', ink, 4);
+    draw(c, `M 210 ${FLOOR - 66} L 230 ${FLOOR - 66} L 228 ${FLOOR - 46} L 212 ${FLOOR - 46} Z M 230 ${FLOOR - 62} q 9 2 0 10`, '#7fa0b8', ink);
+    draw(c, `M 260 ${FLOOR - 58} L 274 ${FLOOR - 58} L 272 ${FLOOR - 46} L 262 ${FLOOR - 46} Z M 274 ${FLOOR - 56} q 7 2 0 7`, '#d89aa8', ink);
+    draw(c, `M 150 ${FLOOR - 28} L 182 ${FLOOR - 28} M 154 ${FLOOR - 28} L 152 ${FLOOR} M 178 ${FLOOR - 28} L 180 ${FLOOR}`, null, '#8a5c40', 6);
+    draw(c, `M 312 ${FLOOR - 17} L 332 ${FLOOR - 17} M 315 ${FLOOR - 17} L 314 ${FLOOR} M 329 ${FLOOR - 17} L 330 ${FLOOR}`, null, '#8a5c40', 5);
+
+    // The old workbench, with its tools and the cradle for an orb.
+    draw(c, `M 408 ${FLOOR - 70} L 552 ${FLOOR - 70} L 552 ${FLOOR - 56} L 408 ${FLOOR - 56} Z`, '#8a5c40', ink, 2.5);
+    draw(c, `M 422 ${FLOOR - 56} L 416 ${FLOOR} M 538 ${FLOOR - 56} L 544 ${FLOOR} M 420 ${FLOOR - 22} L 540 ${FLOOR - 22}`, null, '#6a4630', 8);
+    draw(c, `M 416 ${FLOOR - 70} L 430 ${FLOOR - 88} L 438 ${FLOOR - 84} L 428 ${FLOOR - 70} M 520 ${FLOOR - 70} L 522 ${FLOOR - 82} L 542 ${FLOOR - 82} L 544 ${FLOOR - 70} Z`, '#9aa0b4', ink);
+    draw(c, `M 462 ${FLOOR - 70} L 498 ${FLOOR - 70} L 490 ${FLOOR - 80} L 470 ${FLOOR - 80} Z`, '#c99a4c', ink);
+
+    // An iron stove, still warm, and the kettle.
+    draw(c, 'M 603 322 L 603 62', null, '#241a20', 13);
+    glow(c, 603, 392, 110, '255, 130, 50', 0.34 + 0.05 * Math.sin(time * 5) + 0.03 * Math.sin(time * 13));
+    draw(c, 'M 575 372 L 631 372 L 631 428 L 575 428 Z M 570 364 L 636 364 L 636 374 L 570 374 Z', '#2c2230', ink, 2.5);
+    draw(c, 'M 582 428 L 578 440 M 624 428 L 628 440', null, '#2c2230', 6);
+    draw(c, 'M 588 388 L 618 388 L 618 412 L 588 412 Z', '#ff9a3c', ink, 2);
+    for (let i = 0; i < 4; i++) draw(c, `M ${593 + i * 7} 412 Q ${590 + i * 7} 402 ${595 + i * 7} ${392 + 5 * Math.sin(time * 6 + i)} Q ${599 + i * 7} 402 ${598 + i * 7} 412 Z`, '#ffd36a');
+    draw(c, 'M 590 364 q -2 -16 10 -16 l 14 0 q 12 0 10 16 Z M 624 352 q 14 -6 14 4', '#6a7488', ink);
     for (let i = 0; i < 3; i++) {
-      const h = (26 - i * 6) * lit * (0.85 + 0.15 * Math.sin(time * 9 + i * 2 + x));
-      const lean = Math.sin(time * 6 + i + x) * 4;
-      c.fillStyle = ['#c8471e', '#f08a32', '#ffe0a0'][i];
-      c.beginPath();
-      c.moveTo(x - 13 + i * 4, FLOOR - 76);
-      c.quadraticCurveTo(x - 6 + lean, FLOOR - 76 - h * 0.6, x + lean, FLOOR - 76 - h);
-      c.quadraticCurveTo(x + 6 + lean, FLOOR - 76 - h * 0.6, x + 13 - i * 4, FLOOR - 76);
-      c.fill();
+      const p = (time * 0.35 + i / 3) % 1;
+      disc(c, 640 + Math.sin(p * 7) * 5, 348 - p * 46, 3 + p * 6, `rgba(220, 220, 240, ${0.16 * (1 - p)})`);
     }
+
+    // The little bed, in the shadow, its blanket turned back.
+    draw(c, 'M 662 372 L 662 440 M 806 394 L 806 440', null, '#5c3b2a', 10);
+    draw(c, 'M 662 404 L 806 404 L 806 426 L 662 426 Z', '#6a4630', ink);
+    draw(c, 'M 668 392 Q 668 382 686 382 L 702 384 Q 710 392 702 404 L 668 404 Z', '#d8cfc0', ink);
+    draw(c, 'M 700 390 Q 730 380 764 388 Q 790 392 804 390 L 804 420 L 700 420 Z', '#4d5f8a', ink, 2.5);
+    draw(c, 'M 700 390 L 716 400 L 712 420', null, '#d8cfc0', 5);
+    for (const [x, y] of [[736, 400], [760, 408], [784, 398]]) draw(c, `M ${x - 4} ${y} L ${x + 4} ${y} M ${x} ${y - 4} L ${x} ${y + 4}`, null, '#e8c170', 1.6);
+    draw(c, 'M 682 382 a 7 7 0 1 0 0.1 0 M 682 383 L 682 396 M 674 390 L 690 390', '#b98a70', ink, 1.5); // a cloth doll
+    box(c, 652, 344, 164, 96, 'rgba(8, 4, 12, 0.22)');
+
+    // The keeper's lamp pole and pail, waiting by the way out.
+    draw(c, 'M 858 440 L 884 214 Q 886 200 898 206', null, '#8a5c40', 6);
+    draw(c, 'M 898 206 q 8 8 0 14', null, '#c99a4c', 3);
+    draw(c, 'M 838 418 L 872 418 L 868 440 L 842 440 Z', '#5a4030', ink);
   }
 
-  // The pedestal: stepped stone with a spiral cut round it. `molten` is how far
-  // the fire has risen in the cuts, and spilt back down onto the floor.
-  function pedestal(c, waken, molten) {
-    const stone = c.createLinearGradient(MID - 70, 0, MID + 70, 0);
-    stone.addColorStop(0, '#4a4260');
-    stone.addColorStop(0.38, '#9088a8');
-    stone.addColorStop(1, '#383148');
-    c.fillStyle = stone;
-    for (const [half, y, h] of [[96, FLOOR - 14, 14], [72, FLOOR - 28, 14]]) c.fillRect(MID - half, y, half * 2, h);
-    path(c, [[MID - 50, FLOOR - 28], [MID - 34, BOWL + 22], [MID + 34, BOWL + 22], [MID + 50, FLOOR - 28]]);
-    c.fill();
-    path(c, [[MID - 64, BOWL], [MID + 64, BOWL], [MID + 40, BOWL + 22], [MID - 40, BOWL + 22]]);
-    c.fill();
-    c.fillStyle = 'rgba(225, 220, 255, 0.55)'; // light from above on every ledge
-    for (const [half, y] of [[96, FLOOR - 14], [72, FLOOR - 28], [64, BOWL]]) c.fillRect(MID - half, y, half * 2, 2.5);
-    c.fillStyle = '#17121f';
-    c.fillRect(MID - 52, BOWL + 3, 104, 5); // the hollow of the bowl
-
-    // The spiral: bands climbing round the shaft, and curls on the steps.
-    const low = FLOOR - 30, high = BOWL + 24;
-    const bands = () => {
-      for (let i = 0; i < 5; i++) {
-        const y = low - i * ((low - high) / 5);
-        const half = mix(46, 33, (low - y) / (low - high));
-        c.beginPath();
-        c.moveTo(MID - half, y - 2);
-        c.bezierCurveTo(MID - half * 0.3, y + 5, MID + half * 0.3, y - 12, MID + half, y - 17);
-        c.stroke();
-      }
-      for (const side of [-1, 1]) {
-        c.beginPath();
-        for (let a = 0; a < Math.PI * 3.2; a += 0.25) {
-          const r = 1.5 + a * 1.25;
-          const x = MID + side * 78 + Math.cos(a) * r * side, y = FLOOR - 14 + Math.sin(a) * r * 0.45;
-          if (a) c.lineTo(x, y); else c.moveTo(x, y);
-        }
-        c.stroke();
-      }
-    };
-    c.lineCap = 'round';
-    c.strokeStyle = '#100c18';
-    c.lineWidth = 5;
-    bands();
-    c.strokeStyle = `rgba(255, 130, 60, ${0.25 * waken * (0.7 + 0.3 * Math.sin(time * 2.4))})`;
-    c.lineWidth = 2;
-    bands();
-    if (molten > 0) {
+  // The ten lamps. `lit(i)` is how brightly each one burns, 0 to 1.
+  function lamps(c, lit) {
+    for (let i = 0; i < 10; i++) {
+      const [x, y] = lampAt(i), k = lit(i);
       c.save();
-      c.beginPath();
-      const reach = mix(FLOOR, BOWL, ease(molten));
-      c.rect(MID - 130, reach, 260, FLOOR + 6 - reach);
-      c.clip();
-      c.strokeStyle = 'rgba(255, 110, 30, 0.45)';
-      c.lineWidth = 9;
-      bands();
-      c.strokeStyle = '#ffc060';
-      c.lineWidth = 3;
-      bands();
+      c.translate(x, FLOOR + 14); // its pool of light on the boards
+      c.scale(1, 0.2);
+      glow(c, 0, 0, 70, '255, 180, 90', 0.3 * k);
+      c.restore();
+      draw(c, `M ${MID + ((i - 4.5) / 4.5) * 385} 62 L ${x} ${y - 30}`, null, '#1c1216', 2);
+      c.save();
+      c.translate(x, y);
+      glow(c, 0, 0, 92, '255, 180, 90', 0.34 * k);
+      draw(c, 'M -15 -20 L 15 -20 L 7 -31 L -7 -31 Z', '#8a6a3c', ink);
+      draw(c, 'M -20 -20 L 20 -20 L 17 24 L -17 24 Z', k ? `rgba(255, 214, 140, ${0.22 + 0.68 * k})` : '#241c2c', ink, 2.5);
+      draw(c, 'M -18 24 L 18 24 L 12 31 L -12 31 Z', '#8a6a3c', ink);
+      c.globalAlpha *= 0.1 + 0.9 * k;
+      c.scale(0.86, 0.86);
+      c.translate(0, 2);
+      SETS[chapter][i](c);
       c.restore();
     }
+  }
 
-    const spill = ease((molten - 0.75) * 2.2); // it brims over
-    if (spill > 0) {
-      glow(c, MID, BOWL, 90, '255, 140, 50', 0.7 * spill);
-      c.fillStyle = '#ffd68a';
-      c.fillRect(MID - 56, BOWL - 2, 112, 4);
-      for (const side of [-1, 1]) {
-        const x = MID + side * 58;
-        const end = mix(BOWL, FLOOR, clamp(spill * 1.4));
-        for (const [width, colour] of [[9, 'rgba(255, 100, 30, 0.55)'], [3.5, '#ffd080']]) {
-          c.strokeStyle = colour;
-          c.lineWidth = width * (0.9 + 0.1 * Math.sin(time * 11 + side));
-          c.beginPath();
-          c.moveTo(x, BOWL);
-          c.quadraticCurveTo(x + side * 16, BOWL + 22, x + side * 20, end);
-          c.stroke();
-        }
-      }
-      for (const [dx, len, bend] of [[-78, -150, 14], [78, 160, 9], [-40, -90, 26], [46, 100, 30]]) { // cracks in the floor
-        const run = len * spill;
-        for (const [width, colour] of [[6, 'rgba(255, 100, 30, 0.35)'], [2, '#ffb050']]) {
-          c.strokeStyle = colour;
-          c.lineWidth = width;
-          path(c, [[MID + dx, FLOOR + 2], [MID + dx + run * 0.35, FLOOR + bend * 0.7], [MID + dx + run * 0.55, FLOOR + bend * 0.5], [MID + dx + run, FLOOR + bend * 1.6]], false);
-          c.stroke();
-        }
-      }
-      glow(c, MID, FLOOR, 220, '255, 120, 40', 0.28 * spill);
+  // Rune i, set in the top of its lamp or on its way there.
+  function setRune(c, i, from = null, k = 1) {
+    const [x, y] = lampAt(i), top = y - 43;
+    const at = (v) => (from ? [mix(from[0], x, v), mix(from[1], top, v) - Math.sin(v * Math.PI) * 60] : [x, top]);
+    const [px, py] = at(k);
+    glow(c, px, py, k < 1 ? 38 : 26, '150, 200, 255', k < 1 ? 0.55 : 0.32 + 0.08 * Math.sin(time * 2 + i));
+    for (let n = 1; k < 1 && n < 7; n++) { // its trail
+      const [tx, ty] = at(clamp(k - n * 0.035));
+      disc(c, tx, ty, 3 - n * 0.35, `rgba(190, 225, 255, ${0.6 - n * 0.08})`);
+    }
+    drawRune(c, px, py, k < 1 ? 14 : 12, chapter * 10 + i);
+  }
+
+  // Dust in the lamplight.
+  function dust(c) {
+    for (let i = 0; i < 30; i++) {
+      const p = (time * 0.025 + i * 0.211) % 1;
+      disc(c, MID + Math.sin(i * 1.9 + time * 0.2) * (60 + (i * 53) % 340), 120 + p * 300, 1.2,
+        `rgba(255, 230, 190, ${0.4 * Math.sin(p * Math.PI)})`);
     }
   }
 
-  function seatOfRune(i, turn) {
-    const a = -Math.PI / 2 + (i / 10) * Math.PI * 2 + turn;
-    return [MID + Math.cos(a) * RING_R, RING_Y + Math.sin(a) * RING_R, a];
-  }
-
-  function circleOfLight(c, k, turn, shrink = 1) {
-    if (k <= 0) return;
-    c.strokeStyle = `rgba(160, 205, 255, ${0.55 * k})`;
-    c.lineWidth = 2;
-    for (const r of [RING_R - 26, RING_R + 26]) {
-      c.beginPath();
-      c.arc(MID, RING_Y, r * shrink, turn, turn + Math.PI * 2 * k);
-      c.stroke();
-    }
-    glow(c, MID, RING_Y, (RING_R + 60) * shrink, '110, 170, 255', 0.16 * k);
+  // Dark corners nearer than the floor the hero walks, for depth.
+  function corners(c, left, right) {
+    draw(c, `M ${left} ${H} L ${left} 470 Q ${left + 40} 462 ${left + 74} 484 L ${left + 96} ${H} Z`, '#0c0709');
+    draw(c, `M ${right} ${H} L ${right} 452 L ${right - 56} 458 L ${right - 70} ${H} Z`, '#0c0709');
+    const dim = c.createRadialGradient(MID, 300, 220, MID, 300, 640);
+    dim.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    dim.addColorStop(1, 'rgba(6, 2, 8, 0.6)');
+    box(c, left, -500, right - left, H + 1000, dim);
   }
 
   function words(c, text, y, size, colour, alpha, italic = false) {
@@ -387,83 +475,103 @@ const ceremony = (() => {
   }
 
   // ---------- The scenes, one for each phase ----------
+  // The orb of light, loose in the room.
+  function lightOrb(c, x, y, alpha = 1) {
+    if (alpha <= 0) return;
+    c.save();
+    c.globalAlpha *= alpha;
+    const halo = c.createRadialGradient(x, y, 0, x, y, 44);
+    halo.addColorStop(0, orbColour('halo', 0.6));
+    halo.addColorStop(1, orbColour('halo', 0));
+    disc(c, x, y, 44, halo);
+    art.orb(c, x, y, 8, clock + time);
+    c.restore();
+  }
+
   function room(c) {
     const at = (name) => phase === name;
-    const later = ['wait', 'forge', 'birth'].includes(phase);
-    const waken = at('ready') ? 0 : at('enter') ? ease(since / 4) * 0.5 : at('runes') ? 0.5 + 0.5 * ease(since / 5) : 1;
-    const molten = at('forge') ? clamp((since - 0.5) / 3.4) : at('birth') ? 1 : 0;
+    const view = c.getTransform();
+    const left = -view.e / view.a, right = (c.canvas.width - view.e) / view.a;
 
     c.save();
-    const shake = at('forge') ? ease((since - 2) / 3) * 4 : at('birth') ? 5 * clamp(1 - since) : 0;
+    const shake = at('forge') ? ease((since - 2.5) / 2.5) * 3 : at('birth') ? 4 * clamp(1 - since) : 0;
     c.translate(Math.sin(time * 61) * shake, Math.cos(time * 47) * shake);
-    hall(c, waken);
-    const lit = (from) => (later || at('runes') ? 1 : at('enter') ? ease((since - from) * 1.5) : 0);
-    brazier(c, 190, lit(1.2));
-    brazier(c, 770, lit(2.2));
+    walls(c);
+    belongings(c, (n) => (n < chapter ? 1 : n === chapter && at('birth') ? ease((since - 2.6) / 0.7) : 0));
 
-    const gather = at('forge') ? ease((since - 3.9) / 1.6) : 0; // the runes sink in
-    const turn = at('forge') ? since * since * 0.16 : at('wait') ? Math.sin(time * 0.4) * 0.08 : 0;
-    const k = at('runes') ? ease((since - 4.3) / 1) : at('wait') ? 1 : at('forge') ? 1 - gather : 0;
-    circleOfLight(c, k, turn, 1 - gather * 0.8);
-    pedestal(c, waken, molten);
+    // Each lamp waits in the dark for its rune.
+    const leaves = (i) => i * 0.38;
+    const lit = (i) => (at('ready') || at('enter') ? 0 : at('runes') ? ease((since - leaves(i) - 0.85) / 0.4) : 1);
+    lamps(c, lit);
 
     const walk = at('ready') ? 0 : at('enter') ? ease(since / 3.6) : 1;
-    const near = at('forge') ? ease(since / 0.8) : at('birth') ? 1 : 0;
-    const x = mix(-60, 300, walk) + near * 66;
-    const step = (at('enter') && since < 3.6) || (at('forge') && since < 0.8);
-    drawFigure(c, x, FLOOR - (step ? Math.abs(Math.sin(time * 9)) * 4 : 0), { time, scale: 1.3, held: 'light', vx: step ? 200 : 0 });
+    const x = mix(-60, 360, walk);
+    const step = at('enter') && since < 3.6;
+    const hand = [x + 20, FLOOR - 36], cradle = [MID, BENCH_ORB];
+    const between = (a, b, k) => [mix(a[0], b[0], k), mix(a[1], b[1], k) - Math.sin(k * Math.PI) * 60];
+    // The hero gives their own light to the forging, and has it back after.
+    const given = at('forge') || (at('birth') && since < 1.5);
+    drawFigure(c, x, FLOOR - (step ? Math.abs(Math.sin(time * 9)) * 4 : 0),
+      { time, scale: 1.3, held: given ? 'none' : 'light', vx: step ? 200 : 0 });
 
-    if (at('runes') || at('wait') || (at('forge') && gather < 1)) {
+    if (!at('ready') && !at('enter')) {
       for (let i = 0; i < 10; i++) {
-        const t0 = at('runes') ? since - i * 0.38 : 9;
-        if (t0 <= 0) continue;
-        const flown = ease(t0 / 0.9);
-        const [sx, sy] = seatOfRune(i, turn);
-        let px = mix(x, sx, flown), py = mix(FLOOR - 70, sy, flown) - Math.sin(flown * Math.PI) * 70;
-        px = mix(px, MID, gather);
-        py = mix(py, BOWL, gather) + Math.sin(time * 2 + i) * 3 * (1 - gather);
-        glow(c, px, py, 40, '150, 200, 255', 0.3 + 0.5 * clamp(1 - (t0 - 0.9) * 2) * (flown >= 1));
-        drawRune(c, px, py, 17 * (1 - gather * 0.7), i);
+        const k = at('runes') ? (since - leaves(i)) / 0.9 : 1;
+        if (k > 0) setRune(c, i, [x, FLOOR - 60], ease(k));
       }
     }
 
-    if (molten > 0.3) { // sparks rising off the fire
-      for (let i = 0; i < 46; i++) {
-        const p = (time * (0.25 + (i % 5) * 0.07) + i * 0.137) % 1;
-        disc(c, MID + Math.sin(i * 2.7) * (20 + p * 120), BOWL + 20 - p * 260, 1 + (i % 3) * 0.6,
-          `rgba(255, ${150 + (i % 4) * 25}, 80, ${Math.sin(p * Math.PI) * clamp(molten)})`);
+    if (at('forge')) {
+      // Light runs down from every lamp to the bench.
+      const pour = ease((since - 1) / 0.8) * (1 - ease((since - 4.4) / 0.8));
+      for (let i = 0; pour > 0 && i < 10; i++) {
+        const [lx, ly] = lampAt(i);
+        for (let n = 0; n < 9; n++) {
+          const u = (time * 0.6 + n / 9 + i * 0.13) % 1;
+          disc(c, mix(lx, MID, u), mix(ly + 30, BENCH_ORB, u) - Math.sin(u * Math.PI) * 30, 2.6,
+            `rgba(255, 224, 150, ${Math.sin(u * Math.PI) * pour})`);
+        }
       }
-    }
-    for (let i = 0; i < 30; i++) { // dust in the light
-      const p = (time * 0.025 + i * 0.211) % 1;
-      disc(c, MID + Math.sin(i * 1.9 + time * 0.2) * (30 + (i * 23) % 120), p * FLOOR, 1.2,
-        `rgba(200, 215, 255, ${0.5 * Math.sin(p * Math.PI)})`);
+      const heat = ease((since - 1.8) / 3.2);
+      if (heat > 0) drawEmberOrb(c, MID, BENCH_ORB, mix(8, 32, heat), time);
+      lightOrb(c, ...between(hand, cradle, ease(since / 0.9)), 1 - ease((since - 2.2) / 2));
     }
 
     if (at('birth')) {
       const rise = ease(since / 1.8);
-      const y = mix(BOWL, 205, rise) + Math.sin(time * 1.6) * 5;
+      const y = mix(BENCH_ORB, 265, rise) + Math.sin(time * 1.6) * 5;
       for (let i = 0; i < 14; i++) { // rays from the newborn thing
         const a = (i / 14) * Math.PI * 2 + time * 0.2;
-        c.fillStyle = `rgba(255, 190, 110, ${0.1 * rise})`;
+        c.fillStyle = `rgba(255, 190, 110, ${0.08 * rise})`;
         path(c, [[MID, y], [MID + Math.cos(a - 0.05) * 330, y + Math.sin(a - 0.05) * 330], [MID + Math.cos(a + 0.05) * 330, y + Math.sin(a + 0.05) * 330]]);
         c.fill();
       }
-      drawEmberOrb(c, MID, y, mix(8, 30, rise), time);
+      drawEmberOrb(c, MID, y, mix(32, 36, rise), time);
+      if (since > 0.4 && since < 1.5) lightOrb(c, ...between(cradle, hand, ease((since - 0.4) / 1.1)));
+      // And a little of the chapter's light goes to keep on the shelf.
+      const u = ease((since - 1.6) / 1.2);
+      if (u > 0 && u < 1) {
+        for (let n = 0; n < 5; n++) {
+          const v = clamp(u - n * 0.04);
+          const px = mix(MID, glassX(chapter), v), py = mix(y, 248, v) - Math.sin(v * Math.PI) * 50;
+          if (!n) glow(c, px, py, 26, '255, 200, 110', 0.7);
+          disc(c, px, py, 4 - n * 0.6, `rgba(255, 232, 170, ${1 - n * 0.18})`);
+        }
+      }
     }
+
+    dust(c);
+    corners(c, left, right);
     c.restore();
 
-    if (at('enter')) words(c, t('Ten memories have found their way home.'), 60, 26, '#ffe3a3', Math.min((since - 0.8) * 1.5, (4.4 - since) * 2), true);
-    if (at('wait')) words(c, t('The old stone remembers them.'), 500, 22, '#cfe0ff', since * 1.5, true);
+    if (at('enter')) words(c, t('Ten memories have found their way home.'), 500, 24, '#ffe3a3', Math.min((since - 0.8) * 1.5, (4.4 - since) * 2), true);
+    if (at('wait')) words(c, t('The old house remembers them.'), 505, 22, '#ffe3c0', since * 1.5, true);
     if (at('birth')) {
-      words(c, t('The Ember Orb'), 66, 40, '#ffc98a', (since - 1.4) * 1.5);
-      words(c, t(HEAVY_STORY), 106, 21, '#f4ead2', (since - 2.4) * 1.2, true);
+      words(c, t('The Ember Orb'), 478, 34, '#ffc98a', (since - 1.4) * 1.5);
+      words(c, t(HEAVY_STORY), 515, 19, '#f4ead2', (since - 2.4) * 1.2, true);
     }
     const flash = at('forge') ? clamp((since - 5.3) * 2) : at('birth') ? clamp(1 - since / 0.9) : 0;
-    if (flash > 0) {
-      c.fillStyle = `rgba(255, 236, 205, ${flash})`;
-      c.fillRect(-700, -500, W + 1400, H + 1000);
-    }
+    if (flash > 0) box(c, -700, -500, W + 1400, H + 1000, `rgba(255, 236, 205, ${flash})`);
   }
 
   // The relic circle: the new orb flies to its seat beside the first.
@@ -540,60 +648,25 @@ const ceremony = (() => {
   }
 
   // ---------- The room afterwards ----------
-  // The room as it is walked through afterwards, the offering long made. It is
-  // played as a level (main.js), so only its scenery is drawn here, between the
-  // left and right edges of what is on screen.
-  function wayOut(c, x, side, label) {
-    const at = x + Math.sin(time * 4) * 6 * side, y = 300;
-    c.fillStyle = '#ffe3a3';
-    c.strokeStyle = '#111a2e';
-    c.lineWidth = 4;
-    c.lineJoin = 'round';
-    path(c, [[at + 22 * side, y], [at - 2 * side, y - 22], [at - 2 * side, y - 9], [at - 22 * side, y - 9],
-      [at - 22 * side, y + 9], [at - 2 * side, y + 9], [at - 2 * side, y + 22]]);
-    c.stroke();
-    c.fill();
-    c.font = '18px Georgia, serif';
-    c.textAlign = 'center';
-    c.strokeText(label, x, y + 48);
-    c.fillText(label, x, y + 48);
-    c.textAlign = 'left';
-  }
-
+  // The house as it is walked through afterwards, the lamps lit and the runes
+  // set. It is played as a level (main.js), which draws the hero and the arrows,
+  // so only its scenery is drawn here, between the left and right edges of what
+  // is on screen.
   function backdrop(c, seconds, left, right, top) {
     time = seconds;
-    hall(c, 1);
-    brazier(c, 190, 1);
-    brazier(c, 770, 1);
-    const turn = Math.sin(time * 0.4) * 0.08;
-    circleOfLight(c, 1, turn);
-    pedestal(c, 1, 1);
-    for (let i = 0; i < 10; i++) {
-      const [x, y] = seatOfRune(i, turn);
-      const py = y + Math.sin(time * 2 + i) * 3;
-      glow(c, x, py, 40, '150, 200, 255', 0.3);
-      drawRune(c, x, py, 17, i);
-    }
-    for (let i = 0; i < 46; i++) { // sparks rising off the fire
-      const p = (time * (0.25 + (i % 5) * 0.07) + i * 0.137) % 1;
-      disc(c, MID + Math.sin(i * 2.7) * (20 + p * 120), BOWL + 20 - p * 260, 1 + (i % 3) * 0.6,
-        `rgba(255, ${150 + (i % 4) * 25}, 80, ${Math.sin(p * Math.PI)})`);
-    }
-    for (let i = 0; i < 30; i++) { // dust in the light
-      const p = (time * 0.025 + i * 0.211) % 1;
-      disc(c, MID + Math.sin(i * 1.9 + time * 0.2) * (30 + (i * 23) % 120), p * FLOOR, 1.2,
-        `rgba(200, 215, 255, ${0.5 * Math.sin(p * Math.PI)})`);
-    }
-    // The heart of the room: the Ember Orb, hanging in the middle of the circle.
-    drawEmberOrb(c, MID, RING_Y + Math.sin(time * 1.6) * 4, 44, time);
-    // On a phone the wheel sits close under the top: the name goes aside.
+    walls(c);
+    belongings(c, (n) => (n <= chapter ? 1 : 0));
+    lamps(c, () => 1);
+    for (let i = 0; i < 10; i++) setRune(c, i);
+    drawEmberOrb(c, MID, BENCH_ORB + Math.sin(time * 1.6) * 3, 32, time);
+    dust(c);
+    corners(c, left, right);
+    // On a phone the lamps sit close under the top: the name goes aside.
     if (document.body.classList.contains('touch')) {
       c.fillStyle = '#ffe3a3';
       c.font = '24px Georgia, serif';
-      c.fillText(t('Relic Room'), left + 40, top + 34);
-    } else words(c, t('Relic Room'), 30, 26, '#ffe3a3', 1);
-    wayOut(c, left + 62, -1, t('Level {n}', { n: 10 }));
-    wayOut(c, right - 62, 1, t('Level {n}', { n: 11 }));
+      c.fillText(t('The Lamp House'), left + 40, top + 34);
+    } else words(c, t('The Lamp House'), 24, 26, '#ffe3a3', 1);
   }
 
   // ---------- Running it ----------
@@ -603,8 +676,8 @@ const ceremony = (() => {
     heard = 0;
     const button = $('ceremony-go');
     button.hidden = true;
-    button.textContent = t(name === 'ready' ? 'Enter the room' : name === 'wait' ? 'Touch the pedestal' : 'Continue');
-    button.className = name === 'seat' ? 'low' : '';
+    button.textContent = t(name === 'ready' ? 'Enter the room' : name === 'wait' ? 'Set down your light' : 'Continue');
+    button.className = ['wait', 'birth', 'seat'].includes(name) ? 'low' : ''; // clear of the words
     $('ceremony-skip').textContent = t('Skip');
     $('ceremony-skip').hidden = true; // no skipping, for now
     if (name === 'enter') sound.play('hall');

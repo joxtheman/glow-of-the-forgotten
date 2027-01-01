@@ -1092,6 +1092,9 @@ const waking = (() => {
     // By the clocktower door she counts the bells on her fingers, and stays to
     // see whether the open door brings seven.
     8: { x: 8110, y: 300, line: 'Is it seven yet?', write: 3.9, counts: true },
+    // In the mine she stands at the edge of the first pit, over the two eyes,
+    // and says back what her brother told her about the dark.
+    9: { x: 862, y: 440, line: 'It\'s only waiting for a lamp.', write: 1.2, stay: 10, near: true, faces: 1 },
   };
   // Where her feet are, this long after she appears: up and over toward the
   // chime, down, and up again.
@@ -1147,7 +1150,7 @@ const waking = (() => {
     if (!word || word.done || titleTime !== null) return;
     const her = spot(), waits = her?.counts && word.age > 0; // she outstays the door
     if (!owed() && !waits) { word.done = true; return; }
-    if ((her.presses || her.counts) && word.age === 0 && Math.abs(player.x - her.x) > 260) return;
+    if ((her.presses || her.counts || her.near) && word.age === 0 && Math.abs(player.x - her.x) > 260) return;
     if (word.age === 0) sound.bell(0);
     word.age += STEP;
     if (her.burns) burn();
@@ -1220,7 +1223,7 @@ const waking = (() => {
       c.globalAlpha = seen * clamp((word.age - 0.8) / 0.6);
       path(c, `M ${her.x + 5} ${her.y - 38} Q ${her.x + 16} ${her.y - 40} ${PANE.x - 10} ${PANE.y - 50}`, null, '#e6f3fd', 3);
       c.restore();
-    } else girl(c, her.x, her.y, seen, time, (sent > 0 && sent < 2.5) || (her.burns && !word.burnt) ? 1 : -1);
+    } else girl(c, her.x, her.y, seen, time, her.faces ?? ((sent > 0 && sent < 2.5) || (her.burns && !word.burnt) ? 1 : -1));
     if (her.burns && word.burnt) glow(c, her.x - 6, her.y - 42, 9, '255, 120, 60', seen * (0.55 + 0.35 * Math.sin(time * 9))); // the sore finger
     if (sent > 0 && sent < 1) {
       const sx = mix(her.x + 4, chime.x, sent), sy = mix(her.y - 45, chime.y, sent) - Math.sin(sent * Math.PI) * 40;
@@ -1960,8 +1963,124 @@ const waking = (() => {
     });
   }
 
+  // ---------- Level 10: the black mine ----------
+  // Two pale eyes look up from the pits; they close when the light comes near
+  // and never do anything more. Stone miners wake beside a resting light, but
+  // their lamps stay dark, so that the lurkers are as dangerous as ever, until
+  // the door opens: then every lamp burns, and a whole crew far up the shaft.
+  const MINERS = [[430, 440, 1], [1900, 440, -1], [3760, 440, 1], [5300, 440, -1], [6480, 440, 1], [7180, 300, 1]];
+  const EYES = [[960, 478], [3290, 478], [6100, 478]];
+  let miners = [], lids = []; // how far each has woken; how far each pair is shut
+
+  const mine = () => level.index === 9 && !level.relic && !level.testRoom;
+  // Seconds of lamplight: from the open door, or long ago in a level passed.
+  const lampsFor = () => (read || (gate.state === 'open' && gate.quiet) ? 99 : gate.state === 'open' ? gate.openFor : 0);
+  const burning = (i) => clamp((lampsFor() - 0.3 - (MINERS.length - 1 - i) * 0.4) / 0.6);
+
+  function delve() {
+    if (!mine()) return;
+    MINERS.forEach(([x, y], i) => {
+      const beside = orb.state === 'resting' && Math.hypot(orb.x - x, orb.y - (y - 40)) < lightRadius();
+      if (read || (gate.state === 'open' && gate.quiet)) miners[i] = 1;
+      else if (miners[i] || beside) miners[i] = clamp(miners[i] + STEP * 1.4);
+    });
+    const l = carried();
+    EYES.forEach(([x, y], i) => {
+      const near = gate.state !== 'open' && l && Math.hypot(l.x - x, l.y - y) < 170;
+      lids[i] = clamp(lids[i] + (near ? STEP * 2.5 : -STEP * 0.8));
+    });
+  }
+
+  // Head bowed until the light wakes him.
+  function miner(c, i, lamp) {
+    const [x, y, face] = MINERS[i], k = miners[i], line = '#15111c';
+    c.save();
+    c.translate(x, y);
+    c.scale(face, 1);
+    path(c, 'M 18 0 L 30 -46', null, '#7d6a54', 4); // the pick
+    path(c, 'M 20 -46 Q 31 -54 42 -44', null, '#9aa0b4', 4);
+    path(c, 'M -14 0 L -12 -24 Q -16 -46 0 -50 Q 18 -48 14 -24 L 15 0 L 5 0 L 2 -14 L -3 -14 L -6 0 Z', '#8b8599', line, 2);
+    path(c, 'M 8 -36 Q 20 -32 24 -28', null, '#8b8599', 7);
+    c.translate(0, -52);
+    c.rotate((1 - k) * 0.42);
+    path(c, 'M -10 0 a 10 10 0 1 0 20 0 a 10 10 0 1 0 -20 0 Z', '#a7a1b4', line, 2);
+    path(c, 'M -13 -4 Q -12 -19 1 -19 Q 13 -18 14 -4 Z', '#6e6478', line, 2);
+    path(c, 'M 9 -13 a 4 4 0 1 0 8 0 a 4 4 0 1 0 -8 0 Z', lamp ? '#ffe2a0' : '#3a3444', line, 2);
+    if (k > 0.3) {
+      c.fillStyle = `rgba(255, 226, 160, ${k})`;
+      for (const ex of [1, 7]) c.fillRect(ex, -1, 3, 2.5);
+    } else path(c, 'M 0 1 L 4 1 M 6 1 L 10 1', null, '#3a3444', 1.4);
+    c.restore();
+  }
+
+  // The rest of the crew, far off: ledges up the shaft, lit from the deepest.
+  function shaft(c, time) {
+    for (let row = 0; row < 6; row++) {
+      const small = 1 - row * 0.11;
+      for (let i = 0; i < 9; i++) {
+        const n = row * 9 + i;
+        const k = clamp((lampsFor() - 0.5 - row * 0.45 - noise(n) * 0.5) / 0.5);
+        if (!k) continue;
+        c.save();
+        c.translate(gate.x - 150 - i * 108 - noise(n + 40) * 60, 392 - row * 66 + noise(n + 80) * 18);
+        c.scale(small, small);
+        c.globalAlpha = k * (0.9 - row * 0.07);
+        path(c, 'M -26 22 L 26 22', null, '#4a3f55', 3);
+        path(c, 'M -6 22 L -5 8 Q -8 -2 0 -3 Q 9 -2 6 8 L 7 22 Z', '#5d5468', null);
+        disc(c, 0, -8, 5, '#6d647a');
+        const flick = 0.85 + 0.15 * Math.sin(time * 5 + n);
+        glow(c, 3, -13, 30, '255, 185, 95', 0.5 * flick);
+        glow(c, 3, -13, 7, '255, 240, 200', flick);
+        c.restore();
+      }
+    }
+  }
+
+  // All that shows above the dark.
+  function mineLights(c, time) {
+    EYES.forEach(([x, y], i) => {
+      const blink = Math.sin(time * 0.7 + i * 2) > 0.985 ? 0.15 : 1;
+      const open = (1 - lids[i]) * blink;
+      if (open < 0.05) return;
+      for (const side of [-15, 15]) {
+        glow(c, x + side, y, 22, '170, 215, 255', 0.5 * open);
+        c.fillStyle = '#eaf6ff';
+        c.beginPath();
+        c.ellipse(x + side, y, 7, 4.2 * open, side < 0 ? 0.18 : -0.18, 0, Math.PI * 2);
+        c.fill();
+      }
+    });
+    if (lampsFor()) shaft(c, time);
+    const l = carried();
+    MINERS.forEach(([x, y, face], i) => {
+      const lx = x + face * 13, ly = y - 65, lit = burning(i);
+      if (lit) {
+        glow(c, lx, ly, 130, '255, 190, 100', 0.38 * lit);
+        c.save();
+        c.globalAlpha = lit;
+        miner(c, i, true);
+        c.restore();
+        glow(c, lx, ly, 20, '255, 236, 190', 0.95 * lit);
+      } else if (l && !miners[i]) heartbeat(c, lx, ly, l, 1, time); // an ember, calling
+    });
+  }
+
   return {
     girl, // the chapter openings remember her too
+
+    // The mine's lamps that are burning, and whether any is.
+    lamps: () => (!mine() ? [] : MINERS.map(([x, y, face], i) => ({ x: x + face * 13, y: y - 65, lit: burning(i) })).filter((m) => m.lit)),
+    lamplit: () => mine() && lampsFor() > 0.3,
+
+    // Called when the dark has been laid over the mine.
+    inDark(c, camera, up, time) {
+      if (!mine()) return;
+      c.save();
+      c.translate(-camera, up);
+      mineLights(c, time);
+      firstWord(c, time);
+      c.restore();
+    },
 
     // Behind the stone itself: what is cast on the far wall, or stands there.
     beyond(c, camera, up, time) {
@@ -1985,7 +2104,7 @@ const waking = (() => {
     load() {
       active = here();
       word = WORDS[level.index] ? { age: 0, leaving: null, rung: false, done: false } : null;
-      read = level.index >= 1 && level.index <= 8 && objects.doorOpened(level.index);
+      read = level.index >= 1 && level.index <= 9 && objects.doorOpened(level.index);
       boats = BOATS.map(() => (read ? 9 : null));
       lamps = LAMPS.map(() => (read ? 1 : 0));
       herBoat = read ? 9 : 0;
@@ -1994,6 +2113,8 @@ const waking = (() => {
       told = [];
       rose = [];
       clocks = CLOCKS.map(() => ({ run: 0, warm: 0, on: false }));
+      miners = MINERS.map(() => 0);
+      lids = EYES.map(() => 0);
       pair = { at: -1, shown: 0, alpha: 0, step: 0, x: 0 };
       pipes = PIPES.map(() => (read ? 0.6 : 0));
       drawn = [];
@@ -2059,6 +2180,7 @@ const waking = (() => {
       carve();
       flee();
       wind();
+      delve();
       if (level.index && !level.relic && !level.testRoom && !player.dead) steer();
       if (reading() && !player.dead) listen();
       if (!active || player.dead) return;
@@ -2117,6 +2239,7 @@ const waking = (() => {
       beckon(c, time);
       if (harbor()) quay(c, time);
       if (gallery()) gallerySights(c, time);
+      if (mine()) MINERS.forEach((_, i) => miner(c, i, false));
       if (!active) return;
       if (!woken) veil(c, camera, up, time);
       for (const mark of CHALK) chalk(c, mark);
@@ -2127,7 +2250,7 @@ const waking = (() => {
 
     over(c, time) {
       if (harbor()) afloat(c, time);
-      firstWord(c, time);
+      if (!level.dark) firstWord(c, time); // in the dark she is drawn above it
       if (level.index && !level.testRoom) hints(c);
       if (reading()) {
         if (!gathered()) READERS.forEach((p, i) => stir(c, p, i, time));

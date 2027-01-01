@@ -32,7 +32,7 @@ function frame(now) {
     if (passage.dir) input.clear(); // the doorway walks the hero itself
     player.update(STEP);
     passage.update(STEP);
-    if (!level.relic && !waking.orbless) { // the Relic Room is walked with empty hands
+    if (!level.relic && !waking.orbless) { // the Lamp House is walked with empty hands
       orbs.update();
       orb.update(STEP);
       heavy.update(STEP);
@@ -84,7 +84,7 @@ function fit() {
     height = box.height / zoom;
     // Spare room is mostly ceiling. The lift never cuts far into the level.
     top = Math.min(50, LIFT / zoom - Math.max(0, room / zoom - FLOOR) * 0.6);
-    if (level.relic) top = Math.min(0, top); // its wheel reaches the ceiling: trim nothing
+    if (level.relic) top = Math.min(0, top); // its lamps hang high: trim nothing
     scale = zoom * Math.min(window.devicePixelRatio || 1, 2);
     safeLeft = (parseFloat(edge.left) || 0) / zoom;
   } else if (!touch) {
@@ -267,6 +267,7 @@ function draw() {
   }
   // An arrow at the way back. The way on is the door itself (passage.js).
   if (level.index > 0 && camera === 0 && !level.relic) drawArrow(time, -1);
+  if (level.relic) for (const side of [-1, 1]) drawArrow(time, side, camera); // the house opens both ways
   drawLevelName();
 }
 
@@ -307,6 +308,7 @@ function drawDark(camera, up, time) {
   for (const [sx, sy, sw] of level.switches) light(sx + sw / 2, sy, 45, 0.6);
   level.fragments?.spots.forEach((s, i) => { if (!objects.hasFragment(i)) light(s[0], s[1], 40, 0.75); });
   light(gate.x, gate.floor - 80, 150, 0.8);
+  for (const m of waking.lamps()) light(m.x, m.y + 30, 170, 0.85 * m.lit);
   ctx.drawImage(darkness, 0, view.top, view.width, view.height);
 
   // What shows in the dark all the same: the signs, and eyes.
@@ -322,6 +324,7 @@ function drawDark(camera, up, time) {
     for (const side of [-5, 5]) ctx.fillRect(l.x + 15 + side - 2 + l.facing * 2, l.y + 9 + Math.sin(time * 9) * 0.8, 4, 3);
   }
   ctx.restore();
+  waking.inDark(ctx, camera, up, time);
 }
 
 // The falling city behind the hero: a wall of dust and tumbling blocks.
@@ -381,7 +384,7 @@ function leaveLevel() {
 
 // Arrive at the far end of the level before, as it was when the hero left it.
 function returnToPreviousLevel() {
-  if (level.index === 10 && ceremony.earned()) { // the Relic Room lies between
+  if (level.index === 10 && ceremony.earned()) { // the Lamp House lies between
     startLevel(level.index);
     enterRelicRoom('right');
   } else arriveAtEnd(level.index - 1);
@@ -404,10 +407,11 @@ function showTitle(black = false) {
 }
 
 // The way back, at a screen edge. side is 1 for the right, -1 for the left.
-function drawArrow(time, side) {
+function drawArrow(time, side, camera = 0) {
   // A quiet mark that there is a way back, not a call to take it: two thin
   // strokes by the edge, faint until the hero comes toward them.
-  const off = side > 0 ? view.width - player.x - player.w : player.x;
+  const seen = player.x - camera; // where the hero stands on the screen
+  const off = side > 0 ? view.width - seen - player.w : seen;
   const near = Math.max(0, Math.min(1, (130 - off) / 100));
   const x = side > 0 ? view.width - 16 : view.safeLeft + 16, y = 230;
   ctx.save();
@@ -1083,10 +1087,10 @@ function drawNoThrow(x, y) {
   ctx.restore();
 }
 
-// The Relic Room, between chapters one and two. It is played like any level,
+// The Lamp House, between chapters one and two. It is played like any level,
 // with empty hands: no orbs, no door, nothing to find and nothing saved.
 const RELIC_ROOM = {
-  name: 'Relic Room',
+  name: 'The Lamp House',
   relic: true,
   width: 960,
   height: 540,

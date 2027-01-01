@@ -584,7 +584,7 @@ const menu = (() => {
     $('go-note').hidden = !note;
     show('menu-go');
   }
-  // Into the Relic Room, from the level map.
+  // Into the Lamp House, from the level map.
   function enterRoom() {
     play();
     enterRelicRoom('menu');
@@ -593,7 +593,7 @@ const menu = (() => {
   onClick('relic-room', () => {
     if (levelsFrom === 'menu-home') return cross(enterRoom);
     goingTo = 'room';
-    $('go-title').textContent = t('Go to the Relic Room?');
+    $('go-title').textContent = t('Go to the Lamp House?');
     $('go-note').hidden = true;
     show('menu-go');
   });

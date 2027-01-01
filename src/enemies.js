@@ -744,7 +744,8 @@ const enemies = {
   // Born in the mine: the orb's light means nothing to it, and the orb breaks
   // against its hide. Only a crystal's light turns it to stone.
   updateLurker(l, dt, thrown) {
-    l.lit = objects.litAt(l.x + LURKER_W / 2, l.y + LURKER_H / 2);
+    // The miners' lamps, once the door has lit them, are light enough for all.
+    l.lit = waking.lamplit() || objects.litAt(l.x + LURKER_W / 2, l.y + LURKER_H / 2);
     // Stone, under a crystal, it is only a shell; awake, it puts the light out.
     if (thrown && deflect(l.x, l.y, LURKER_W, LURKER_H, 'carapace', !l.lit)) {
       l.roused = true; // it has felt you
