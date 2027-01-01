@@ -279,71 +279,83 @@ const opening = (() => {
     c.restore();
   }
 
-  // A stone column, fluted, with its head and foot.
-  function column(c, x, top, base, w) {
-    const stone = across(c, x - w / 2, x + w / 2, [[0, '#161d3a'], [0.35, '#3a4570'], [1, '#141a34']]);
-    c.fillStyle = stone;
-    c.fillRect(x - w / 2, top, w, base - top);
-    c.strokeStyle = 'rgba(8, 10, 24, 0.45)';
-    c.lineWidth = 2;
-    c.beginPath();
-    for (const k of [-0.22, 0.08, 0.3]) { c.moveTo(x + k * w, top); c.lineTo(x + k * w, base); }
-    c.stroke();
-    for (const [y, out] of [[top, 13], [top + 12, 6], [base - 14, 8], [base - 6, 15]]) {
-      c.fillStyle = stone;
-      c.fillRect(x - w / 2 - out, y, w + out * 2, 9);
-      c.fillStyle = 'rgba(214, 178, 106, 0.3)';
-      c.fillRect(x - w / 2 - out, y, w + out * 2, 1.5);
-    }
-  }
-
   // ---------- The shots ----------
-  // 1: in the ceremony hall the new orb drags the hand down.
-  function hall(c) {
+  // 1: on the road outside the Lamp House the new orb drags the hand down.
+  function doorstep(c) {
     const crack = ease((since - 2.4) / 2.6), pull = ease((since - 0.6) / 3.5);
-    wash(c, '#07091a', '#1b2142');
-    for (const x of [175, 480, 785]) { // dark vaults behind
-      arch(c, x, 440, 230, 390);
-      c.fillStyle = 'rgba(4, 6, 18, 0.55)';
-      c.fill();
-      c.strokeStyle = 'rgba(120, 140, 200, 0.22)';
-      c.lineWidth = 3;
+    wash(c, '#070a1c', '#222a52');
+    for (let i = 0; i < 60; i++) {
+      disc(c, noise(i + 31) * W, noise(i + 57) * 250, 0.6 + noise(i) * 1.1, `rgba(210, 225, 255, ${0.25 + 0.4 * Math.abs(Math.sin(time * 1.3 + i))})`);
+    }
+    for (let i = 0; i < 12; i++) { // the sleeping town behind
+      const x = -40 + i * 92, tall = 120 + noise(i + 5) * 110;
+      fill(c, `M ${x} 440 L ${x} ${440 - tall} L ${x + 46} ${400 - tall} L ${x + 92} ${440 - tall} L ${x + 92} 440 Z`, '#121833');
+    }
+    // The house they have just left, its lamps still burning.
+    c.fillStyle = across(c, 560, 890, [[0, '#333a5e'], [0.5, '#434a72'], [1, '#262c4c']]);
+    c.fillRect(580, 196, 290, 244);
+    c.strokeStyle = 'rgba(10, 12, 28, 0.5)';
+    c.lineWidth = 2;
+    for (let row = 0, y = 222; y < 440; row++, y += 28) {
+      c.beginPath();
+      c.moveTo(580, y);
+      c.lineTo(870, y);
+      for (let x = 600 + (row % 2) * 24; x < 870; x += 48) { c.moveTo(x, y - 28); c.lineTo(x, y); }
       c.stroke();
     }
-    // The wheel of runes the orb came out of, going dark.
-    const left = 1 - 0.75 * ease((since - 1) / 3);
-    c.save();
-    c.translate(675, 210);
-    c.strokeStyle = `rgba(190, 175, 255, ${0.3 * left})`;
-    c.lineWidth = 2;
-    for (const r of [78, 112, 134]) { c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.stroke(); }
-    for (let n = 0; n < 10; n++) {
-      const a = (n / 10) * Math.PI * 2 + time * 0.08 - Math.PI / 2;
-      drawRune(c, Math.cos(a) * 112, Math.sin(a) * 112, 15, n, { lit: left });
+    fill(c, 'M 556 204 L 725 92 L 894 204 L 878 214 L 725 114 L 572 214 Z', '#6a3f48');
+    fill(c, 'M 580 206 L 725 112 L 870 206 Z', '#2c3356');
+    fill(c, 'M 800 150 L 800 100 L 828 100 L 828 168 Z', '#3a4066');
+    for (let i = 0; i < 4; i++) { // smoke
+      const p = (time * 0.12 + i / 4) % 1;
+      disc(c, 814 + Math.sin(p * 5 + i) * 14, 94 - p * 80, 7 + p * 16, `rgba(150, 160, 200, ${0.22 * (1 - p)})`);
     }
-    glow(c, 0, 0, 150, '150, 130, 255', 0.2 * left);
-    c.restore();
-    for (const x of [70, 300, 890]) column(c, x, 40, 440, 56);
-    floor(c, 440, '#333c66', '#151a34', 'rgba(150, 170, 230, 0.14)');
-    for (const x of [185, 850]) { // braziers
-      c.fillStyle = '#20263f';
-      c.fillRect(x - 3, 390, 6, 50);
-      fill(c, `M ${x - 17} 378 L ${x + 17} 378 L ${x + 8} 394 L ${x - 8} 394 Z`, '#8a6a3c');
-      glow(c, x, 366, 90, '255, 150, 60', 0.28 + 0.05 * Math.sin(time * 7 + x));
-      for (const [dx, tall, colour] of [[-6, 20, '#ff8a3c'], [5, 24, '#ffab45'], [0, 16, '#ffe08a']]) {
-        const flick = Math.sin(time * 9 + dx + x) * 4;
-        fill(c, `M ${x + dx - 7} 378 Q ${x + dx - 6} ${368 - tall * 0.3} ${x + dx + flick * 0.5} ${374 - tall - flick} Q ${x + dx + 8} ${368 - tall * 0.3} ${x + dx + 7} 378 Z`, colour);
+    glow(c, 662, 304, 190, '255, 190, 100', 0.42);
+    fill(c, 'M 610 372 L 610 284 Q 610 244 662 244 Q 714 244 714 284 L 714 372 Z', down(c, 244, 372, [[0, '#ffd98e'], [1, '#d98c40']]));
+    // Seen through it: a long coat and a very short one, with a little scarf.
+    fill(c, 'M 632 284 Q 642 276 652 284 L 660 346 L 624 346 Z', '#6b3c34');
+    fill(c, 'M 676 312 Q 683 306 690 312 L 697 346 L 669 346 Z', '#3f5a72');
+    fill(c, 'M 677 312 L 691 312 L 690 318 L 682 318 L 682 332 L 677 332 Z', '#b0495a');
+    for (const x of [642, 683]) disc(c, x, x === 642 ? 278 : 308, 2.4, '#3a2418');
+    c.strokeStyle = '#4a2f26';
+    c.lineWidth = 5;
+    c.beginPath();
+    c.moveTo(662, 244);
+    c.lineTo(662, 372);
+    c.moveTo(610, 372);
+    c.lineTo(610, 284);
+    c.quadraticCurveTo(610, 244, 662, 244);
+    c.quadraticCurveTo(714, 244, 714, 284);
+    c.lineTo(714, 372);
+    c.stroke();
+    fill(c, 'M 598 372 L 726 372 L 722 382 L 602 382 Z', '#5a6294');
+    // The door, left ajar behind them.
+    fill(c, 'M 758 440 L 758 328 Q 758 296 792 296 Q 826 296 826 328 L 826 440 Z', '#ffcf82');
+    fill(c, 'M 758 440 L 758 328 Q 758 298 786 297 L 810 306 L 810 434 Z', '#5a3a2c');
+    disc(c, 801, 372, 3.5, '#e0bd74');
+    glow(c, 818, 420, 90, '255, 190, 100', 0.3);
+    fill(c, 'M 810 440 L 826 440 L 870 486 L 772 486 Z', 'rgba(255, 196, 110, 0.16)');
+    fill(c, 'M 783 268 L 801 268 L 797 290 L 787 290 Z', '#ffe2a0');
+    fill(c, 'M 779 268 L 805 268 L 792 258 Z', '#20263f');
+    glow(c, 792, 279, 46, '255, 200, 110', 0.55);
+    // A street lamp nobody has lit.
+    c.fillStyle = '#161b34';
+    c.fillRect(148, 236, 7, 204);
+    fill(c, 'M 136 214 L 167 214 L 161 240 L 142 240 Z', '#2c3354');
+    fill(c, 'M 132 214 L 171 214 L 151 198 Z', '#161b34');
+    // Cobbles.
+    c.fillStyle = down(c, 440, H, [[0, '#3a4270'], [1, '#141830']]);
+    c.fillRect(-60, 440, W + 120, H - 380);
+    for (let row = 0; row < 6; row++) {
+      for (let i = -2; i < 24; i++) {
+        const x = i * 46 + (row % 2) * 23 + noise(i + row * 13) * 6;
+        c.fillStyle = `rgba(150, 165, 220, ${0.1 + noise(i * 3 + row) * 0.1})`;
+        c.beginPath();
+        c.ellipse(x, 450 + row * 18, 19, 6.5 + row, 0, 0, Math.PI * 2);
+        c.fill();
       }
     }
-    // The pedestal, spent.
-    fill(c, 'M 632 440 L 718 440 L 704 424 L 646 424 Z', '#3d4872');
-    c.fillStyle = across(c, 650, 700, [[0, '#2c355c'], [0.4, '#56628f'], [1, '#252d50']]);
-    c.fillRect(650, 372, 50, 52);
-    fill(c, 'M 624 358 L 726 358 L 712 374 L 638 374 Z', '#4b578a');
-    c.fillStyle = 'rgba(214, 178, 106, 0.5)';
-    c.fillRect(624, 357, 102, 2);
-    glow(c, 675, 354, 40, '255, 140, 60', 0.35 * left);
-    // The floor gives.
+    // The road gives.
     glow(c, 480, 450, 230, '255, 120, 45', 0.5 * crack);
     c.lineCap = c.lineJoin = 'round';
     for (const [width, colour] of [[11, `rgba(255, 110, 40, ${0.28 * crack})`], [4, '#ff9a50'], [1.4, '#fff0c0']]) {
@@ -361,10 +373,10 @@ const opening = (() => {
       }
     }
     sparks(c, 40, 480, 446, 340, 170, crack);
-    for (let i = 0; i < 18; i++) { // grit shaken from the roof
-      const p = (time * (0.5 + noise(i)) + noise(i + 3)) % 1;
-      c.fillStyle = `rgba(190, 200, 235, ${0.4 * crack * (1 - p)})`;
-      c.fillRect(noise(i + 7) * W, p * 420, 2, 5 + noise(i) * 7);
+    for (let i = 0; i < 18; i++) { // stones of the road, jumping
+      const p = (time * (0.9 + noise(i)) + noise(i + 3)) % 1;
+      c.fillStyle = `rgba(120, 134, 180, ${0.9 * crack * (1 - p)})`;
+      c.fillRect(250 + noise(i + 7) * 460, 446 - Math.sin(p * Math.PI) * (10 + noise(i) * 30), 5, 4);
     }
     drawFigure(c, 440 + pull * 8, 440, { time, scale: 1.7, turn: pull * 0.3, drop: pull * 9 });
     shade(c, 0.75);
@@ -692,7 +704,7 @@ const opening = (() => {
     c.restore();
   }
 
-  const SHOTS = [hall, fall, shelves, benches, closest, eyes, card];
+  const SHOTS = [doorstep, fall, shelves, benches, closest, eyes, card];
   // What is heard as each begins: the ambience under it, and a sound.
   const CUES = [['cave', 'crumble'], ['hush', 'gust'], ['library', 'page'], ['library', null], ['library', 'rune4'], ['library', 'thud'], ['library', 'seated']];
 

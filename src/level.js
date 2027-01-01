@@ -948,7 +948,8 @@ const LEVEL_12 = {
     [8790, 0, 40, 540],
   ],
   weak: CRACKED_12,
-  springs: [[920, 432, 56], [6720, 432, 56]],
+  // The second stands at the very lip of the pit: walking onto it clears it.
+  springs: [[920, 432, 56], [6744, 432, 56]],
   // Each keeps its beat, and springs on whoever steps under it; the one over
   // the pit only keeps time.
   presses: [
@@ -1284,7 +1285,7 @@ lengthen(LEVEL_7, 6500, 1300, {
   [LEVEL_9, [1900, 4064, 5720]],
   [LEVEL_10, [2780, 5100]],
   [LEVEL_11, [2100, 4100, 5850]],
-  [LEVEL_12, [2400, 4960, 7000]],
+  [LEVEL_12, [2400, 4960, 5920]], // the third stands before the Inkling: past it, nothing is saved
   [LEVEL_13, [2200, 4040, 6460]],
   [LEVEL_14, [1600, 3300, 4960, 6900]],
   [LEVEL_15, [2260, 4180, 6600]],

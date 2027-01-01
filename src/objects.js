@@ -442,6 +442,13 @@ const objects = {
     heavy.throws++; // a fresh blow, for whatever it comes down on
   },
 
+  // To the hero a press is a wall: its block and the frame it rides in, from
+  // out of sight down to its under side. Nobody passes through it or gets over
+  // it, at any height; the only way by is underneath. [x, under side, width]
+  pressWalls() {
+    return this.presses.map((p) => [p.x, p.floor - (p.show ?? p.low), p.w]);
+  },
+
   // Has something stepped under it: the hero, a light come to rest, or a shell?
   // Not the Ember Orb, which waits there for the press to come to it.
   underPress(p) {

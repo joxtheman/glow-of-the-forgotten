@@ -311,7 +311,7 @@ function drawDark(camera, up, time) {
   for (const m of waking.lamps()) light(m.x, m.y + 30, 170, 0.85 * m.lit);
   ctx.drawImage(darkness, 0, view.top, view.width, view.height);
 
-  // What shows in the dark all the same: the signs, and eyes.
+  // What shows in the dark all the same: the signs, and swallowed lights.
   ctx.save();
   ctx.translate(-camera, up);
   ctx.font = '16px system-ui, sans-serif';
@@ -320,8 +320,13 @@ function drawDark(camera, up, time) {
   else for (const s of level.signs) ctx.fillText(t((menu.touch && s.touch) || s.text), s.x, s.y);
   for (const l of enemies.lurkers) {
     if (l.lit) continue;
-    ctx.fillStyle = '#ff6a8a';
-    for (const side of [-5, 5]) ctx.fillRect(l.x + 15 + side - 2 + l.facing * 2, l.y + 9 + Math.sin(time * 9) * 0.8, 4, 3);
+    const x = l.x + LURKER_W / 2, y = l.y + LURKER_H - 18; // the light it swallowed
+    const heart = ctx.createRadialGradient(x, y, 0, x, y, 9);
+    heart.addColorStop(0, 'rgba(255, 230, 176, ' + (0.85 + 0.15 * Math.sin(time * 9)) + ')');
+    heart.addColorStop(0.4, 'rgba(255, 176, 74, 0.75)');
+    heart.addColorStop(1, 'rgba(255, 176, 74, 0)');
+    ctx.fillStyle = heart;
+    ctx.fillRect(x - 9, y - 9, 18, 18);
   }
   ctx.restore();
   waking.inDark(ctx, camera, up, time);

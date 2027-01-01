@@ -264,129 +264,19 @@ const deep = {
     const cx = player.x + player.w / 2, cy = player.y + player.h / 2;
     const shy = orb.state === 'resting' && Math.hypot(b.x - orb.x, b.y - orb.y) < lightRadius() + BLANK_R + 12;
     const rush = !shy && !player.dead && cx > b.range[0] && cx < b.range[1] && Math.hypot(cx - b.x, cy - b.y) < BLANK_SIGHT;
-    const sheet = (x, y, turn, size, fill) => {
-      c.save();
-      c.translate(x, y);
-      c.rotate(turn);
-      c.scale(size, size);
-      c.beginPath();
-      for (const [px, py] of [[-9, -12], [7, -13], [10, -6], [7, -2], [10, 4], [8, 12], [2, 9], [-3, 13], [-8, 8], [-10, -1], [-7, -5]]) c.lineTo(px, py);
-      c.closePath();
-      c.fillStyle = fill;
-      c.fill();
-      c.strokeStyle = '#51505a';
-      c.lineWidth = 1.8;
-      c.stroke();
-      c.restore();
-    };
-    c.save();
-    c.translate(b.x, b.y + 18);
-    const spread = shy ? 1.45 : rush ? 0.95 : 1.1;
-    const back = Math.sign(b.x - cx) || 1; // loose pages stream out behind it
-    [[-17, -30, -0.7, 0.55], [16, -34, 0.5, 0.5], [-20, -8, 0.4, 0.62], [19, -9, -0.5, 0.58], [2, -40, 0.15, 0.4]].forEach(([x, y, turn, size], i) => {
-      const swirl = time * (rush ? 6 : 2.2) + i * 1.7 + b.homeX;
-      sheet(x * spread + Math.cos(swirl) * 3 + (rush ? back * (8 + i * 3) : 0), -18 + (y + 18) * spread + Math.sin(swirl) * 3,
-            turn + Math.sin(swirl) * 0.5, size, 'rgba(208, 208, 198, 0.95)');
-    });
-    const bob = Math.sin(time * 2 + b.homeX) * 2;
-    sheet(0, -18 + bob, rush ? -back * 0.35 : shy ? back * 0.3 : Math.sin(time * 1.4 + b.homeX) * 0.14, 1.25, '#eeeee2');
-    c.fillStyle = '#23222c';
-    for (const x of [-5, 5]) { // two torn holes
-      const y = -21 + bob, tall = shy ? 2 : rush ? 7 : 5;
-      c.beginPath();
-      for (const [px, py] of [[x - 3, y], [x, y - tall], [x + 3.5, y - 1], [x + 1, y + tall], [x - 2, y + 2]]) c.lineTo(px, py);
-      c.fill();
-    }
-    if (rush) { // and a torn mouth
-      c.beginPath();
-      for (const [px, py] of [[-7, -9], [-3, -6], [0, -10], [3, -6], [8, -9], [3, -1], [-3, -1]]) c.lineTo(px, py + bob);
-      c.fill();
-    }
-    c.restore();
+    creatureArt.blank(c, b, time, shy, rush);
   },
 
   drawSilver(c, f, time) {
-    const stunned = f.dazed > 0, dir = f.dir;
-    c.save();
-    c.translate(f.x + FISH_W / 2, f.y + FISH_H / 2);
-    c.scale(dir, stunned ? -1 : 1);
-    c.strokeStyle = '#cfd8e4';
-    c.lineWidth = 1.5;
-    c.beginPath();
-    for (let n = -1; n <= 1; n++) { // legs and the three tails
-      c.moveTo(n * 6, 2);
-      c.lineTo(n * 6 + Math.sin(time * 22 + n * 2) * 3, 8);
-      c.moveTo(-11, 0);
-      c.lineTo(-20, n * 5 + Math.sin(time * 9 + n) * 2);
-    }
-    c.moveTo(11, -2);
-    c.lineTo(19, -8);
-    c.stroke();
-    c.fillStyle = '#9aa9bd';
-    c.beginPath();
-    c.ellipse(0, 0, 13, 5, 0, 0, Math.PI * 2);
-    c.fill();
-    c.strokeStyle = '#3a4456';
-    c.stroke();
-    c.fillStyle = stunned ? '#5a6480' : '#141824';
-    c.beginPath();
-    c.arc(8, -1, 1.8, 0, Math.PI * 2);
-    c.fill();
-    c.restore();
+    creatureArt.silver(c, f, time);
   },
 
   drawDread(c, d, time) {
     c.save();
     c.translate(d.x, d.y + Math.sin(time * 2.4) * 3);
     c.globalAlpha = d.stagger > 0 ? 0.6 : 1;
-    for (let n = 0; n < 6; n++) { // the smoke it trails
-      const k = (time * 0.7 + n / 6) % 1;
-      c.fillStyle = `rgba(26, 14, 34, ${0.55 * (1 - k)})`;
-      c.beginPath();
-      c.arc(Math.sin(time * 2 + n * 2) * 14, 10 + k * 52, 18 * (1 - k * 0.6), 0, Math.PI * 2);
-      c.fill();
-    }
-    c.fillStyle = '#1c1026';
-    c.strokeStyle = '#07040b';
-    c.lineWidth = 3;
-    c.beginPath(); // hood and ragged cloak
-    c.moveTo(0, -34);
-    c.quadraticCurveTo(28, -30, 24, 2);
-    c.lineTo(32, 32);
-    c.lineTo(15, 22);
-    c.lineTo(8, 38);
-    c.lineTo(0, 24);
-    c.lineTo(-9, 38);
-    c.lineTo(-16, 22);
-    c.lineTo(-32, 32);
-    c.lineTo(-24, 2);
-    c.quadraticCurveTo(-28, -30, 0, -34);
-    c.fill();
-    c.stroke();
-    c.fillStyle = '#05030a';
-    c.beginPath();
-    c.ellipse(0, -13, 15, 17, 0, 0, Math.PI * 2);
-    c.fill();
-    c.shadowColor = '#ff3b30';
-    c.shadowBlur = 12;
-    c.fillStyle = '#ff5a40';
-    for (const x of [-6, 6]) {
-      c.beginPath();
-      c.ellipse(x, -16, 3.5, 2.4, x > 0 ? -0.4 : 0.4, 0, Math.PI * 2);
-      c.fill();
-    }
-    c.shadowBlur = 0;
-    c.strokeStyle = '#d8cfe0';
+    creatureArt.dread(c, d, 0, 0, time);
     c.lineWidth = 1.5;
-    c.beginPath(); // jagged mouth, long claws
-    for (let n = 0; n <= 6; n++) c.lineTo(-9 + n * 3, -5 + (n % 2 ? 4 : 0));
-    for (const side of [-1, 1]) {
-      for (let n = 0; n < 3; n++) {
-        c.moveTo(side * 24, 4 + n * 4);
-        c.lineTo(side * (38 + Math.sin(time * 6 + n) * 3), 8 + n * 7);
-      }
-    }
-    c.stroke();
     if (d.held > 0) { // the cracks it is making in the light
       c.strokeStyle = `rgba(255, 120, 100, ${Math.min(1, d.held / DREAD_HOLD + 0.2)})`;
       const toward = Math.atan2(orb.y - d.y, orb.x - d.x);

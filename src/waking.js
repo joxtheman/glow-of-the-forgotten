@@ -1095,6 +1095,8 @@ const waking = (() => {
     // In the mine she stands at the edge of the first pit, over the two eyes,
     // and says back what her brother told her about the dark.
     9: { x: 862, y: 440, line: 'It\'s only waiting for a lamp.', write: 1.2, stay: 10, near: true, faces: 1 },
+    // In the binding room she is at the first press with an armful of pages.
+    11: { x: 1722, y: 440, line: 'So it won\'t come apart.', write: 0.4, binds: true },
   };
   // Where her feet are, this long after she appears: up and over toward the
   // chime, down, and up again.
@@ -1150,10 +1152,11 @@ const waking = (() => {
     if (!word || word.done || titleTime !== null) return;
     const her = spot(), waits = her?.counts && word.age > 0; // she outstays the door
     if (!owed() && !waits) { word.done = true; return; }
-    if ((her.presses || her.counts || her.near) && word.age === 0 && Math.abs(player.x - her.x) > 260) return;
+    if ((her.presses || her.counts || her.near || her.binds) && word.age === 0 && Math.abs(player.x - her.x) > (her.binds ? 420 : 260)) return;
     if (word.age === 0) sound.bell(0);
     word.age += STEP;
     if (her.burns) burn();
+    if (her.binds) { atPress(); return; }
     if (her.rings && !word.rung && word.age >= her.rings) {
       word.rung = true;
       const chime = objects.chimes[0];
@@ -1217,7 +1220,8 @@ const waking = (() => {
       c.clip();
       girl(c, her.x, her.y + 16, seen, time, 1);
       c.restore();
-    } else if (her.presses) {
+    } else if (her.binds) herAtPress(c, her, seen, time);
+    else if (her.presses) {
       girl(c, her.x, her.y, seen, time, 1);
       c.save(); // her arm, up to the ice
       c.globalAlpha = seen * clamp((word.age - 0.8) / 0.6);
@@ -1232,7 +1236,8 @@ const waking = (() => {
     }
     if (her.counts) counted(c, her, seen);
     const text = t(her.line);
-    const written = ease((word.age - (her.burns ? (word.burnt ? word.burnt + 0.35 : Infinity) : her.write)) / 1.1);
+    const from = her.burns ? (word.burnt ? word.burnt + 0.35 : Infinity) : her.write;
+    const written = ease((word.age - from) / 1.1);
     if (written <= 0) return;
     c.save();
     c.globalAlpha = seen;
@@ -1240,7 +1245,7 @@ const waking = (() => {
     c.textAlign = 'left';
     c.textBaseline = 'alphabetic';
     // On the stair the words stand to her other side, clear of the chime.
-    const wide = c.measureText(text).width, x = her.x - wide / 2 + (her.rides ? 140 : 6), y = her.y - (her.rides ? 62 : her.presses ? 150 : 92);
+    const wide = c.measureText(text).width, x = her.x - wide / 2 + (her.rides ? 140 : her.binds ? -64 : 6), y = her.y - (her.rides ? 62 : her.presses ? 150 : her.binds ? 98 : 92);
     c.beginPath();
     c.rect(x - 8, y - 40, (wide + 18) * written, 58);
     c.clip();
@@ -1296,8 +1301,8 @@ const waking = (() => {
   }
 
   // A lectern with an open book, and a small brass lamp bent over its pages.
-  function stand(c, [x, y], i, time) {
-    const k = ease(glows[i] ?? 0);
+  function stand(c, [x, y], i, time, lit = glows[i] ?? 0) {
+    const k = ease(lit);
     c.save();
     c.translate(x, y);
     const up = x === TALL_STAND ? 28 : 0;
@@ -2065,8 +2070,579 @@ const waking = (() => {
     });
   }
 
+  // ---------- Level 11: the sunken stacks ----------
+  // She shows that heavy things break old boards. Four children's slates lie
+  // wet along the stacks: a resting light dries one and shows the first word a
+  // child learned, the last of them hers, written backwards. At the door the
+  // reading lamps take light from the door back, and she says why.
+  const LECTERNS = [[900, 440], [1720, 440], [2350, 440], [3150, 440], [4420, 440], [5060, 440], [6880, 440], [7680, 440]];
+  const SLATES = [[2520, 440], [4190, 440], [5560, 440], [7975, 300]]; // the last is hers
+  const HERS_AT = { x: 8042, y: 300 };
+  const DROP = { x: 1350, y: 440 };       // on the first cracked floor
+  const LEFT_BOOK = { x: 3368, y: 440 };  // at the edge of the ink
+  const TURNS = [0.7, 3.1, 4.3];          // when a page goes over: a reader's pace
+  // Chalk letters as a small hand makes them, in a box 10 wide and 14 tall.
+  const LETTERS = {
+    H: [[[0, 0], [0, 14]], [[10, 0], [10, 14]], [[0, 7], [10, 7]]],
+    O: [[[5, 0], [1, 3], [0, 8], [2, 13], [6, 14], [10, 10], [9, 3], [5, 0]]],
+    M: [[[0, 14], [0, 0], [5, 8], [10, 0], [10, 14]]],
+    E: [[[10, 0], [0, 0], [0, 14], [10, 14]], [[0, 7], [7, 7]]],
+    D: [[[0, 0], [0, 14]], [[0, 0], [5, 0.5], [8.6, 3], [10, 7], [8.6, 11], [5, 13.5], [0, 14]]],
+  };
+  let dried = [], deskLamps = [], drop = null, turning = null;
+
+  const stacks = () => level.index === 10 && !level.relic && !level.testRoom;
+  const kindling = () => stacks() && !read && gate.state === 'open' && !gate.quiet;
+
+  function study() {
+    if (!stacks()) return;
+    const whole = read || (gate.state === 'open' && gate.quiet);
+    SLATES.forEach(([x, y], i) => {
+      if (dried[i] !== null) { dried[i] += STEP; return; }
+      const beside = orb.state === 'resting' && Math.hypot(orb.x - x, orb.y - (y - 36)) < lightRadius();
+      if (whole) dried[i] = 9;
+      else if (beside || (kindling() && gate.openFor > 0.4 + (SLATES.length - 1 - i) * 0.5)) { dried[i] = 0; sound.bell(i); }
+    });
+    LECTERNS.forEach(([x, y], i) => {
+      const beside = orb.state === 'resting' && Math.hypot(orb.x - x, orb.y - (y - 45)) < lightRadius() * 1.15;
+      const lit = whole || (kindling() && gate.openFor > 0.5 + (LECTERNS.length - 1 - i) * 0.4);
+      if (lit && !whole && !deskLamps[i]) sound.bell(LECTERNS.length - 1 - i);
+      deskLamps[i] = clamp((deskLamps[i] ?? 0) + (lit || beside ? STEP * 2.2 : -STEP * 1.6));
+    });
+    if (whole || player.dead) return;
+    const mid = player.x + player.w / 2, shut = gate.state === 'shut' && !objects.revisit;
+    // Her book, too big for her, comes down on the boards as the hero arrives.
+    const broken = heavy.broken.includes(level.weak[0]);
+    if (!drop && shut && !broken && mid > 960 && mid < 1290) drop = { age: 0, landed: false };
+    if (drop) {
+      drop.age += STEP;
+      if (broken) drop.age = Math.max(drop.age, 3.6); // the floor is gone: so is she
+      if (!drop.landed && drop.age >= 1.75 && !broken) {
+        drop.landed = true;
+        sound.play('slam');
+        debris.burst(DROP.x - 36, DROP.y - 6, 72, 10);
+      }
+    }
+    // And by the ink, something goes on reading.
+    if (!turning && shut && Math.abs(mid - LEFT_BOOK.x) < 270) turning = { age: 0 };
+    if (turning) {
+      const before = turning.age;
+      turning.age += STEP;
+      if (TURNS.some((at) => before < at && turning.age >= at)) sound.play('page');
+    }
+  }
+
+  // A child's slate, propped on two books. `k` runs from wet to written.
+  function slate(c, [x, y], i, time) {
+    const k = dried[i] === null ? 0 : clamp(dried[i] / 2);
+    const hers = i === SLATES.length - 1, dry = clamp(k / 0.35);
+    c.save();
+    c.translate(x, y);
+    path(c, 'M -30 0 L 26 0 L 26 -7 L -30 -7 Z', '#5d2f3c', '#111a2e', 1.4);
+    path(c, 'M -24 -7 L 30 -7 L 30 -13 L -24 -13 Z', '#2f5a63', '#111a2e', 1.4);
+    if (k) glow(c, 0, -40, 78, hers ? '150, 210, 255' : '255, 214, 130', 0.4 * dry);
+    path(c, 'M -42 -66 L 42 -66 L 42 -12 L -42 -12 Z', '#8a6138', '#1b120c', 2);
+    path(c, 'M -36 -60 L 36 -60 L 36 -18 L -36 -18 Z', '#1d2c33', '#1b120c', 1);
+    c.globalAlpha = dry; // drying, the stone pales
+    path(c, 'M -36 -60 L 36 -60 L 36 -18 L -36 -18 Z', '#3b4854', null);
+    c.globalAlpha = 1 - dry;
+    path(c, 'M -28 -56 L -10 -36 M -20 -58 L -8 -45 M 16 -34 L 28 -22', null, 'rgba(170, 220, 235, 0.45)', 2);
+    for (let n = 0; n < 3; n++) { // water still running off it
+      const p = (time * 0.6 + n * 0.37 + i * 0.21) % 1;
+      disc(c, -26 + n * 25, -12 + p * 12, 1.8 * (1 - p), '#a8dcea');
+    }
+    c.globalAlpha = 1;
+    chalked(c, t('HOME'), i, clamp((k - 0.3) / 0.7), hers);
+    c.restore();
+  }
+
+  // The word in chalk, stroke after stroke; hers goes the wrong way round.
+  function chalked(c, word, seed, k, backwards) {
+    if (k <= 0) return;
+    const strokes = [], size = word.length > 3 ? 1.25 : 1.4, step = 13;
+    const left = -(word.length * step - 3) / 2;
+    [...word].forEach((letter, n) => {
+      for (const line of LETTERS[letter] ?? []) {
+        strokes.push(line.map(([px, py], m) => [
+          (left + n * step + px + (noise(seed * 31 + n * 7 + m) - 0.5) * 2.2) * size,
+          -39 + (py - 7 + (noise(seed * 17 + n * 11 + m * 3) - 0.5) * 2.2 + (noise(seed * 5 + n) - 0.5) * 3) * size,
+        ]));
+      }
+    });
+    const total = strokes.reduce((sum, line) => sum + line.length - 1, 0);
+    let spend = total * k;
+    c.save();
+    if (backwards) c.scale(-1, 1);
+    c.strokeStyle = backwards ? '#cdeaff' : '#f6efdc';
+    c.lineWidth = 2.6;
+    c.lineCap = c.lineJoin = 'round';
+    for (const line of strokes) {
+      if (spend <= 0) break;
+      c.beginPath();
+      c.moveTo(...line[0]);
+      for (let m = 1; m < line.length && spend > 0; m++, spend--) {
+        const part = Math.min(1, spend), [ax, ay] = line[m - 1], [bx, by] = line[m];
+        c.lineTo(mix(ax, bx, part), mix(ay, by, part));
+      }
+      c.stroke();
+    }
+    c.restore();
+  }
+
+  // The open book left at the edge. Its pages go over with nobody there.
+  function leftBook(c) {
+    const age = turning?.age ?? 0;
+    const at = TURNS.find((from) => age >= from && age < from + 0.9);
+    c.save();
+    c.translate(LEFT_BOOK.x, LEFT_BOOK.y);
+    path(c, 'M -34 0 L 0 -5 L 34 0 L 34 3 L -34 3 Z', '#3a2233', '#111a2e', 1.4);
+    path(c, 'M -31 -2 Q -16 -15 0 -7 L 0 -3 Q -16 -9 -31 0 Z', '#d6d8c4', '#1b2a2c', 1);
+    path(c, 'M 0 -7 Q 16 -15 31 -2 L 31 0 Q 16 -9 0 -3 Z', '#d6d8c4', '#1b2a2c', 1);
+    if (at !== undefined) { // a leaf going from right to left, unhurried
+      const a = Math.PI * ((age - at) / 0.9);
+      glow(c, 0, -14, 40, '170, 215, 255', 0.3 * Math.sin(a));
+      path(c, `M 0 -6 Q ${Math.cos(a) * 14} ${-14 - Math.sin(a) * 26} ${Math.cos(a) * 30} ${-3 - Math.sin(a) * 30} L ${Math.cos(a) * 22} ${-1 - Math.sin(a) * 20} Q ${Math.cos(a) * 10} ${-9 - Math.sin(a) * 16} 0 -3 Z`, '#eef0dc', '#1b2a2c', 1);
+    }
+    c.restore();
+  }
+
+  // Rings on the ink under it, one set for each page.
+  function inkStirs(c) {
+    if (!turning) return;
+    for (const from of TURNS) {
+      const k = (turning.age - from - 0.5) / 1.6;
+      if (k <= 0 || k >= 1) continue;
+      c.strokeStyle = `rgba(170, 215, 255, ${0.75 * (1 - k)})`;
+      c.lineWidth = 1.6;
+      c.beginPath();
+      c.ellipse(LEFT_BOOK.x + 52, 464, 8 + k * 38, 2 + k * 5, 0, 0, Math.PI * 2);
+      c.stroke();
+    }
+  }
+
+  // Her, struggling with a book, and letting go.
+  function herBook(c, time) {
+    if (!drop || drop.age > 4.6) return;
+    const age = drop.age, seen = clamp(age / 0.5) * clamp((4.6 - age) / 0.9);
+    const fall = clamp((age - 1.4) / 0.35);
+    const x = DROP.x + (fall ? 22 * clamp((age - 1.75) / 0.4) : 0);
+    const hop = age > 1.75 && age < 2.15 ? Math.sin((age - 1.75) / 0.4 * Math.PI) * 14 : 0;
+    girl(c, x, DROP.y - hop, seen, time, -1);
+    c.save();
+    c.globalAlpha = seen;
+    const heave = fall ? 0 : Math.sin(age * 9) * 2.5 * clamp(1.4 - age);
+    const bx = DROP.x - 8 * fall, by = mix(DROP.y - 78 + heave, DROP.y - 12, fall * fall);
+    if (!fall) { // both arms up under it
+      path(c, `M ${x - 6} ${DROP.y - 40} L ${bx - 18} ${by + 10} M ${x + 6} ${DROP.y - 40} L ${bx + 18} ${by + 10}`, null, '#e6f3fd', 3);
+    }
+    c.translate(bx, by);
+    c.rotate(fall ? 0.06 * (1 - fall) : Math.sin(age * 7) * 0.08);
+    glow(c, 0, 0, 44, '190, 230, 255', 0.35);
+    path(c, 'M -28 -11 L 28 -11 L 28 12 L -28 12 Z', '#7a3b47', '#111a2e', 2);
+    path(c, 'M -24 6 L 28 6 L 28 10 L -24 10 Z', '#e8dcb8', null);
+    path(c, 'M -18 -11 L -18 12 M 18 -11 L 18 12', null, '#d9a95a', 3);
+    c.restore();
+    const k = (age - 1.75) / 0.9; // the boards answer
+    if (drop.landed && k < 1) {
+      c.save();
+      c.globalAlpha = 1 - k;
+      path(c, `M ${DROP.x - 44} 442 L ${DROP.x - 20} 447 L ${DROP.x - 8} 441 L ${DROP.x + 6} 451 L ${DROP.x + 20} 443 L ${DROP.x + 44} 448`, null, '#ffe2a0', 2.6);
+      c.restore();
+    }
+  }
+
+  // At the door, by her own slate, once the memory has been read out: one
+  // voice at a time.
+  function whyBackwards(c, time) {
+    if (!kindling()) return;
+    const seen = clamp((gate.openFor - 5.8) / 0.6) * clamp((10.6 - gate.openFor) / 0.8);
+    if (seen <= 0) return;
+    girl(c, HERS_AT.x, HERS_AT.y, seen, time, player.x + player.w / 2 < HERS_AT.x ? -1 : 1);
+    const text = t('They\'re only looking back, Glim.'), written = ease((gate.openFor - 6.6) / 1.3);
+    if (written <= 0) return;
+    c.save();
+    c.globalAlpha = seen;
+    c.font = handwriting(text, 27);
+    c.textAlign = 'left';
+    c.textBaseline = 'alphabetic';
+    const wide = c.measureText(text).width, x = HERS_AT.x - wide / 2 - 40, y = HERS_AT.y - 100;
+    c.beginPath();
+    c.rect(x - 8, y - 40, (wide + 18) * written, 58);
+    c.clip();
+    c.shadowColor = 'rgba(120, 205, 255, 0.95)';
+    c.shadowBlur = 10 * view.scale;
+    c.fillStyle = '#d8f1ff';
+    c.fillText(text, x, y);
+    c.restore();
+  }
+
+  function stacksSights(c, time) {
+    LECTERNS.forEach((at, i) => stand(c, at, i, time, deskLamps[i] ?? 0));
+    leftBook(c);
+    const l = carried();
+    SLATES.forEach((at, i) => {
+      slate(c, at, i, time);
+      if (l && dried[i] === null && gate.state !== 'open') heartbeat(c, at[0], at[1] - 39, l, 1, time);
+    });
+  }
+
+  // ---------- Level 12: the binding room ----------
+  // She slips her loose pages under a press and pulls them out neat, so that
+  // they will not come apart. Four sewing frames wait for light, the last of
+  // them hers. Her spool sits by the door. At the door a blue thread sews the
+  // drifting pages into books, slips through a crack, and is tugged from below.
+  const FRAMES = [[1945, 440], [4060, 440], [5800, 440], [8550, 300]]; // the last is hers
+  const SHELVES = [[8430, 212], [8030, 252], [7650, 222], [7205, 258], [6800, 228]]; // from the door back
+  const SPOOL = { x: 8660, y: 300 };
+  const CRACK = { x: 8295, y: 440 };
+  const THREAD_FROM = { x: 8802, y: 236 };
+  const PAGES_AT = { x: 1772, y: 440 };  // under the first press
+  const TUG = 6.8;                       // the memory has been read by then
+  let sewn = [], shelved = [], spool = { spin: 0, lit: 0, turned: false }, tugged = false;
+
+  const binding = () => level.index === 11 && !level.relic && !level.testRoom;
+  const stitching = () => binding() && !read && gate.state === 'open' && !gate.quiet;
+
+  function bind() {
+    if (!binding()) return;
+    const whole = read || (gate.state === 'open' && gate.quiet);
+    const beside = (x, y) => orb.state === 'resting' && Math.hypot(orb.x - x, orb.y - y) < lightRadius();
+    FRAMES.forEach(([x, y], i) => {
+      if (sewn[i] !== null) { sewn[i] += STEP; return; }
+      if (whole) sewn[i] = 9;
+      else if (beside(x, y - 34) || (stitching() && gate.openFor > 0.4 + (FRAMES.length - 1 - i) * 0.45)) { sewn[i] = 0; sound.bell(i); }
+    });
+    SHELVES.forEach((_, i) => {
+      if (whole) shelved[i] = 1;
+      else if (stitching() && gate.openFor > 0.6 + i * 0.5) {
+        if (!shelved[i]) sound.play('page');
+        shelved[i] = clamp(shelved[i] + STEP * 1.1);
+      }
+    });
+    const turning = beside(SPOOL.x, SPOOL.y - 30) && !player.dead;
+    if (turning) { spool.turned = true; spool.spin += STEP * 5; }
+    spool.lit = clamp(spool.lit + (turning ? STEP * 1.6 : -STEP * 0.8));
+    if (stitching() && !tugged && gate.openFor >= TUG) {
+      tugged = true;
+      sound.play('thud');
+      debris.burst(CRACK.x - 14, CRACK.y - 6, 28, 5);
+    }
+  }
+
+  // Her at the first press: pages in, hand back, wait for the blow, pages out.
+  // Her words come as she does, and she stays until they have been seen.
+  function atPress() {
+    const press = objects.presses[0], her = spot();
+    if (word.leaving !== null) {
+      if ((word.leaving += STEP) > 1.4) word.done = true;
+      return;
+    }
+    const inView = !player.dead && cameraX() < her.x - 200 && cameraX() + view.width > her.x + 70;
+    if (inView && word.age > 1.5) word.seen = (word.seen ?? 0) + STEP; // written out by then
+    const held = word.age - (word.since ?? 0);
+    const to = (stage) => { word.stage = stage; word.since = word.age; };
+    const struck = press.phase === 'fall' || press.phase === 'down';
+    if (!word.stage) {
+      // As soon as the block is up, with time left to get her hand back.
+      const lifted = (press.phase === 'wait' && press.t < 1.6) || (press.phase === 'rise' && press.low > 90);
+      if ((word.age > 0.6 && lifted) || word.age > 6) to('put');
+    } else if (word.stage === 'put') {
+      if (held > 0.55 || struck) to('snatch');
+    } else if (word.stage === 'snatch') {
+      if (held > 0.22) to('watch');
+    } else if (word.stage === 'watch') {
+      if (press.phase === 'down') word.pressed = true;
+      if ((word.pressed && !struck && press.low > 70) || held > 8) to('take');
+    } else if (word.stage === 'take') {
+      if (held > 0.8) { to('hug'); sound.play('page'); }
+    } else if (held > 1.8 && word.seen > 3.5) word.leaving = 0;
+  }
+
+  // Her pages: ragged and every which way, or one neat little stack.
+  function leaves(c, x, y, neat, time) {
+    c.save();
+    c.translate(x, y);
+    for (let n = 0; n < 5; n++) {
+      c.save();
+      if (neat) c.translate(0, -n * 2.4);
+      else {
+        c.translate((noise(n * 7 + 2) - 0.5) * 12, -n * 2.6 + Math.sin(time * 5 + n * 1.7) * 1.2);
+        c.rotate((noise(n * 11 + 5) - 0.5) * 0.7);
+      }
+      path(c, 'M -13 -1.6 L 13 -1.6 L 13 1.6 L -13 1.6 Z', n % 2 ? '#f4ecd2' : '#e3d7b4', '#3a2c1c', 0.9);
+      c.restore();
+    }
+    if (neat) path(c, 'M -13 -11 L -13 1.6', null, '#9fd4ff', 2.2);
+    c.restore();
+  }
+
+  // Where her hand is, and where her pages are, at this moment of it.
+  function pressing(her) {
+    const held = word.age - (word.since ?? 0);
+    const chest = { x: her.x + 16, y: her.y - 31 }, under = { x: PAGES_AT.x - 14, y: PAGES_AT.y - 6 };
+    const between = (a, b, k) => ({ x: mix(a.x, b.x, k), y: mix(a.y, b.y, k) });
+    if (!word.stage) return { hand: chest, pages: 'loose' };
+    if (word.stage === 'put') return { hand: between(chest, under, ease(held / 0.55)), pages: 'loose' };
+    if (word.stage === 'snatch') return { hand: between(under, chest, ease(held / 0.22)), pages: 'under' };
+    if (word.stage === 'watch') return { hand: { x: her.x + 12, y: her.y - 30 }, pages: 'under' };
+    if (word.stage === 'take') {
+      return held < 0.35 ? { hand: between(chest, under, ease(held / 0.35)), pages: 'under' }
+        : { hand: between(under, chest, ease((held - 0.35) / 0.45)), pages: 'neat' };
+    }
+    return { hand: { x: her.x + 9, y: her.y - 33 }, pages: 'neat' };
+  }
+
+  function herAtPress(c, her, seen, time) {
+    c.save();
+    c.beginPath();
+    c.rect(her.x - 60, her.y - 140, 130, 141);
+    c.clip();
+    girl(c, her.x, her.y + 16, seen, time, 1);
+    c.restore();
+    const { hand, pages } = pressing(her);
+    c.save();
+    c.globalAlpha = seen;
+    path(c, `M ${her.x + 4} ${her.y - 38} Q ${(her.x + hand.x) / 2 + 6} ${Math.max(her.y - 36, hand.y - 8)} ${hand.x} ${hand.y}`, null, '#e6f3fd', 3);
+    disc(c, hand.x, hand.y, 2.4, '#e6f3fd');
+    if (pages === 'loose') leaves(c, hand.x + 8, hand.y + 2, false, time);
+    if (pages === 'neat') leaves(c, hand.x + 6, hand.y + 5, true, time);
+    c.restore();
+  }
+
+  // A sewing frame with a book block on it. Light runs a blue thread through
+  // it and the covers close.
+  function frame(c, [x, y], i, time) {
+    const age = sewn[i], k = age === null ? 0 : clamp(age / 2.2), hers = i === FRAMES.length - 1;
+    const shut = clamp((k - 0.75) / 0.25), opens = hers ? clamp((age - 2.5) / 0.8) : 0;
+    c.save();
+    c.translate(x, y);
+    if (k) glow(c, 0, -30, 70, hers ? '150, 210, 255' : '255, 214, 130', 0.4 * k);
+    c.save();
+    if (hers) c.scale(0.8, 0.8);
+    path(c, 'M -38 0 L 38 0 L 38 -8 L -38 -8 Z', '#6b4a2c', '#1b120c', 2);
+    path(c, 'M -33 -8 L -27 -8 L -27 -62 L -33 -62 Z M 27 -8 L 33 -8 L 33 -62 L 27 -62 Z', '#8a6138', '#1b120c', 1.6);
+    path(c, 'M -38 -68 L 38 -68 L 38 -60 L -38 -60 Z', '#a8784a', '#1b120c', 1.8);
+    path(c, 'M -12 -60 L -12 -8 M 0 -60 L 0 -8 M 12 -60 L 12 -8', null, 'rgba(236, 226, 196, 0.6)', 1);
+    for (let n = 0; n < 6; n++) { // the folded sheets, slipping until sewn
+      const slip = (noise(i * 13 + n * 5) - 0.5) * 13 * (1 - k), yy = -10 - n * 4;
+      path(c, `M ${-22 + slip} ${yy} L ${22 + slip} ${yy} L ${22 + slip} ${yy - 3.2} L ${-22 + slip} ${yy - 3.2} Z`, n % 2 ? '#f4ecd2' : '#e3d7b4', '#3a2c1c', 0.8);
+    }
+    if (k > 0) { // the thread, going round each cord on its way up
+      const stitches = [];
+      for (let n = 0; n < 6; n++) {
+        const xs = n % 2 ? [17, 12, 0, -12, -17] : [-17, -12, 0, 12, 17];
+        for (const px of xs) {
+          const off = hers ? (noise(n * 19 + px) - 0.5) * 7 : 0;
+          stitches.push([px + off, -11.6 - n * 4 + off * 0.6]);
+        }
+      }
+      const upto = (stitches.length - 1) * clamp(k / 0.8);
+      c.save();
+      c.shadowColor = 'rgba(140, 210, 255, 0.95)';
+      c.shadowBlur = 6 * view.scale;
+      c.strokeStyle = '#a9dcff';
+      c.lineWidth = 1.7;
+      c.beginPath();
+      c.moveTo(...stitches[0]);
+      let [ex, ey] = stitches[0];
+      for (let n = 1; n <= Math.ceil(upto); n++) {
+        const part = Math.min(1, upto - (n - 1)), [ax, ay] = stitches[n - 1], [bx, by] = stitches[n];
+        c.lineTo(ex = mix(ax, bx, part), ey = mix(ay, by, part));
+      }
+      c.stroke();
+      if (k < 0.8) disc(c, ex, ey, 2.4, '#f4fbff'); // the needle
+      c.restore();
+    }
+    if (shut > 0) { // the covers, closed on it
+      c.globalAlpha = shut;
+      path(c, 'M -25 -8 L 25 -8 L 25 -36 L -25 -36 Z', hers ? '#2f5a63' : '#7a3b47', '#111a2e', 1.8);
+      path(c, 'M -19 -8 L -19 -36', null, '#d9a95a', 2);
+      for (let n = 0; n < 3; n++) {
+        const yy = -14 - n * 8, off = hers ? (noise(n + 41) - 0.5) * 6 : 0;
+        path(c, `M ${-24} ${yy + off} L ${-14} ${yy - off}`, null, '#a9dcff', 2.2);
+      }
+      c.globalAlpha = 1;
+    }
+    c.restore();
+    if (opens > 0) herDrawing(c, opens);
+    c.restore();
+  }
+
+  // Her book falls open on her drawing of him, taller than the doors.
+  function herDrawing(c, k) {
+    c.save();
+    c.translate(0, -66);
+    c.scale(ease(k), 1);
+    glow(c, 0, -30, 66, '180, 220, 255', 0.45 * k);
+    path(c, 'M -36 0 Q -18 -7 0 0 Q 18 -7 36 0 L 36 -60 Q 18 -67 0 -60 Q -18 -67 -36 -60 Z', '#f6efdc', '#1b2a2c', 1.6);
+    path(c, 'M 0 0 L 0 -60', null, '#8a7a55', 1.2);
+    c.globalAlpha = clamp(k * 2 - 0.8);
+    path(c, 'M -28 -6 L -28 -20 Q -22 -27 -16 -20 L -16 -6 Z', null, '#8a4a38', 1.8); // a door
+    disc(c, -19, -13, 1.1, '#8a4a38');
+    path(c, 'M -33 -5 L 33 -5', null, '#5f8a4a', 1.6);
+    // Him: the hood up at the top of the page, the legs all the way down.
+    path(c, 'M 5 -46 Q 3 -58 13 -58 Q 23 -58 21 -46 Q 13 -41 5 -46 Z', null, '#c96a2a', 2);
+    for (const px of [10, 16]) disc(c, px, -49, 1.4, '#2e4568');
+    path(c, 'M 8 -43 L 5 -22 L 21 -22 L 18 -43 M 9 -22 L 8 -5 M 17 -22 L 18 -5', null, '#3f5c9a', 2);
+    path(c, 'M 19 -36 L 29 -46 L 29 -57', null, '#7a5a30', 1.8);
+    glow(c, 29, -58, 9, '255, 196, 80', 0.9);
+    disc(c, 29, -58, 2.6, '#e8a020');
+    c.restore();
+  }
+
+  // A shelf on the wall: loose pages drift by it until they are sewn into books.
+  function shelf(c, [x, y], i, time) {
+    const k = shelved[i] ?? 0, gathered = ease(k);
+    c.save();
+    c.translate(x, y);
+    if (k) glow(c, 0, -18, 66, '150, 210, 255', 0.3 * Math.sin(Math.min(1, k) * Math.PI) + 0.1 * k);
+    path(c, 'M -40 0 L 40 0 L 40 6 L -40 6 Z', '#8a6138', '#1b120c', 1.6);
+    path(c, 'M -30 6 L -30 16 L -22 6 M 30 6 L 30 16 L 22 6', null, '#6b4a2c', 2.4);
+    const books = [['#7a3b47', 28], ['#2f5a63', 34], ['#6a5230', 25], ['#4d4470', 31]];
+    books.forEach(([colour, tall], n) => {
+      const bx = -30 + n * 16;
+      for (let m = 0; m < 2; m++) { // two loose leaves for each book
+        if (gathered >= 1) break;
+        const seed = i * 31 + n * 7 + m;
+        const dx = (noise(seed) - 0.5) * 110 + Math.sin(time * 0.7 + seed) * 9;
+        const dy = -30 - noise(seed + 3) * 70 + Math.cos(time * 0.9 + seed) * 7;
+        c.save();
+        c.translate(mix(dx, bx + 6, gathered), mix(dy, -tall / 2, gathered));
+        c.rotate(mix(Math.sin(time * 0.8 + seed) * 0.9, Math.PI / 2, gathered));
+        c.globalAlpha = 0.85;
+        path(c, 'M -7 -5 L 7 -5 L 7 5 L -7 5 Z', '#e8dcb8', '#3a2c1c', 0.8);
+        c.restore();
+      }
+      const up = clamp((k - 0.6) / 0.4);
+      if (up <= 0) return;
+      c.globalAlpha = up;
+      path(c, `M ${bx} 0 L ${bx + 12} 0 L ${bx + 12} ${-tall} L ${bx} ${-tall} Z`, colour, '#111a2e', 1.4);
+      for (const at of [6, tall - 7]) path(c, `M ${bx + 2} ${-at} L ${bx + 10} ${-at - 2}`, null, '#a9dcff', 1.6);
+      c.globalAlpha = 1;
+    });
+    c.restore();
+  }
+
+  function blue(c, points, upto, alpha, width = 1.8) {
+    if (upto <= 0 || alpha <= 0) return;
+    c.save();
+    c.globalAlpha = alpha;
+    c.shadowColor = 'rgba(130, 205, 255, 0.95)';
+    c.shadowBlur = 8 * view.scale;
+    c.strokeStyle = '#b4e0ff';
+    c.lineWidth = width;
+    c.lineCap = c.lineJoin = 'round';
+    c.beginPath();
+    c.moveTo(...points[0]);
+    const end = (points.length - 1) * clamp(upto);
+    let tip = points[0];
+    for (let n = 1; n <= Math.ceil(end); n++) {
+      const part = Math.min(1, end - (n - 1)), [ax, ay] = points[n - 1], [bx, by] = points[n];
+      c.lineTo(...(tip = [mix(ax, bx, part), mix(ay, by, part)]));
+    }
+    c.stroke();
+    if (upto < 1) disc(c, tip[0], tip[1], 2.8, '#f4fbff');
+    c.restore();
+  }
+
+  // A thread hung between two places, as points along its sag.
+  function sag([ax, ay], [bx, by], drop, n = 18) {
+    return Array.from({ length: n + 1 }, (_, i) => {
+      const k = i / n;
+      return [mix(ax, bx, k), mix(ay, by, k) + Math.sin(k * Math.PI) * drop];
+    });
+  }
+
+  // From the door back along the wall, past every shelf.
+  function wallThread(c) {
+    const k = read || gate.quiet ? 1 : stitching() ? clamp((gate.openFor - 0.3) / (SHELVES.length * 0.5)) : 0;
+    if (k <= 0 || gate.state !== 'open') return;
+    const stops = [[THREAD_FROM.x, THREAD_FROM.y], ...SHELVES.map(([x, y]) => [x, y + 10])];
+    const points = stops.slice(1).flatMap((to, i) => sag(stops[i], to, 26));
+    blue(c, points, k, read || gate.quiet ? 0.5 : 0.9);
+  }
+
+  // Its other end: down from the first shelf and through the crack in the floor.
+  function crackThread(c, time) {
+    const done = read || gate.quiet;
+    c.save();
+    c.translate(CRACK.x, CRACK.y);
+    path(c, 'M -20 0 L -9 3 L -4 12 L 0 4 L 3 17 L 8 3 L 21 0 Z', '#0a0806', '#0a0806', 1.4);
+    path(c, 'M -20 0 L -31 2 M 21 0 L 33 1 M 3 17 L 1 27', null, '#0a0806', 1.4);
+    c.restore();
+    if (gate.state !== 'open') return;
+    const t = gate.openFor;
+    const k = done ? 1 : stitching() ? clamp((t - 3.4) / 1.6) : 0;
+    if (k <= 0) return;
+    const pull = done ? 0 : Math.sin(clamp((t - TUG) / 0.7) * Math.PI); // something has hold of it
+    const [sx, sy] = SHELVES[0];
+    blue(c, sag([sx, sy + 10 + pull * 22], [CRACK.x, CRACK.y + 8], 34 * (1 - pull)), k, done ? 0.5 : 0.95, 1.8 + pull);
+    if (pull > 0) glow(c, CRACK.x, CRACK.y + 6, 46 + pull * 24, '150, 215, 255', 0.75 * pull);
+  }
+
+  // Her spool on its bench. Light turns it, and his own thread answers.
+  function bobbin(c, time) {
+    const { x, y } = SPOOL;
+    c.save();
+    c.translate(x, y);
+    if (spool.lit) glow(c, 0, -30, 60, '150, 210, 255', 0.6 * spool.lit);
+    path(c, 'M -22 0 L -18 0 L -18 -16 L -22 -16 Z M 18 0 L 22 0 L 22 -16 L 18 -16 Z', '#5a3d24', '#1b120c', 1.4);
+    path(c, 'M -28 -16 L 28 -16 L 28 -21 L -28 -21 Z', '#8a6138', '#1b120c', 1.6);
+    path(c, 'M -13 -21 L 13 -21 L 13 -25 L -13 -25 Z', '#b08150', '#1b120c', 1.4);
+    path(c, 'M -10 -25 Q -13 -34 -10 -43 L 10 -43 Q 13 -34 10 -25 Z', '#8fc4ee', '#1b2a3c', 1.4);
+    c.save();
+    c.beginPath();
+    c.rect(-11, -43, 22, 18);
+    c.clip();
+    for (let n = -2; n < 5; n++) { // the winding, going round
+      const at = -11 + ((n * 6 + spool.spin * 7) % 36 + 36) % 36 - 6;
+      path(c, `M ${at - 5} -25 L ${at + 5} -43`, null, '#d8f1ff', 1.3);
+    }
+    c.restore();
+    path(c, 'M -13 -43 L 13 -43 L 13 -47 L -13 -47 Z', '#b08150', '#1b120c', 1.4);
+    path(c, 'M 10 -30 Q 24 -26 20 -18 Q 18 -8 27 -1', null, '#b4e0ff', 1.5); // its loose end
+    c.restore();
+  }
+
+  function bindingSights(c, time) {
+    wallThread(c);
+    SHELVES.forEach((at, i) => shelf(c, at, i, time));
+    const l = carried();
+    FRAMES.forEach((at, i) => {
+      frame(c, at, i, time);
+      if (l && sewn[i] === null && gate.state !== 'open') heartbeat(c, at[0], at[1] - 34, l, 1, time);
+    });
+    bobbin(c, time);
+    if (l && !spool.turned && !read && gate.state !== 'open') heartbeat(c, SPOOL.x, SPOOL.y - 34, l, 1, time);
+    // Her pages, while they lie where the press comes down on them.
+    if (word && !word.done && spot()?.binds && pressing(spot()).pages === 'under') {
+      c.save();
+      c.globalAlpha = presence();
+      leaves(c, PAGES_AT.x, PAGES_AT.y - 2, word.pressed, time);
+      c.restore();
+    }
+  }
+
+  // Over the floor and the walls: the crack, and motes from spool to wrist.
+  function bindingOver(c, time) {
+    crackThread(c, time);
+    if (spool.lit <= 0 || player.dead) return;
+    const hx = player.x + player.w / 2, hy = player.y + player.h - 14;
+    c.save();
+    c.globalAlpha = spool.lit;
+    for (let n = 0; n < 6; n++) {
+      const u = (time * 0.5 + n / 6) % 1;
+      disc(c, mix(SPOOL.x, hx, u), mix(SPOOL.y - 34, hy, u) - Math.sin(u * Math.PI) * 26, 2 * Math.sin(u * Math.PI), '#d8f1ff');
+    }
+    glow(c, hx, hy, 20, '170, 220, 255', 0.6);
+    c.restore();
+  }
+
   return {
     girl, // the chapter openings remember her too
+
+    // How brightly the thread round his wrist is answering her spool.
+    thread: () => (binding() ? spool.lit : 0),
 
     // The mine's lamps that are burning, and whether any is.
     lamps: () => (!mine() ? [] : MINERS.map(([x, y, face], i) => ({ x: x + face * 13, y: y - 65, lit: burning(i) })).filter((m) => m.lit)),
@@ -2104,7 +2680,7 @@ const waking = (() => {
     load() {
       active = here();
       word = WORDS[level.index] ? { age: 0, leaving: null, rung: false, done: false } : null;
-      read = level.index >= 1 && level.index <= 9 && objects.doorOpened(level.index);
+      read = level.index >= 1 && level.index <= 11 && objects.doorOpened(level.index);
       boats = BOATS.map(() => (read ? 9 : null));
       lamps = LAMPS.map(() => (read ? 1 : 0));
       herBoat = read ? 9 : 0;
@@ -2114,6 +2690,13 @@ const waking = (() => {
       rose = [];
       clocks = CLOCKS.map(() => ({ run: 0, warm: 0, on: false }));
       miners = MINERS.map(() => 0);
+      dried = SLATES.map(() => (read ? 9 : null));
+      deskLamps = LECTERNS.map(() => (read ? 1 : 0));
+      drop = turning = null;
+      sewn = FRAMES.map(() => (read ? 9 : null));
+      shelved = SHELVES.map(() => (read ? 1 : 0));
+      spool = { spin: 0, lit: 0, turned: false };
+      tugged = false;
       lids = EYES.map(() => 0);
       pair = { at: -1, shown: 0, alpha: 0, step: 0, x: 0 };
       pipes = PIPES.map(() => (read ? 0.6 : 0));
@@ -2153,7 +2736,7 @@ const waking = (() => {
 
     // How long after its door opens the road takes to finish waking. The way
     // out stays shut until then; it cannot be hurried.
-    get lasts() { return opened() ? END : relighting() || ringingBack() || windowing() || firing() ? WAKES : 0; },
+    get lasts() { return opened() ? END : relighting() || ringingBack() || windowing() || firing() ? WAKES : kindling() || stitching() ? 9 : 0; },
 
     // Where the view goes during the glide; null leaves it with the hero.
     camera(mine) {
@@ -2181,6 +2764,8 @@ const waking = (() => {
       flee();
       wind();
       delve();
+      study();
+      bind();
       if (level.index && !level.relic && !level.testRoom && !player.dead) steer();
       if (reading() && !player.dead) listen();
       if (!active || player.dead) return;
@@ -2240,6 +2825,8 @@ const waking = (() => {
       if (harbor()) quay(c, time);
       if (gallery()) gallerySights(c, time);
       if (mine()) MINERS.forEach((_, i) => miner(c, i, false));
+      if (stacks()) stacksSights(c, time);
+      if (binding()) bindingSights(c, time);
       if (!active) return;
       if (!woken) veil(c, camera, up, time);
       for (const mark of CHALK) chalk(c, mark);
@@ -2250,6 +2837,8 @@ const waking = (() => {
 
     over(c, time) {
       if (harbor()) afloat(c, time);
+      if (stacks()) { inkStirs(c); herBook(c, time); whyBackwards(c, time); }
+      if (binding()) bindingOver(c, time);
       if (!level.dark) firstWord(c, time); // in the dark she is drawn above it
       if (level.index && !level.testRoom) hints(c);
       if (reading()) {

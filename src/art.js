@@ -512,25 +512,11 @@ const art = (() => {
           }
           for (let i = 0; i < 3; i++) circle(ctx, f.x - 8 + i * 8, water - 4 - ((time * 40 + i * 9) % 16), 2, '#d9fbff');
         }
-        if (!f.up) continue;
-        const dazed = f.dazed > 0, y = f.y, x = f.x;
-        const head = f.rising && !dazed ? -1 : 1; // nose up on the way up
-        if (!dazed) glow(ctx, x, y, 30, '255, 130, 110', 0.35);
-        shape(ctx, [[x - 11, y - head * 17], [x, y - head * 8], [x + 11, y - head * 17], [x, y - head * 13]], '#c2574a', INK);
-        ctx.beginPath();
-        ctx.ellipse(x, y + head * 2, 10, 17, 0, 0, Math.PI * 2);
-        ctx.fillStyle = dazed ? '#5a6480' : '#3d6f74';
-        ctx.fill();
-        ctx.strokeStyle = dazed ? '#b9d8e0' : '#a5f0dc';
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-        for (const side of [-1, 1]) {
-          if (dazed) {
-            ctx.fillStyle = INK;
-            ctx.fillRect(x + side * 4 - 2.5, y + head * 9, 5, 2);
-          } else circle(ctx, x + side * 4, y + head * 9, 2.6, '#ffd27a', INK, 1);
+        if (!f.up) { // which way it will face when it next comes up
+          f.face = player.x > f.x ? 1 : -1;
+          continue;
         }
-        shape(ctx, [[x - 6, y + head * 15], [x - 3, y + head * 21], [x, y + head * 16], [x + 3, y + head * 21], [x + 6, y + head * 15]], '#eafffa', INK);
+        creatureArt.pike(ctx, f, time);
       }
 
       for (const l of enemies.lurkers) {
@@ -539,71 +525,18 @@ const art = (() => {
         // Its arm comes up when the hero is close, and as it takes a light.
         const reach = awake && ((time - (l.crushed ?? -9)) < 0.5 ||
           (Math.abs(player.x + player.w / 2 - x) < 90 && Math.abs(player.y + player.h - y) < 60));
-        const fill = l.lit ? '#8b8794' : '#15101f', rim = l.lit ? INK : '#9a78d0';
-        if (awake) glow(ctx, x, y - 12, 40, '122, 90, 176', reach ? 0.5 : 0.28);
-        const creep = l.lit ? 0 : Math.sin(time * 7) * 2;
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.scale(l.facing || -1, 1);
-        ctx.lineCap = ctx.lineJoin = 'round';
-        for (const side of [1, -1]) {
-          const up = reach && side > 0, far = side > 0 ? (up ? 17 : 7) : 2;
-          const hx = side * (27 + far + creep), hy = up ? -12 : -2;
-          for (const [colour, width] of [[rim, 6.4], [fill, 4]]) {
-            ctx.beginPath();
-            ctx.moveTo(side * 7, -20);
-            ctx.lineTo(side * (22 + far * 0.4), up ? -30 : -20);
-            ctx.lineTo(hx, hy);
-            ctx.strokeStyle = colour;
-            ctx.lineWidth = width;
-            ctx.stroke();
-          }
-          for (const k of [-1, 0, 1]) shape(ctx, [[hx, hy], [hx + side * 7, hy + k * 3 + 2]], null, l.lit ? INK : '#d9c4ff', 1.5);
-        }
-        ctx.beginPath(); // the hump, hunched low, running out into a pool
-        ctx.moveTo(-24, 0);
-        ctx.quadraticCurveTo(-13, -2, -13, -15);
-        ctx.quadraticCurveTo(-9, -33, 3, -30);
-        ctx.quadraticCurveTo(14, -26, 13, -13);
-        ctx.quadraticCurveTo(13, -2, 25, 0);
-        ctx.closePath();
-        ctx.fillStyle = fill;
-        ctx.fill();
-        ctx.strokeStyle = rim;
-        ctx.lineWidth = 1.6;
-        ctx.stroke();
-        if (!l.lit) { // a split of a mouth and a cluster of eyes
-          const open = reach ? 9 : 3;
-          shape(ctx, [[-7, -13], [-3, -11], [0, -14], [3, -11], [6, -14], [10, -12], [6, -13 + open], [2, -10 + open], [-2, -13 + open], [-5, -10 + open]], '#4a1a6a', '#d9c4ff', 1);
-          for (const [ex, ey, r] of [[0, -22, 2.2], [7, -21, 2.6], [4, -26, 1.3]]) {
-            if (l.dazed > 0) { ctx.fillStyle = '#9a78d0'; ctx.fillRect(ex - r, ey, r * 2, 1.5); }
-            else circle(ctx, ex, ey, reach ? r * 1.3 : r, reach ? '#ff6a6a' : '#d9b8ff');
-          }
-        }
-        ctx.restore();
+        creatureArt.lurker(ctx, l, time, reach);
         const gulp = (time - (l.crushed ?? -9)) / 0.5; // swallowing a light
         if (gulp >= 0 && gulp < 1) {
-          glow(ctx, x, y - 18, 30 + 46 * gulp, '122, 90, 176', 0.85 * (1 - gulp));
-          ctx.strokeStyle = `rgba(190, 150, 255, ${1 - gulp})`;
+          glow(ctx, x, y - 18, 30 + 46 * gulp, '255, 176, 74', 0.7 * (1 - gulp));
+          ctx.strokeStyle = `rgba(255, 200, 130, ${1 - gulp})`;
           ctx.lineWidth = 3 * (1 - gulp) + 0.5;
           ctx.beginPath();
           ctx.arc(x, y - 18, 10 + 44 * gulp, 0, Math.PI * 2);
           ctx.stroke();
           for (let n = 0; n < 9; n++) { // shreds of it, drawn in
             const a = (n / 9) * Math.PI * 2 + gulp * 3, far = 40 * (1 - gulp) + 4;
-            circle(ctx, x + Math.cos(a) * far, y - 18 + Math.sin(a) * far, 2.5 * (1 - gulp) + 0.5, n % 3 ? '#15101f' : '#ffd27a');
-          }
-        }
-        if (l.lit) { // stone: cracked, eyes shut
-          ctx.strokeStyle = INK;
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.moveTo(x - 2, y - 28); ctx.lineTo(x + 3, y - 18); ctx.lineTo(x - 3, y - 7);
-          ctx.stroke();
-        } else if (l.dazed > 0) { // circling sparks; they run out as it wakes
-          for (let n = 0; n < Math.ceil(l.dazed); n++) {
-            const turn = time * 5 + n * 2.1;
-            circle(ctx, x + Math.cos(turn) * 13, y - 40 + Math.sin(turn) * 4, 2.5, '#ffd27a', INK, 1);
+            circle(ctx, x + Math.cos(a) * far, y - 18 + Math.sin(a) * far, 2.5 * (1 - gulp) + 0.5, n % 3 ? '#2b1a0f' : '#ffd27a');
           }
         }
       }
@@ -729,62 +662,11 @@ const art = (() => {
         }
       }
 
-      for (const s of enemies.spiders) {
-        const dazed = s.dazed > 0;
-        const x = s.x + (s.state === 'warn' ? Math.sin(time * 70) * 2.5 : 0), y = s.y;
-        ctx.strokeStyle = 'rgba(220, 220, 240, 0.45)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(s.x, 0);
-        ctx.lineTo(x, y - 8);
-        ctx.stroke();
-        if (!dazed) glow(ctx, x, y, 28, '180, 110, 255', 0.4);
-        const curl = s.state === 'fall' ? -5 : Math.sin(time * (s.state === 'up' ? 12 : 3) + s.x) * 2;
-        for (const side of [-1, 1]) {
-          for (let i = 0; i < 4; i++) {
-            const lift = -7 + i * 5;
-            shape(ctx, [[x + side * 7, y + lift * 0.4], [x + side * 17, y + lift - 6 + (i % 2 ? curl : -curl)], [x + side * 20, y + lift + 4]], null, '#0f0b18', 2.5);
-          }
-        }
-        circle(ctx, x, y, 11, dazed ? '#5a6480' : '#2a1c3c', dazed ? '#b9d8e0' : '#b98cff', 1.5);
-        for (const side of [-1, 1]) {
-          if (dazed) {
-            ctx.fillStyle = INK;
-            ctx.fillRect(x + side * 4 - 2.5, y + 1, 5, 2);
-          } else {
-            circle(ctx, x + side * 4, y + 2, 2.6, s.state === 'wait' ? '#d9b8ff' : '#ff6a6a');
-            circle(ctx, x + side * 7, y - 3, 1.4, '#d9b8ff');
-          }
-        }
-      }
+      for (const s of enemies.spiders) creatureArt.spider(ctx, s, time);
 
       for (const h of enemies.hoppers) {
-        if (h.clasp) { // a heavy book on stubby legs, its iron clasp for teeth
-          const x = h.x + HOPPER_W / 2, y = h.y + HOPPER_H, down = h.floor - y > 1;
-          const stunned = h.dazed > 0;
-          const gape = stunned ? 1 : down ? 11 : h.t > HOPPER_REST - 0.3 ? 8 : 3 + Math.sin(time * 4 + h.min) * 1.5;
-          ctx.save();
-          ctx.translate(x, y);
-          ctx.scale(h.dir, 1);
-          for (const side of [-1, 1]) shape(ctx, [[side * 12 - 4, -6], [side * 12 + 4, -6], [side * 12 + 6, 0], [side * 12 - 4, 0]], INK);
-          shape(ctx, [[-19, -10], [19, -10], [19, -4], [-19, -4]], '#4b2f28', '#c9a25c', 1.5); // lower board
-          if (!stunned) shape(ctx, [[-13, -10], [18, -10], [18, -10 - gape], [-13, -10]], '#120b10');
-          shape(ctx, [[-19, -12], [19, -12 - gape], [19, -22 - gape], [-19, -22]], stunned ? '#5a6480' : '#6e2f34', '#c9a25c', 1.5);
-          for (let n = 0; n < 4; n++) { // iron teeth along the clasp
-            const tx = 3 + n * 4.5, ty = -11 - gape * ((tx + 19) / 38);
-            shape(ctx, [[tx - 2, ty], [tx, ty + Math.min(6, gape)], [tx + 2, ty]], '#cfd6e6');
-          }
-          shape(ctx, [[15, -24 - gape], [23, -24 - gape], [23, -3], [15, -3], [15, -8], [19, -8], [19, -19 - gape], [15, -19 - gape]], '#8b93a6', INK, 1.5);
-          for (const ex of [-9, 2]) {
-            const ey = -18 - gape * ((ex + 19) / 38);
-            if (stunned) { ctx.fillStyle = INK; ctx.fillRect(ex - 3, ey, 6, 2); }
-            else circle(ctx, ex, ey, 2.6, h.hunting ? '#ff6a4a' : '#ffd27a', INK, 1);
-          }
-          ctx.restore();
-          if (stunned) {
-            for (let i = 0; i < Math.ceil(h.dazed / 2); i++) circle(ctx, x + Math.cos(time * 5 + i * 2.1) * 17, y - 34 + Math.sin(time * 5 + i * 2.1) * 4, 2.2, '#d9fbff');
-          }
-          drawRebuff(ctx, h, x + h.dir * 20, y - 14, time);
+        if (h.clasp) { // a heavy book, its iron clasp for teeth
+          creatureArt.clasp(ctx, h, time);
           continue;
         }
         const dazed = h.dazed > 0;
@@ -848,148 +730,9 @@ const art = (() => {
           }
         }
       }
-      for (const b of enemies.magpies) {
-        const flying = b.state !== 'perch' || Math.hypot(b.x - b.homeX, b.y - b.homeY) > 2;
-        const shake = b.watch > 0.7 ? Math.sin(time * 40) * 1.5 : 0;
-        const x = b.x + shake, y = b.y, d = b.facing;
-        ctx.globalAlpha = b.dazed > 0 ? 0.55 : 1;
-        if (!flying) { // its perch
-          ctx.fillStyle = INK;
-          ctx.fillRect(b.homeX - 24, b.homeY + 12, 48, 5);
-        }
-        shape(ctx, [[x - d * 8, y - 2], [x - d * 30, y + 4], [x - d * 8, y + 6]], '#1d2233', '#f4ecd8', 1.5); // tail
-        circle(ctx, x, y + 2, 11, '#1d2233', '#f4ecd8', 1.5);
-        circle(ctx, x + d * 2, y + 6, 6, '#f4ecd8');
-        circle(ctx, x + d * 9, y - 7, 7, '#1d2233', '#f4ecd8', 1.5);
-        shape(ctx, [[x + d * 14, y - 10], [x + d * 24, y - 6], [x + d * 14, y - 3]], '#e9b44c', INK);
-        circle(ctx, x + d * 11, y - 8, 1.8, b.watch > 0.7 ? '#ff5a4a' : '#ffffff');
-        const beat = flying ? Math.sin(time * 18) * 12 : 0;
-        shape(ctx, [[x - 7, y], [x + 7, y], [x - d * 6, y - 8 - beat]], '#3b4f7a', '#f4ecd8', 1.5); // wing
-        ctx.globalAlpha = 1;
-        if (b.dazed > 0) {
-          for (let i = 0; i < 3; i++) circle(ctx, x + Math.cos(time * 6 + i * 2.1) * 16, y - 20 + Math.sin(time * 6 + i * 2.1) * 4, 2, '#ffe3a3');
-        } else if (b.watch > 0.7) { // about to swoop
-          ctx.font = '700 22px system-ui, sans-serif';
-          ctx.fillStyle = '#ffd25a';
-          ctx.fillText('!', x - 3, y - 24);
-        }
-      }
-      for (const m of enemies.moths) {
-        if (m.swarm) { // lots of little ones, filling the column or the ball
-          const count = 26;
-          for (let y = m.y - m.half + 18; y <= m.y + m.half - 18; y += 30) glow(ctx, m.x, y, 34, '255, 190, 90', 0.3);
-          glow(ctx, m.x, m.y, 34, '255, 190, 90', 0.3);
-          for (let i = 0; i < count; i++) {
-            const x = m.x + Math.sin(time * (2.3 + (i % 4) * 0.4) + i * 2.4) * 15;
-            const y = m.y - m.half + ((i + 0.5) / count) * 2 * m.half + Math.sin(time * 5 + i) * 4;
-            const beat = 0.4 + 0.6 * Math.abs(Math.sin(time * 16 + i));
-            for (const side of [-1, 1]) {
-              shape(ctx, [[x, y], [x + side * 8 * beat, y - 5], [x + side * 6 * beat, y + 4]], i % 3 ? '#e7bd6c' : '#b98548', INK, 1);
-            }
-            circle(ctx, x, y, 1.6, '#3b2a20');
-          }
-          continue;
-        }
-        const y = m.y + (m.lured ? 0 : Math.sin(time * 4 + m.min) * 2);
-        const beat = 0.55 + 0.45 * Math.abs(Math.sin(time * (m.lured ? 22 : 11) + m.min));
-        glow(ctx, m.x, y, 40, '255, 190, 90', 0.45);
-        for (const side of [-1, 1]) {
-          shape(ctx, [[m.x, y - 4], [m.x + side * 26 * beat, y - 20], [m.x + side * 22 * beat, y - 2]], '#d9a95a', INK);
-          shape(ctx, [[m.x, y + 2], [m.x + side * 19 * beat, y + 4], [m.x + side * 12 * beat, y + 17]], '#a8743c', INK);
-          ctx.strokeStyle = INK;
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(m.x + side * 2, y - 10);
-          ctx.quadraticCurveTo(m.x + side * 6, y - 20, m.x + side * 10, y - 19);
-          ctx.stroke();
-          circle(ctx, m.x + side * 3, y - 7, 1.8, '#ff5a4a');
-        }
-        shape(ctx, [[m.x - 5, y - 8], [m.x + 5, y - 8], [m.x + 3, y + 12], [m.x - 3, y + 12]], '#3b2a20', INK);
-      }
-      for (const m of enemies.mites) {
-        const dazed = m.dazed > 0;
-        // One that has seen the hero hops, stands up on its legs and stares.
-        const alert = !dazed && m.hunting;
-        const since = alert ? time - (m.spotted ?? -9) : 9;
-        const hop = since < 0.35 ? Math.sin((since / 0.35) * Math.PI) * 11 : 0;
-        const lift = alert ? 3 : 0;
-        if (!dazed) glow(ctx, m.x + MITE_W / 2, m.y + MITE_H - 8, alert ? 40 : 30, m.iron ? '150, 175, 225' : '255, 60, 80', alert ? 0.5 : 0.32);
-        ctx.save();
-        ctx.translate(m.x + MITE_W / 2, m.y + MITE_H - hop);
-        // Its head leads the way it walks: at the hero when it is after them.
-        ctx.scale(m.dir * 1.12, 1.12); // a touch larger than what can hurt
-        // An iron mite has a mite's shape, but a dark riveted shell: look twice.
-        const shell = dazed ? '#5a6480' : m.iron ? '#3d424e' : '#a32a47';
-        const rim = dazed ? '#b9d8e0' : m.iron ? '#8f9bb0' : '#ffb4bf';
-        const limbs = (far) => { // jointed legs, knees out; curled under while dazed
-          for (let i = -1; i <= 1; i++) {
-            const step = dazed ? 0 : Math.sin(time * (alert ? 24 : 13) + i * 2.2 + far * 3) * 3.5;
-            const hip = i * 7 - 2 + far * 4, knee = hip + i * 6 + (i ? 0 : -5);
-            const up = dazed ? -5 : -13 - lift, foot = dazed ? hip + i * 2 : knee + i * 3 + step;
-            ctx.beginPath();
-            ctx.moveTo(hip, -8 - lift);
-            ctx.lineTo(knee + step * 0.4, up);
-            ctx.lineTo(foot, far * -1 - (dazed ? 0 : Math.max(0, step) * 0.6));
-            ctx.lineJoin = ctx.lineCap = 'round';
-            ctx.strokeStyle = far ? 'rgba(255, 190, 200, 0.35)' : rim; ctx.lineWidth = 4.2; ctx.stroke();
-            ctx.strokeStyle = INK; ctx.lineWidth = 2.6; ctx.stroke();
-          }
-        };
-        limbs(1);
-        ctx.translate(0, -lift);
-        // Pincers: open and snapping, shut tight while dazed.
-        const snap = dazed ? 0 : alert ? Math.abs(Math.sin(time * 13)) * 4 + 1 : Math.max(0, Math.sin(time * 3 + m.min)) * 2.5 + 1;
-        for (const side of [-1, 1]) {
-          const y = -9 + side * 3.5;
-          shape(ctx, [[13, y - 2], [21, y + side * (snap + 1) - 1], [26, y + side * snap * 0.3 - side * 2], [20, y + side * snap + 1.5], [13, y + 2]],
-            dazed ? '#8b95ab' : m.iron ? '#8f9bb0' : '#ffe0d0', INK, 1.2);
-        }
-        // The back: a low dome bristling with thorns.
-        for (const [x, y, tx, ty] of [[-12, -15, -20, -23], [-5, -20, -9, -30], [3, -20, 3, -31]]) {
-          shape(ctx, [[x - 4, y + 3], [tx, ty], [x + 4, y - 1]], shell, rim, 1.2);
-        }
-        ctx.beginPath();
-        ctx.moveTo(-17, -5);
-        ctx.quadraticCurveTo(-18, -21, -2, -22);
-        ctx.quadraticCurveTo(12, -22, 16, -12);
-        ctx.lineTo(14, -5); ctx.closePath();
-        ctx.fillStyle = shell; ctx.fill();
-        ctx.strokeStyle = rim; ctx.lineWidth = 1.5; ctx.stroke();
-        ctx.beginPath(); // the seam of its wing case
-        ctx.moveTo(-14, -9); ctx.quadraticCurveTo(-5, -19, 6, -20);
-        ctx.strokeStyle = 'rgba(10, 12, 26, 0.6)'; ctx.stroke();
-        if (m.iron) {
-          for (const [rx, ry] of [[-12, -10], [-9, -16], [-2, -18], [-7, -8], [0, -10]]) circle(ctx, rx, ry, 1.3, '#aeb8ca');
-        }
-        limbs(0);
-        const eyes = [[5, -12.5, 0.8], [12, -11.5, 1]]; // two of them, the near one larger
-        if (dazed) {
-          ctx.fillStyle = INK;
-          for (const [x, y, k] of eyes) ctx.fillRect(x - 3 * k, y, 6 * k, 2);
-        } else {
-          if (alert) glow(ctx, 9, -12, 19, '255, 190, 90', 0.9);
-          for (const [x, y, k] of eyes) {
-            circle(ctx, x, y, (alert ? 4 : 3.2) * k, alert ? '#fff6c8' : '#ffd27a', INK, 1.2);
-            circle(ctx, x + 1.2 * k, y + 0.4, (alert ? 1.7 : 1.3) * k, INK);
-          }
-          // A lowered brow, so it never looks anything but cross.
-          shape(ctx, [[0, -20], [10, -15], [17, -17], [16, -14], [10, -13], [1, -16.5]], INK);
-          if (alert && since < 0.5) { // the flash of being seen
-            ctx.globalAlpha = 1 - since / 0.5;
-            circle(ctx, 9, -12, 6 + since * 34, null, '#ffd98a', 2);
-            ctx.globalAlpha = 1;
-          }
-        }
-        ctx.restore();
-        if (m.iron) drawRebuff(ctx, m, m.x + MITE_W / 2 + m.dir * 17, m.y + 8, time);
-        if (dazed) { // circling sparks; they run out as it wakes
-          const sparks = Math.ceil(m.dazed / 2);
-          for (let i = 0; i < sparks; i++) {
-            const a = time * 5 + (i * Math.PI * 2) / sparks;
-            circle(ctx, m.x + MITE_W / 2 + Math.cos(a) * 16, m.y - 6 + Math.sin(a) * 4, 2.2, '#d9fbff');
-          }
-        }
-      }
+      for (const b of enemies.magpies) creatureArt.magpie(ctx, b, time);
+      for (const m of enemies.moths) creatureArt.moths(ctx, m, time);
+      for (const m of enemies.mites) creatureArt.mite(ctx, m, time);
 
       for (const s of enemies.shades) {
         if (s.gone) { // coming apart: a widening ring and scattering wisps
@@ -1026,7 +769,7 @@ const art = (() => {
             circle(ctx, ...at(k), 3.4 * (1 - k * 0.6), '#e6fbff');
           }
         }
-        glow(ctx, x, y, weak ? 22 : angry ? 42 : 34, angry ? '255, 80, 160' : '190, 90, 255', weak ? 0.2 : 0.55);
+        glow(ctx, x, y, weak ? 22 : angry ? 42 : 34, angry ? '255, 80, 160' : '110, 120, 255', weak ? 0.2 : 0.5);
         ctx.save();
         if (weak) { // smaller and fainter the more it has drunk, and dying of it
           const size = 0.85 - 0.3 * orb.drain;
@@ -1035,24 +778,7 @@ const art = (() => {
           ctx.translate(-x, -y);
           ctx.globalAlpha *= 0.7 - 0.3 * orb.drain;
         }
-        ctx.beginPath();
-        ctx.arc(x, y - 2, SHADE_R, Math.PI, 0);
-        for (let i = 0; i <= 4; i++) { // ragged, drifting hem
-          const hx = x + SHADE_R - (i * SHADE_R) / 2;
-          ctx.lineTo(hx, y + (i % 2 ? 8 : 17) + Math.sin(time * (angry ? 17 : 6) + i) * (angry ? 4 : 2));
-        }
-        ctx.closePath();
-        ctx.fillStyle = weak ? '#3b3552' : angry ? '#2a0a26' : '#140c28'; ctx.fill();
-        ctx.strokeStyle = angry ? '#ff8ac4' : '#c9a6ff'; ctx.lineWidth = 1.5; ctx.stroke();
-        for (const side of [-1, 1]) {
-          if (weak) shape(ctx, [[x + side * 2.5, y - 4], [x + side * 8, y - 1.5]], null, '#e6dcf5', 1.6); // drooping shut
-          else if (!angry) circle(ctx, x + side * 5, y - 3, 2.4, '#f3e8ff');
-          else shape(ctx, [[x + side * 9, y - 7], [x + side * 2, y - 2], [x + side * 7, y - 1]], '#ffe08a'); // slitted
-        }
-        if (angry) { // and its mouth, torn open
-          shape(ctx, [[x - 6, y + 4], [x - 3, y + 2], [x, y + 5], [x + 3, y + 2], [x + 6, y + 4], [x, y + 9]], '#ff8ac4');
-        }
-        if (weak) shape(ctx, [[x - 4, y + 6], [x, y + 4], [x + 4, y + 6]], null, '#e6dcf5', 1.4);
+        creatureArt.shade(ctx, s, x, y, time, weak, angry);
         ctx.restore();
       }
     },
@@ -1190,12 +916,33 @@ const art = (() => {
         }
       }
 
-      // Book presses: a screw from the ceiling and the iron block it drives.
+      // Book presses: the iron block, the screw that drives it and the frame
+      // both ride in, which runs up out of sight: a wall, as it is to the hero.
       for (const p of objects.presses) {
         const [x, y, w, h] = p.body, mid = x + w / 2;
         const shake = p.phase === 'shake' ? Math.sin(time * 70) * 2 : p.warning ? Math.sin(time * 60) * 3 : 0;
         const flash = p.warning && Math.sin(time * 17) > 0; // the alarm, seen
         const ring = 1 - (clock - p.hitAt) / 0.5; // struck the thing that props it
+        const roof = Math.min(-40, view.top - 10);
+        if (y > roof) {
+          ctx.fillStyle = '#2c252c';
+          ctx.fillRect(x, roof, w, y - roof);
+          ctx.strokeStyle = '#4d4149'; // braces, crossed, from side post to side post
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          for (let at = y; at > roof; at -= 64) {
+            ctx.moveTo(x + 5, at);
+            ctx.lineTo(x + w - 5, at - 64);
+            ctx.moveTo(x + w - 5, at);
+            ctx.lineTo(x + 5, at - 64);
+            ctx.moveTo(x + 5, at - 64);
+            ctx.lineTo(x + w - 5, at - 64);
+          }
+          ctx.stroke();
+          for (const side of [x, x + w - 8]) { // the posts, its two clear edges
+            shape(ctx, [[side, roof], [side + 8, roof], [side + 8, y], [side, y]], '#5a4e56', INK);
+          }
+        }
         ctx.fillStyle = '#2a2420'; // the screw
         ctx.fillRect(mid - 9 + shake, -40, 18, y + 40);
         ctx.strokeStyle = '#7a6a55';
@@ -2044,9 +1791,11 @@ const art = (() => {
       const ux = (handX - 1) / reach, uy = (handY + 21) / reach;
       const wx = handX - ux * 4.6, wy = handY - uy * 4.6;
       // Bright enough to be matched with the one tied round the chime in Level 4.
-      ctx.strokeStyle = '#d2f0ff'; ctx.lineWidth = 2.9;
+      // By her spool it burns brighter still.
+      const warmed = waking.thread();
+      ctx.strokeStyle = '#d2f0ff'; ctx.lineWidth = 2.9 + warmed * 1.4;
       ctx.shadowColor = 'rgba(150, 215, 255, 0.95)';
-      ctx.shadowBlur = 5 * view.scale;
+      ctx.shadowBlur = (5 + warmed * 14) * view.scale;
       ctx.beginPath();
       ctx.moveTo(wx + uy * 2.4, wy - ux * 2.4);
       ctx.lineTo(wx - uy * 2.4, wy + ux * 2.4);

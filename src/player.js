@@ -172,6 +172,15 @@ const player = {
       if (dy < 0) { this.y = sy + sh; this.vy = 0; }
     }
 
+    // A press has no top to land on. Met from below it is a ceiling; met any
+    // other way it pushes the hero back to the side they are on, and they fall.
+    for (const [sx, under, sw] of objects.pressWalls()) {
+      if (this.x >= sx + sw || this.x + this.w <= sx || this.y >= under) continue;
+      if (dy < 0 && this.y - dy >= under - 0.01) { this.y = under; this.vy = 0; continue; }
+      this.x = this.x + this.w / 2 < sx + sw / 2 ? sx - this.w : sx + sw;
+      this.vx = 0;
+    }
+
     // A resting orb is a step: solid only when you come down onto it.
     for (const step of [orb, heavy]) {
       if (dy <= 0 || step.state !== 'resting') continue;
