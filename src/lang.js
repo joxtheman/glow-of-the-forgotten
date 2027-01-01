@@ -425,6 +425,7 @@ const i18n = (() => {
     'Glim?': 'Sjajko?',
     'Ow! Sing, Glim.': 'Au! Pevaj, Sjajko.',
     'Light mine, Glim.': 'Upali moj, Sjajko.',
+    'Don\'t melt it yet.': 'Nemoj još da ga topiš.',
     'Higher, Glim!': 'Više, Sjajko!',
     'Listen. That one\'s mine.': 'Slušaj. Ovaj je moj.',
     'You once taught this whole city to read by the light you carry.': 'Uz svetlost koju nosiš, ceo ovaj grad nekada je naučio da čita.',

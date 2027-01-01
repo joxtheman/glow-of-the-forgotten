@@ -1086,6 +1086,9 @@ const waking = (() => {
     4: { x: 270, y: 440, line: 'Ow! Sing, Glim.', write: 0, stay: 11, burns: true },
     // At the harbor she kneels at the water's edge and sets a boat on the tide.
     5: { x: 655, y: 440, line: 'Light mine, Glim.', write: 2.6, stay: 11, kneels: true },
+    // In the gallery she is far down the road, her hand to a pane of ice, and
+    // waits until the hero gets there.
+    6: { x: 6818, y: 440, line: 'Don\'t melt it yet.', write: 2.2, stay: 10, presses: true },
   };
   // Where her feet are, this long after she appears: up and over toward the
   // chime, down, and up again.
@@ -1141,6 +1144,7 @@ const waking = (() => {
     if (!word || word.done || titleTime !== null) return;
     if (!owed()) { word.done = true; return; }
     const her = spot();
+    if (her.presses && word.age === 0 && Math.abs(player.x - her.x) > 260) return;
     if (word.age === 0) sound.bell(0);
     word.age += STEP;
     if (her.burns) burn();
@@ -1160,7 +1164,7 @@ const waking = (() => {
     const near = Math.abs(player.x + player.w / 2 - her.x) < 70;
     const touched = orb.state !== 'held' && Math.hypot(orb.x - her.x, orb.y - (her.y - 35)) < 45;
     // In the foundry she stays for her tune: nothing sends her off before it.
-    const done = her.burns ? word.burnt && word.age > word.burnt + 4.4 : word.age > her.stay || (word.age > (her.sits ? 4.5 : 2.8) && (near || touched));
+    const done = her.burns ? word.burnt && word.age > word.burnt + 4.4 : word.age > her.stay || (word.age > (her.presses ? 6 : her.sits ? 4.5 : 2.8) && (near || touched));
     if (done) word.leaving = 0;
   }
 
@@ -1207,6 +1211,12 @@ const waking = (() => {
       c.clip();
       girl(c, her.x, her.y + 16, seen, time, 1);
       c.restore();
+    } else if (her.presses) {
+      girl(c, her.x, her.y, seen, time, 1);
+      c.save(); // her arm, up to the ice
+      c.globalAlpha = seen * clamp((word.age - 0.8) / 0.6);
+      path(c, `M ${her.x + 5} ${her.y - 38} Q ${her.x + 16} ${her.y - 40} ${PANE.x - 10} ${PANE.y - 50}`, null, '#e6f3fd', 3);
+      c.restore();
     } else girl(c, her.x, her.y, seen, time, (sent > 0 && sent < 2.5) || (her.burns && !word.burnt) ? 1 : -1);
     if (her.burns && word.burnt) glow(c, her.x - 6, her.y - 42, 9, '255, 120, 60', seen * (0.55 + 0.35 * Math.sin(time * 9))); // the sore finger
     if (sent > 0 && sent < 1) {
@@ -1223,7 +1233,7 @@ const waking = (() => {
     c.textAlign = 'left';
     c.textBaseline = 'alphabetic';
     // On the stair the words stand to her other side, clear of the chime.
-    const wide = c.measureText(text).width, x = her.x - wide / 2 + (her.rides ? 140 : 6), y = her.y - (her.rides ? 62 : 92);
+    const wide = c.measureText(text).width, x = her.x - wide / 2 + (her.rides ? 140 : 6), y = her.y - (her.rides ? 62 : her.presses ? 150 : 92);
     c.beginPath();
     c.rect(x - 8, y - 40, (wide + 18) * written, 58);
     c.clip();
@@ -1615,6 +1625,128 @@ const waking = (() => {
     }
   }
 
+  // ---------- Level 7: the frozen gallery ----------
+  // He carved it so that summer could visit. Four carvings stand clear and
+  // colourless: a light rested beside one fills it with summer, without melting
+  // it. Her small hand stays in the ice. At the door a dark window opens on a
+  // summer day, and the carvings still clear fill with it.
+  const PANE = { x: 6852, y: 440 };
+  const CARVINGS = [['flower', 210, 440], ['bird', 1500, 440], ['butterfly', 3450, 440], ['fish', 7560, 440]];
+  // Each shape: what is drawn, and the colour summer gives it (none: a bare line).
+  const SHAPES = {
+    flower: [['M -2 -22 L 2 -22 L 2 0 L -2 0 Z M 0 -10 Q 14 -18 18 -8 Q 8 -4 0 -10 Z', '#4f9a54'],
+      ['M 0 -44 Q 8 -60 14 -44 Q 28 -40 16 -32 Q 18 -18 4 -26 Q -8 -14 -12 -28 Q -28 -34 -14 -42 Q -10 -58 0 -44 Z', '#e8607a'],
+      ['M -6 -36 a 6 6 0 1 0 12 0 a 6 6 0 1 0 -12 0 Z', '#ffd45a']],
+    bird: [['M -3 -14 L -3 0 M 5 -14 L 5 0', null],
+      ['M -24 -30 L -10 -30 Q -4 -46 10 -42 Q 20 -38 16 -28 Q 10 -12 -6 -14 Q -14 -18 -24 -30 Z', '#3f7fd0'],
+      ['M -6 -28 Q 4 -34 10 -24 Q 2 -18 -6 -28 Z', '#8fc0f0'], ['M 16 -36 L 27 -33 L 16 -29 Z', '#f0a030'],
+      ['M 8 -36 a 2 2 0 1 0 4 0 a 2 2 0 1 0 -4 0 Z', '#111a2e']],
+    butterfly: [['M 0 0 L 0 -22', null],
+      ['M 0 -36 Q -26 -62 -26 -42 Q -26 -30 -2 -32 Z M 0 -36 Q 26 -62 26 -42 Q 26 -30 2 -32 Z', '#f08c3a'],
+      ['M -2 -30 Q -24 -28 -18 -16 Q -8 -10 0 -26 Z M 2 -30 Q 24 -28 18 -16 Q 8 -10 0 -26 Z', '#ffc65a'],
+      ['M -2 -44 Q 0 -48 2 -44 L 2 -22 L -2 -22 Z M -1 -46 L -8 -56 M 1 -46 L 8 -56', '#3a2a22']],
+    fish: [['M -12 0 L 12 0 L 6 -8 L -6 -8 Z', null],
+      ['M -16 -28 Q -2 -50 18 -34 Q 24 -28 18 -22 Q -2 -6 -16 -28 L -28 -16 L -25 -28 L -28 -40 Z', '#2fb0a0'],
+      ['M -2 -38 Q 6 -28 -2 -18', null], ['M 9 -31 a 2.2 2.2 0 1 0 4.4 0 a 2.2 2.2 0 1 0 -4.4 0 Z', '#111a2e']],
+  };
+  let carved = [], summer = 0, handprint = 0;
+
+  const gallery = () => level.index === 6 && !level.relic && !level.testRoom;
+  const thawing = () => gallery() && !read && gate.state === 'open' && !gate.quiet;
+
+  function carve() {
+    if (!gallery()) return;
+    const whole = read || (gate.state === 'open' && gate.quiet);
+    // The print stays once she has made it.
+    if (word && !word.done && word.age > 1.4) handprint = clamp(handprint + STEP * 1.6);
+    CARVINGS.forEach(([, x, y], i) => {
+      if (carved[i] !== null) { carved[i] += STEP; return; }
+      const beside = orb.state === 'resting' && Math.hypot(orb.x - x, orb.y - (y - 34)) < lightRadius();
+      if (whole) carved[i] = 9;
+      else if (beside || (thawing() && gate.openFor > 0.6 + i * 0.3)) { carved[i] = 0; sound.bell(i); }
+    });
+    summer = clamp(summer + (whole || (thawing() && gate.openFor > 0.6) ? STEP * 0.5 : -STEP));
+  }
+
+  function carving(c, [kind, x, y], i, time) {
+    const k = carved[i] === null ? 0 : clamp(carved[i] / 1.2);
+    c.save();
+    c.translate(x, y);
+    path(c, 'M -16 0 L 16 0 L 12 -7 L -12 -7 Z', '#6d86ac', '#1a2338', 1.4);
+    c.translate(0, -5);
+    if (k) glow(c, 0, -30, 58, '255, 214, 130', 0.45 * k);
+    for (const [d, colour] of SHAPES[kind]) { // clear ice first
+      path(c, d, colour ? 'rgba(190, 230, 255, 0.34)' : null, '#cfeeff', 1.6);
+      if (k && colour) { // the colour rises through it, from the foot
+        c.save();
+        c.beginPath();
+        c.rect(-34, 6 - 72 * k, 68, 72 * k);
+        c.clip();
+        path(c, d, colour, '#eafaff', 1.4);
+        c.restore();
+      }
+    }
+    c.globalAlpha = 0.5 + 0.5 * Math.sin(time * 2 + x);
+    path(c, 'M -9 -44 L -9 -36 M -13 -40 L -5 -40', null, '#ffffff', 1.2);
+    c.restore();
+  }
+
+  function icePane(c, time) {
+    c.save();
+    c.translate(PANE.x, PANE.y);
+    path(c, 'M -26 0 L -28 -112 L -12 -132 L 14 -126 L 28 -104 L 24 0 Z', 'rgba(170, 215, 250, 0.38)', '#dff4ff', 2);
+    path(c, 'M -18 -104 L -6 -118 M -20 -86 L 2 -114 M 8 -20 L 18 -34', null, 'rgba(255, 255, 255, 0.7)', 1.6);
+    if (handprint > 0) {
+      c.globalAlpha = handprint;
+      glow(c, -8, -54, 22, '255, 232, 190', 0.5 + 0.15 * Math.sin(time * 2));
+      oval(c, -8, -50, 5.5, 6.5, '#f6fdff');
+      for (const [x, y, turn] of [[-15, -55, -0.8], [-12, -61, -0.35], [-7, -63, 0], [-2, -60, 0.35]]) {
+        oval(c, x, y, 1.7, 4, '#f6fdff', turn);
+      }
+    }
+    c.restore();
+  }
+
+  function summerWindow(c, time) {
+    const k = ease(summer);
+    const arch = 'M -46 0 L -46 -76 Q -46 -122 0 -122 Q 46 -122 46 -76 L 46 0 Z';
+    c.save();
+    c.translate(gate.x - 190, gate.floor - 60);
+    if (k > 0) glow(c, 0, -64, 190, '255, 220, 140', 0.5 * k);
+    path(c, arch, '#1c2944', null);
+    if (k > 0) {
+      c.save();
+      c.globalAlpha = k;
+      c.clip(new Path2D(arch));
+      c.fillStyle = '#8fd4f5';
+      c.fillRect(-46, -122, 92, 122);
+      disc(c, 25, -92, 11, '#ffe27a');
+      path(c, 'M -46 -30 Q -20 -58 8 -32 Q 28 -48 46 -34 L 46 0 L -46 0 Z', '#79c25a', null);
+      path(c, 'M -22 -10 L -19 -46 L -25 -46 Z', '#7a5236', '#7a5236', 3);
+      for (const [x, y, r] of [[-32, -52, 13], [-18, -62, 15], [-8, -49, 11]]) disc(c, x, y, r, '#3f9a4c');
+      for (let i = 0; i < 6; i++) disc(c, -6 + i * 9, -8 - (i % 3) * 6, 3, i % 2 ? '#ff8aa0' : '#fff2b0');
+      for (let i = 0; i < 3; i++) { // birds crossing it
+        const x = ((time * 16 + i * 31) % 96) - 48, y = -98 + i * 9 + Math.sin(time * 3 + i) * 3;
+        path(c, `M ${x - 5} ${y - 3} Q ${x - 2} ${y - 5} ${x} ${y} Q ${x + 2} ${y - 5} ${x + 5} ${y - 3}`, null, '#25405c', 1.4);
+      }
+      c.restore();
+    }
+    path(c, 'M 0 -122 L 0 0 M -46 -62 L 46 -62', null, '#33486c', 3);
+    path(c, arch, null, '#9fb8da', 5);
+    path(c, 'M -54 0 L 54 0 L 50 8 L -50 8 Z', '#6d86ac', '#1a2338', 1.4);
+    c.restore();
+  }
+
+  function gallerySights(c, time) {
+    summerWindow(c, time);
+    icePane(c, time);
+    const l = carried();
+    CARVINGS.forEach((at, i) => {
+      carving(c, at, i, time);
+      if (l && carved[i] === null && gate.state !== 'open') heartbeat(c, at[1], at[2] - 34, l, 1, time);
+    });
+  }
+
   return {
     girl, // the chapter openings remember her too
     // Bare signs keep quiet while she is there: one voice at a time.
@@ -1627,10 +1759,12 @@ const waking = (() => {
     load() {
       active = here();
       word = WORDS[level.index] ? { age: 0, leaving: null, rung: false, done: false } : null;
-      read = level.index >= 1 && level.index <= 5 && objects.doorOpened(level.index);
+      read = level.index >= 1 && level.index <= 6 && objects.doorOpened(level.index);
       boats = BOATS.map(() => (read ? 9 : null));
       lamps = LAMPS.map(() => (read ? 1 : 0));
       herBoat = read ? 9 : 0;
+      carved = CARVINGS.map(() => (read ? 9 : null));
+      summer = handprint = read ? 1 : 0;
       pipes = PIPES.map(() => (read ? 0.6 : 0));
       drawn = [];
       sung = [];
@@ -1692,6 +1826,7 @@ const waking = (() => {
       light();
       forge();
       sail();
+      carve();
       if (level.index && !level.relic && !level.testRoom && !player.dead) steer();
       if (reading() && !player.dead) listen();
       if (!active || player.dead) return;
@@ -1749,6 +1884,7 @@ const waking = (() => {
       }
       beckon(c, time);
       if (harbor()) quay(c, time);
+      if (gallery()) gallerySights(c, time);
       if (!active) return;
       if (!woken) veil(c, camera, up, time);
       for (const mark of CHALK) chalk(c, mark);
