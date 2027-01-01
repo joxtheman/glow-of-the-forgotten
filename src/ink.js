@@ -29,6 +29,8 @@ const ink = {
 
   // The pool a resting orb floats over, if it does.
   under(body) {
+    if (inkwells.bears(body)) return undefined; // something holds it up
+    if (body.state === 'resting' && inkwells.drip(body)) return inkwells.drip(body); // falling ink takes its weight too
     return body.state === 'resting' ? level.ink.find(([x, surface, w]) => body.x > x && body.x < x + w && body.y < surface) : undefined;
   },
 

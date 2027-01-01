@@ -242,7 +242,7 @@ const menu = (() => {
   // A colour for each level, so a place is known again at a glance.
   const MEMORY_COLOURS = ['176, 186, 214', '170, 140, 235', '110, 205, 180', '235, 150, 140', '255, 150, 90',
     '110, 180, 235', '170, 225, 255', '205, 165, 135', '222, 192, 110', '150, 150, 178',
-    '90, 195, 170', '212, 160, 100', '188, 200, 120', '100, 170, 222', '200, 125, 200'];
+    '90, 195, 170', '212, 160, 100', '188, 200, 120', '100, 170, 222', '200, 125, 200', '120, 190, 140'];
   const LIT = '#ffd98a', UNLIT = '#5d6282';
   const doorIcon = (open) => `<svg viewBox="0 0 24 24" fill="none" stroke="${open ? LIT : UNLIT}" stroke-width="1.6" stroke-linejoin="round">
     <path d="M5 22V10a7 7 0 0 1 14 0v12M3 22h18"/><path d="M12 9l2.2 3.2L12 15.4 9.8 12.2z" fill="${open ? LIT : 'none'}"/></svg>`;

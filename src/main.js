@@ -1,3 +1,7 @@
+// A room for trying things out, which is not part of the game: only there when
+// its file is (see index.html).
+const sideRoom = typeof thread === 'undefined' ? null : thread;
+
 const canvas = document.getElementById('game');
 let ctx = canvas.getContext('2d'); // lent to the menu's badge (hud.js)
 const STEP = 1 / 120; // fixed physics step, so the feel doesn't depend on frame rate
@@ -30,13 +34,22 @@ function frame(now) {
   while (pending >= STEP) {
     if (waking.touring) input.clear(); // the hero watches the road wake
     if (passage.dir) input.clear(); // the doorway walks the hero itself
+    if (dome.looking) { // the view has drawn back: he stands and looks
+      if (input.direction || input.consumeJump() || input.consumeThrow() || input.consumeRecall()) dome.hurry();
+      input.clear();
+    }
+    if (maps.busy) input.clear(); // he is going through a door
+    maps.update(STEP);
+    inkwells.update(STEP);
     player.update(STEP);
+    sideRoom?.ride(STEP);
     passage.update(STEP);
     if (!level.relic && !waking.orbless) { // the Lamp House is walked with empty hands
       orbs.update();
       orb.update(STEP);
       heavy.update(STEP);
     }
+    sideRoom?.update(STEP);
     ink.update(STEP);
     library.update(STEP);
     enemies.update(STEP);
@@ -47,6 +60,7 @@ function frame(now) {
     debris.update(STEP);
     sound.update();
     waking.update();
+    dome.update(STEP);
     followUp(STEP);
     pending -= STEP;
     clock += STEP;
@@ -59,6 +73,7 @@ function frame(now) {
     }
   }
   fadeHud(now);
+  inkwells.chrome();
   // A tap on a phone recalls the selected orb, so the recall button is there
   // only when the other one is out.
   const other = orbs.active() === orb ? heavy : orb;
@@ -129,6 +144,9 @@ function followUp(dt) {
   if (cellar && middle > cellar.left && middle < cellar.right + 40 && stoodAt > 480) {
     target = -Math.min(cellar.floor - 440, stoodAt - 440);
   }
+  // A stretch of high road with something to see above it.
+  const out = level.lookout;
+  if (out && middle > out.left && middle < out.right && stoodAt <= out.under) target = Math.max(target, out.rise + Math.max(0, view.top) * 0.8); // (a phone trims the top)
   const falling = !player.dead && player.vy > 300; // keep a falling hero in sight
   rise += (target - rise) * Math.min(1, dt * (falling ? 16 : 5));
   if (cellar && middle > cellar.left && middle < cellar.right && feet > 480) below = true;
@@ -159,6 +177,7 @@ function draw() {
   if (!level.relic) {
     art.back(ctx, camera, time, up);
     library.air(ctx, camera, time);
+    lighting.draw(ctx, camera, up, time); // on the city and the stone, before anything alive
   }
   ctx.save();
   ctx.translate(-camera, up);
@@ -166,6 +185,7 @@ function draw() {
   if (level.relic) ceremony.backdrop(ctx, time, camera, camera + view.width, view.top);
   else {
     waking.under(ctx, camera, up, time);
+    maps.under(ctx, time);
     art.objects(ctx, time);
     vault.draw(ctx, time);
     gate.draw(ctx, time);
@@ -194,6 +214,9 @@ function draw() {
 
   library.draw(ctx, time);
   deep.draw(ctx, time);
+  inkwells.fixtures(ctx, time);
+  maps.fixtures(ctx, time);
+  sideRoom?.draw(ctx, time);
   art.enemies(ctx, time);
   debris.draw(ctx);
   passage.marks(ctx, clock);
@@ -205,6 +228,8 @@ function draw() {
       drawCargo(clock);
     }
     waking.over(ctx, time);
+    inkwells.over(ctx, time);
+    maps.over(ctx, time);
     const glanced = (clock - orb.glancedAt) / 0.3; // gold struck off armour
     if (glanced >= 0 && glanced < 1) {
       const { x, y } = orb.hitAt;
@@ -238,10 +263,11 @@ function draw() {
   if (objects.wall) drawCollapse(camera, up, time);
   if (!level.relic) art.frame(ctx, camera, up);
   passage.shade(ctx);
+  dome.vista(ctx, camera);
   // Signs and the aim path stay on top of the leaves and grain.
   ctx.save();
   ctx.translate(-camera, up);
-  if (!level.relic) drawAim();
+  if (!level.relic && !dome.looking) drawAim();
   else canvas.style.cursor = 'default';
   ctx.restore();
 
@@ -476,7 +502,8 @@ function drawHeading() {
 // The heading and the counters, and the big title when a level begins.
 function drawLevelName() {
   const number = t('Level {n}', { n: level.index + 1 });
-  if (!level.relic) drawHeading(); // the room has its own
+  if (!level.relic && !level.thread) drawHeading(); // the room has its own
+  if (level.thread) titleTime = null; // a room for trying things has no name to announce
   drawHud();
   if (titleTime === null || menu.paused) return; // never behind a menu
 
@@ -603,9 +630,9 @@ function drawHud() {
 
   if (level.relic) return; // nothing to count there, and no orb in hand
   if (gate.warning > 0) doorAsked = true;
-  const gold = doorAsked || objects.anyFragment() || objects.furthest() > 0;
+  const gold = !level.thread && (doorAsked || objects.anyFragment() || objects.furthest() > 0);
   const afterGold = withHud('gold', gold, () => drawFragments(left, middle)) ?? left - 16 * hudFit - hudAir;
-  const runes = LEVELS.some((_, i) => objects.doorOpened(i));
+  const runes = !level.thread && LEVELS.some((_, i) => objects.doorOpened(i));
   const next = afterGold + 16 * hudFit + hudAir;
   const end = withHud('rune', runes, () => haul.draw(next, middle)) ?? afterGold;
   // On a phone the orb badge closes the row, taking its full width.
@@ -1154,6 +1181,8 @@ function startLevel(index) {
   loadLevel(index);
   rise = 0;
   art.load();
+  inkwells.load(); // its glass stands on ground already painted
+  maps.load(); // and so do the folding floors
   objects.load();
   gate.load();
   vault.load();
@@ -1171,6 +1200,7 @@ function startLevel(index) {
     localStorage.setItem(SAVE_KEY, index);
   } catch {}
   waking.load();
+  sideRoom?.load();
 }
 
 // For the test reset: the doors from this level on are shut again and their

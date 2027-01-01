@@ -4,7 +4,7 @@ A small 2D puzzle platformer prototype for the web. A hero carries a glowing orb
 
 **[Play it in your browser](https://joxtheman.github.io/glow-of-the-forgotten/)**
 
-Fifteen levels in two chapters, in English and Serbian. Throw the orb and stand on it, weigh down plates with it, reveal hidden paths by its light, and gather the three memory shards that open each level's door. Memory shrines teach the orb new powers, and a second, heavier orb joins in chapter two.
+Seventeen levels in two chapters, in English and Serbian. Throw the orb and stand on it, weigh down plates with it, reveal hidden paths by its light, and gather the three memory shards that open each level's door. Memory shrines teach the orb new powers, and a second, heavier orb joins in chapter two.
 
 Everything, from the art to the sound, is drawn and played by code.
 
@@ -46,6 +46,8 @@ Levels are grouped in chapters of ten. The level map in the main menu opens each
 | player.js, orb.js, heavy.js | The hero and the two orbs |
 | objects.js, gate.js, passage.js, shrine.js | Plates, hidden platforms, doors and shrines |
 | enemies.js, ink.js, library.js, chapter2.js | Creatures, hazards and the library's machines |
+| catalogue.js, dome.js, archive.js, inkwells.js, maps.js | The later rooms of the library, one level each |
+| lighting.js | Light and shadow |
 | intro.js, opening.js, waking.js, ceremony.js, farewell.js | Story scenes and the waking city |
 | art.js, backdrop.js, hud.js, haul.js, debris.js | Drawing, counters and effects |
 | menu.js, road.js, relics.js, orbroom.js, powers.js, tree.js, vault.js, orbpics.js | Menus, level road, relics and powers |

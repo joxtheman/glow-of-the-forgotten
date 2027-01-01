@@ -297,7 +297,8 @@ const art = (() => {
   }
 
   // ---------- Ground: matches the collision rectangles exactly ----------
-  const roomSolids = paintedSolids.filter(([x, , w]) => x >= 0 && x + w <= END);
+  // Breakable planks are left out: they are drawn live, and must leave nothing behind.
+  const roomSolids = paintedSolids.filter((r) => r[0] >= 0 && r[0] + r[2] <= END && !level.weak.includes(r));
 
   // Parts of a rectangle's top with nothing standing on them.
   function openTop([x, y, w]) {
@@ -782,6 +783,8 @@ const art = (() => {
         ctx.restore();
       }
     },
+
+    get lanterns() { return lanterns; }, // hung on the middle layer (lighting.js)
 
     // `up` is how far the view has risen; far things sink by less.
     back(ctx, camera, time, up = 0) {
@@ -1446,6 +1449,8 @@ const art = (() => {
         const [x, y, w, h] = s.rect;
         const i = objects.switches.indexOf(s);
         if (level.lampSeals.includes(i)) continue; // drawn as a lamp (library.js)
+        if (level.catches[i] !== undefined) continue; // and a catch as a fork (inkwells.js)
+        if (level.weightSeals.includes(i) || level.orbSeals.includes(i) || level.drawer?.seal === i) continue; // maps.js
         if (level.vents.some((v) => v.plates?.includes(i))) { // wakes a wind, not a door
           windPlate(ctx, s, time);
           continue;
@@ -1462,7 +1467,7 @@ const art = (() => {
 
       // Memory fragments still to be found: living drops of violet light.
       (level.fragments?.spots ?? []).forEach((spot, i) => {
-        if (objects.hasFragment(i) || orb.cargo === i) return; // a carried one goes with the orb
+        if (objects.hasFragment(i) || orb.cargo === i || maps.shut(i)) return; // a carried one goes with the orb
         const { x, y } = objects.fragmentAt(i);
         const cy = y + Math.sin(time * 2 + i * 2) * 3;
         const stir = objects.glint?.i === i ? (time - objects.glint.at) / STIR_TIME : 1;

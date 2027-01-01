@@ -291,7 +291,8 @@ const powerTree = {
       ];
     } else {
       const state = has ? '◆ ' + t(vault.hasShrine(id) ? 'Awakened' : 'Yours')
-        : shrineFor ? t('Waits at a shrine in Level {n}', { n: shrineFor.level + 1 })
+        // Its level is named only once finished, so a first visit can still find it.
+        : shrineFor && objects.doorOpened(shrineFor.level) ? t('Waits at a shrine in Level {n}', { n: shrineFor.level + 1 })
           : id ? t('Its shrine is not yet found') : t('Its time has not come yet.');
       words = [
         make('small', t(branch.orb) + ' · ' + NUMERALS[n], 'tree-orb'),

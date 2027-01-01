@@ -58,6 +58,11 @@ const deep = {
       d.rect[0] = x;
       d.rect[2] = wide;
       setSolid(d.rect, wide > 6);
+      if (d.note) { // folded until the drawer is well out
+        const shown = d.k > 0.7 && !waking.noteHidden(d);
+        if (shown && !d.unfold) sound.play('page');
+        d.unfold = Math.max(0, Math.min(1, (d.unfold || 0) + (shown ? dt * 3 : -dt * 6)));
+      }
     }
   },
 
@@ -206,6 +211,9 @@ const deep = {
   },
 
   draw(c, time) {
+    dome.fixtures(c);
+    archive.fixtures(c);
+    for (const [x, y, w, h] of level.catalogue || []) catalogue.face(c, x, y, w, Math.min(h, 440 - y));
     for (const d of this.drawers) this.drawDrawer(c, d);
     for (const s of this.scales) this.drawScale(c, s);
     for (const b of this.blanks) if (!b.gone) this.drawBlank(c, b, time);
@@ -214,28 +222,7 @@ const deep = {
   },
 
   drawDrawer(c, d) {
-    // The slot it comes out of, so it is known before it is seen.
-    const slot = d.side === 'left' ? d.x - 8 : d.x + d.w;
-    c.fillStyle = '#1b120c';
-    c.fillRect(slot, d.y - 8, 8, 32);
-    c.strokeStyle = 'rgba(217, 169, 90, 0.35)';
-    c.setLineDash([6, 6]);
-    c.lineWidth = 1.5;
-    c.strokeRect(d.x, d.y, d.w, 16);
-    c.setLineDash([]);
-    const [x, y, w, h] = d.rect;
-    if (w < 1) return;
-    c.fillStyle = '#6b4a2c';
-    c.fillRect(x, y, w, h);
-    c.fillStyle = '#e0bd74';
-    c.fillRect(x, y, w, 3);
-    c.strokeStyle = '#1b120c';
-    c.lineWidth = 2;
-    c.strokeRect(x + 1, y + 1, w - 2, h - 2);
-    for (let at = x + 24; at < x + w - 8; at += 40) {
-      c.fillStyle = '#d9a95a';
-      c.fillRect(at - 6, y + 7, 12, 4);
-    }
+    catalogue.drawer(c, d);
   },
 
   drawScale(c, s) {
@@ -295,7 +282,7 @@ const deep = {
   // The rising ink, drawn over everything it has swallowed.
   front(c, time) {
     const f = this.flood;
-    if (!f || f.surface >= level.height) return;
+    if (!f || f.surface >= level.height) { dome.afloat(c, time); archive.afloat(c); return; }
     c.fillStyle = 'rgba(14, 8, 30, 0.9)';
     c.beginPath();
     c.moveTo(f.x0, level.height + 40);
@@ -307,5 +294,7 @@ const deep = {
     c.beginPath();
     for (let x = f.x0; x <= f.x1; x += 40) c.lineTo(x, f.surface + Math.sin(time * 2.4 + x / 37) * 4);
     c.stroke();
+    dome.afloat(c, time);
+    archive.afloat(c);
   },
 };

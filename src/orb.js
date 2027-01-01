@@ -378,6 +378,8 @@ function spotNear(x, y) {
   let best = null, least = ORB_PULL;
   level.switches.forEach(([sx, sy, sw, sh], i) => {
     if (level.stillSeals.includes(i) || level.heavyPlates.includes(i)) return; // not the light's work
+    if (level.catches[i] !== undefined) return; // pressed by a stopped blade, not by lying on it
+    if (level.weightSeals.includes(i) || level.drawer?.seal === i) return; // these want weight
     if (library.lit.includes(i) && level.lampSeals.includes(i)) return; // this lamp burns already
     const spot = { x: sx + sw / 2, y: sy + sh - ORB_REST_RADIUS };
     const far = Math.hypot(Math.max(0, Math.abs(x - spot.x) - sw / 2), y - spot.y);

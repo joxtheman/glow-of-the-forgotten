@@ -1013,6 +1013,8 @@ const LEVEL_13 = {
   height: 540,
   spawn: { x: 80, y: 400 },
   climb: { left: 5700, right: 6240, height: 240 },
+  // The blocks drawn as cabinets; its presence also hangs the hall behind.
+  catalogue: [[900, 240, 200, 200], [1900, 140, 200, 300], [4500, 300, 400, 140], [6000, 60, 240, 380], [8740, 300, 300, 240]],
   solids: [
     [-40, 0, 40, 540],
     [0, 440, 3300, 100],
@@ -1034,10 +1036,10 @@ const LEVEL_13 = {
     [9040, 0, 40, 540],
   ],
   drawers: [
-    { x: 780, y: 340, w: 120, plate: 0 },
+    { x: 780, y: 340, w: 120, plate: 0, note: 'frog' },
     { x: 1720, y: 340, w: 90, plate: 1 }, { x: 1810, y: 240, w: 90, plate: 2 },
-    { x: 4380, y: 370, w: 120, plate: 3 },
-    { x: 5900, y: 340, w: 100, plate: 4 }, { x: 5900, y: 150, w: 100, plate: 5 },
+    { x: 4380, y: 370, w: 120, plate: 3, note: 'monster' },
+    { x: 5900, y: 340, w: 100, plate: 4 }, { x: 5900, y: 150, w: 100, plate: 5, note: 'surprised' },
   ],
   switches: [[620, 432, 60, 8], [1480, 432, 60, 8], [1600, 432, 60, 8], [4220, 432, 60, 8], [5480, 432, 60, 8], [5620, 432, 60, 8], [8300, 432, 60, 8]],
   doors: [{ rect: [8420, 340, 30, 100], switchIndex: 6 }],
@@ -1068,6 +1070,7 @@ const LEVEL_13 = {
 // Level 14: a reading dome filling with ink. The key hangs at the very top.
 const LEVEL_14 = {
   name: 'The Flooded Dome',
+  dome: true,
   theme: {
     library: true,
     sky: ['#070b1c', '#223a5e', '#0d1530'], far: '#1f3355', window: '#16243c',
@@ -1139,6 +1142,7 @@ const LEVEL_14 = {
 const CRACKED_15 = [[1020, 440, 100, 14], [1020, 468, 100, 10], [1020, 494, 100, 10]];
 const LEVEL_15 = {
   name: 'The Sealed Archive',
+  archive: true, // chained cabinets, and what comes for her book (see archive.js)
   theme: {
     library: true,
     sky: ['#160a0c', '#57222a', '#220f14'], far: '#4e222a', window: '#38181e',
@@ -1270,6 +1274,206 @@ lengthen(LEVEL_7, 6500, 1300, {
   rams: [{ x: 7280, floor: 440, range: [7000, 7400] }],
 });
 
+// Level 16: the ink wells (see inkwells.js; the door room below moves it all
+// out to 10020). Four rooms: the wells, the
+// Glutton, two roads under and over, and the stair of wells to the door. Every
+// gap lies over ink, so that a floating light is no stepping stone across it.
+const LEVEL_16 = {
+  name: 'The Ink Wells',
+  inkwells: true,
+  theme: {
+    library: true,
+    sky: ['#080d1a', '#22365c', '#0f1830'], far: '#21315a', window: '#16223f',
+    stone: '#1d2947', line: '#0b1120', mark: '#d9b46a',
+    ground: ['#33436c', '#151d34'], moss: '#47538c', mossTop: '#b9c6ff',
+  },
+  heavy: true,
+  width: 9800,
+  height: 540,
+  spawn: { x: 80, y: 400 },
+  solids: [
+    [-40, 0, 40, 540],
+    [0, 440, 1100, 100],
+    [1560, 200, 540, 340],   // 1: the ledge above the first wells
+    [1945, -600, 60, 700],   // the wall over its door
+    [2100, 440, 460, 100],
+    [3400, 300, 400, 240],   // 2: the far bank
+    [3665, -600, 60, 800],   // the wall over its door
+    [4000, 100, 450, 24],    // the shrine's balcony
+    [4000, 440, 580, 100],
+    [4860, 200, 240, 24],    // 3: the high road, broken in the middle
+    [5900, 200, 600, 24],
+    [4840, 440, 2860, 100],  // and the low one beneath it
+    [9140, 240, 660, 300],   // 4: the door's ledge
+    [9800, 0, 40, 540],
+  ],
+  ink: [[1100, 515, 460], [2560, 515, 840], [3800, 515, 200], [4580, 515, 260], [7700, 515, 1440]],
+  // Joined wells: where their lids rest, how far a weighed one goes down, and
+  // each lid's left edge and width.
+  wells: [
+    { rest: 400, travel: 100, lids: [[1160, 110], [1370, 110]] },
+    { rest: 400, travel: 100, lids: [[2700, 110], [2900, 110]] },
+    { rest: 260, travel: 100, lids: [[3815, 80], [3910, 80]] },          // up to the shrine
+    { rest: 400, travel: 100, lids: [[4600, 70], [4700, 70]] },
+    { rest: 400, travel: 100, lids: [[7800, 90], [8000, 90], [8200, 90]] }, // three joined
+    { rest: 400, travel: 100, lids: [[8700, 90], [8930, 90]] },
+  ],
+  gluttons: [
+    { from: 2850, to: 3370, carry: 280, bell: 100 },
+    { from: 4940, to: 5620, carry: 140, bell: 10 },  // over the broken road; high enough to be ridden
+    { from: 8060, to: 8860, carry: 284, bell: 106 },
+  ],
+  blades: [
+    { x: 5010, y: 224, length: 185, swing: 0.8, period: 2.2 },
+    // Stop this one and the road closes. It hangs so that a carried light meets
+    // it before a rider does, and a head on the road below it passes under.
+    { x: 5640, y: -102, length: 250, swing: 0.2, period: 2.4 },
+    { x: 6010, y: 224, length: 185, swing: 0.8, period: 2.6, offset: 0.9 },
+    { x: 6340, y: 224, length: 185, swing: 0.8, period: 2 },
+  ],
+  switches: [[1820, 192, 60, 8], [3540, 292, 60, 8], [5640, 145, 1, 1]],
+  heavyPlates: [0, 1],
+  catches: { 2: 1 }, // the third is pressed only by a light that holds the second blade still
+  bridge: { switchIndex: 2, left: 5100, right: 5900, y: 200 }, // it runs out while that one is pressed
+  drips: [[5100, -4000, 800, 450]], // ink falling through the broken road, from far above: a light in it bears nothing
+  climb: { left: 3800, right: 4460, height: 230 }, // up to the shrine
+  lookout: { left: 4640, right: 6000, under: 320, rise: 70 }, // and a little up, on the upper road
+  doors: [
+    { rect: [1960, 100, 30, 100], switchIndex: 0 },
+    { rect: [3680, 200, 30, 100], switchIndex: 1 },
+  ],
+  hazards: [[2420, 428, 48, 12], [5130, 428, 48, 12], [6170, 428, 48, 12], [7560, 428, 48, 12]],
+  flames: [{ x: 5600, y: 440, h: 130, period: 2.6, on: 1.2 }],
+  inklings: [
+    { x: 700, floor: 440, range: [560, 900] },
+    { x: 5330, floor: 440, range: [5250, 5420], hunt: [4900, 5450] },
+    { x: 5880, floor: 440, range: [5780, 5990], hunt: [5600, 6000] },
+    { x: 7120, floor: 440, range: [7040, 7200], hunt: [7020, 7260] },
+  ],
+  footprints: [[300, 440], [390, 440], [520, 440], [640, 440], [950, 440], [1040, 440], [1640, 200], [1730, 200],
+    [2180, 440], [2270, 440], [3450, 300], [3530, 300], [4090, 440], [4180, 440], [4900, 440], [6600, 440],
+    [6690, 440], [7420, 440], [9200, 240], [9290, 240], [9460, 240], [9640, 240]],
+  memory: {
+    rect: [9680, 208, 20, 24],
+    text: 'You kept one ink dry, for the person who liked green.',
+  },
+  fragments: {
+    spots: [[1215, 215], [5920, 415], [8245, 215]],
+    text: 'Your sister dipped her finger in the green ink and drew you a crown.',
+  },
+  signs: [
+    { x: 900, y: 300, text: 'Over the ink, a floating light bears no weight.' },
+    { x: 2580, y: 220, text: 'It swallows light, and swims off with it.' },
+    { x: 4440, y: 300, text: 'Two roads.' },
+  ],
+};
+
+// Level 17: the map room (see maps.js). Floors of map paper fold over on their
+// hinges. The corner, twice as far, the Dividers, the folding stair, and the
+// hall where the great map hangs. Three rooms are left by a door in the back
+// wall; under falling ink a floating light bears nothing.
+const LEVEL_17 = {
+  name: 'The Map Room',
+  maps: true,
+  theme: {
+    library: true,
+    sky: ['#120f0b', '#47391f', '#1c160d'], far: '#3d3220', window: '#2b2316',
+    stone: '#332a1a', line: '#171208', mark: '#e0bd74',
+    ground: ['#5c4b2e', '#2a2214'], moss: '#6e5c34', mossTop: '#f0dca8',
+  },
+  heavy: true,
+  width: 9800,
+  height: 540,
+  spawn: { x: 80, y: 400 },
+  solids: [
+    [-40, 0, 40, 540],
+    [0, 440, 1080, 100],
+    [1080, 520, 300, 20],      // 1: the hollow under the first floor
+    [1380, 440, 20, 100],
+    [1660, 440, 1750, 100],
+    [3930, 440, 40, 100],      // 2: the post in the ink that the lock stands on
+    [4100, -600, 50, 1140],
+    [4150, 440, 570, 100],     // 3: his side, and theirs
+    [5000, 440, 600, 100],
+    [5600, -600, 50, 1140],
+    [5650, 440, 1250, 100],
+    [6900, 440, 1150, 100],    // 4: the folding stair
+    [7448, 220, 54, 10],       // the niche the third floor covers
+    [7620, 80, 430, 20],       // and the ledge over it all
+    [8010, 80, 40, 360],
+    [8850, -600, 50, 1140],
+    [8900, 440, 500, 100],     // 5: the hall of the great map
+    [9400, 405, 50, 135],
+    [9450, 370, 50, 170],
+    [9500, 335, 100, 205],
+    [9600, 300, 200, 240],     // the door's ledge
+    [9800, 0, 40, 540],
+  ],
+  ink: [[1400, 515, 260], [3410, 515, 690], [4720, 515, 280], [8050, 515, 800]],
+  drips: [[1400, -4000, 260, 515], [3410, -4000, 690, 515], [6900, -4000, 1950, 515]],
+  // Each floor: its hinge, how high it lies, how long it is, which side of the
+  // hinge it rests on, and the seal that folds it over.
+  leaves: [
+    { hx: 1400, y: 440, len: 280, dir: -1, seal: 0 },
+    { hx: 3410, y: 440, len: 560, dir: -1, seal: 1 },
+    { hx: 5000, y: 440, len: 280, dir: 1, seal: 3 },
+    { hx: 7450, y: 350, len: 220, dir: -1, seal: 7 },
+    { hx: 7740, y: 260, len: 220, dir: 1, seal: 8 },
+    { hx: 7300, y: 170, len: 220, dir: -1, seal: 9 },
+  ],
+  switches: [
+    [1000, 432, 60, 8],   // 0: the first floor's
+    [2740, 432, 80, 8],   // 1: the doorstep
+    [3920, 432, 60, 8],   // 2: the lock far over the ink
+    [4330, 432, 60, 8],   // 3: the floor across the Dividers' way
+    [4440, 432, 60, 8],   // 4, 5: the two locks of the third door
+    [4590, 432, 60, 8],
+    [4668, 432, 44, 8],   // 6: the map chest's
+    [7070, 432, 60, 8],   // 7 to 9: the stair's
+    [7976, 244, 28, 8],
+    [7448, 212, 54, 8],
+    [8740, 70, 20, 20],   // 10: the lamp out over the ink
+  ],
+  heavyPlates: [0, 2, 4, 5, 7, 9],
+  weightSeals: [1],
+  orbSeals: [8],
+  lampSeals: [10],
+  doors: [],
+  drawer: { seal: 6, fragment: 1, x: 4372, y: 326 },
+  passages: [
+    { x: 2780, y: 440, seals: [2], to: { x: 4215, y: 440 } },
+    { x: 4280, y: 440, seals: [4, 5], to: { x: 5720, y: 440 } },
+    { x: 7830, y: 80, seals: [10], to: { x: 8970, y: 440 } },
+  ],
+  dividers: [{ x: 5380, floor: 440, range: [4380, 5560] }],
+  gluttons: [{ from: 8150, to: 8750, carry: 80, bell: 18 }],
+  blades: [{ x: 6280, y: 224, length: 185, swing: 0.8, period: 2.2 }],
+  hazards: [[2160, 428, 48, 12], [6120, 428, 48, 12]],
+  flames: [{ x: 2460, y: 440, h: 130, period: 2.6, on: 1.2 }, { x: 6660, y: 440, h: 130, period: 2.4, on: 1.2 }],
+  inklings: [
+    { x: 1900, floor: 440, range: [1760, 2080] },
+    { x: 2330, floor: 440, range: [2250, 2420], hunt: [2200, 2440] },
+    { x: 5990, floor: 440, range: [5900, 6070], hunt: [5840, 6100] },
+    { x: 6480, floor: 440, range: [6380, 6600], hunt: [6180, 6630] },
+  ],
+  climb: { left: 6950, right: 8100, height: 230 }, // up the stair, where a long fall breaks him
+  cellar: { left: 1080, right: 1380, floor: 520, bottom: 600 },
+  sketches: [[760, 250], [1760, 240], [3050, 300], [4990, 290], [6350, 260], [6800, 300], [9000, 330]],
+  memory: {
+    rect: [9680, 268, 20, 24],
+    text: 'She drew herself on every map, so you would find her.',
+  },
+  fragments: {
+    spots: [[1150, 500], [4372, 346], [7740, 186]],
+    text: 'You showed her the way home on a map, and she drew a lamp in its window.',
+  },
+  signs: [
+    { x: 1240, y: 250, text: 'Where ink rains, your light bears no weight.' },
+    { x: 2790, y: 260, text: 'This step wants weight, not light.' },
+    { x: 4460, y: 190, text: 'It walks to a light that hangs.' },
+  ],
+};
+
 // Where the lamps stand: about two screens apart, so that one is never in sight
 // of the next, and none by an exit door, which saves by itself. A plain number
 // is a lamp on the road; a pair is one up high.
@@ -1286,14 +1490,16 @@ lengthen(LEVEL_7, 6500, 1300, {
   [LEVEL_10, [2780, 5100]],
   [LEVEL_11, [2100, 4100, 5850]],
   [LEVEL_12, [2400, 4960, 5920]], // the third stands before the Inkling: past it, nothing is saved
-  [LEVEL_13, [2200, 4040, 6460]],
+  [LEVEL_13, [2200, 3150, 6460]], // the second stands before the hidden stair, not past it
   [LEVEL_14, [1600, 3300, 4960, 6900]],
-  [LEVEL_15, [2260, 4180, 6600]],
+  [LEVEL_15, [2260, 3920, 6600]], // the second stands before the flame, not past it
+  [LEVEL_16, [2300, 4480, 6900]], // none along the two roads
+  [LEVEL_17, [2590, 4152, 5660, 6820, 8905]], // one at each room's door
 ].forEach(([data, lamps]) => {
   data.checkpoints = lamps.map((at) => (Array.isArray(at) ? { x: at[0], y: at[1] } : { x: at, y: 440 }));
 });
 
-const LEVELS = [LEVEL_1, LEVEL_2, LEVEL_3, LEVEL_4, LEVEL_5, LEVEL_6, LEVEL_7, LEVEL_8, LEVEL_9, LEVEL_10, LEVEL_11, LEVEL_12, LEVEL_13, LEVEL_14, LEVEL_15];
+const LEVELS = [LEVEL_1, LEVEL_2, LEVEL_3, LEVEL_4, LEVEL_5, LEVEL_6, LEVEL_7, LEVEL_8, LEVEL_9, LEVEL_10, LEVEL_11, LEVEL_12, LEVEL_13, LEVEL_14, LEVEL_15, LEVEL_16, LEVEL_17];
 
 // Levels come in chapters of ten, each with a numeral and, once written, a name.
 const NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
@@ -1319,7 +1525,7 @@ const level = {};
 function loadLevel(index, data = LEVELS[index]) {
   // Emptied first, so nothing of the level played before is ever left lying in this one.
   for (const key in level) delete level[key];
-  Object.assign(level, { theme: {}, hazards: [], mites: [], shades: [], moths: [], chimes: [], vents: [], magpies: [], flames: [], crumbles: [], hoppers: [], movers: [], blades: [], spiders: [], tides: [], floats: [], fish: [], ice: [], icicles: [], rams: [], crystals: [], lurkers: [], springs: [], presses: [], drawers: [], scales: [], flood: null, blanks: [], silverfish: [], dread: [], chase: null, dark: false, hiddenLamps: false, hidden: [], stillSeals: [], heavy: false, heavyPlates: [], weak: [], ink: [], inklings: [], shelves: [], pages: [], lampSeals: [], books: [], lostLight: null, testRoom: false, fragments: null, climb: null, cellar: null, deadlyFalls: false, relic: false }, data,
+  Object.assign(level, { theme: {}, hazards: [], mites: [], shades: [], moths: [], chimes: [], vents: [], magpies: [], flames: [], crumbles: [], hoppers: [], movers: [], blades: [], spiders: [], tides: [], floats: [], fish: [], ice: [], icicles: [], rams: [], crystals: [], lurkers: [], springs: [], presses: [], drawers: [], catalogue: null, dome: null, archive: false, thread: false, inkwells: false, wells: [], gluttons: [], catches: {}, bridge: null, drips: [], footprints: [], maps: false, leaves: [], dividers: [], passages: [], weightSeals: [], orbSeals: [], drawer: null, sketches: [], scales: [], flood: null, blanks: [], silverfish: [], dread: [], chase: null, dark: false, hiddenLamps: false, hidden: [], stillSeals: [], heavy: false, heavyPlates: [], weak: [], ink: [], inklings: [], shelves: [], pages: [], lampSeals: [], books: [], lostLight: null, testRoom: false, fragments: null, climb: null, lookout: null, cellar: null, deadlyFalls: false, relic: false }, data,
     { index, solids: [...data.solids] }); // doors add to solids, so copy it
 }
 loadLevel(0);

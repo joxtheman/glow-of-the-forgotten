@@ -34,6 +34,8 @@ const player = {
     library.reset();
     enemies.reset();
     objects.resetChimes();
+    inkwells.reset();
+    maps.reset();
   },
 
   // Start the current level from its beginning.
@@ -78,6 +80,13 @@ const player = {
       input.consumeJump(); // don't remember presses made while broken
       this.dead = Math.max(0, this.dead - dt);
       if (!this.dead) this.respawn();
+      return;
+    }
+
+    // On a floor that is folding over, it is the floor that moves.
+    if (maps.riding) {
+      input.consumeJump();
+      this.vx = this.vy = 0;
       return;
     }
 
@@ -183,7 +192,7 @@ const player = {
 
     // A resting orb is a step: solid only when you come down onto it.
     for (const step of [orb, heavy]) {
-      if (dy <= 0 || step.state !== 'resting') continue;
+      if (dy <= 0 || step.state !== 'resting' || step.noBear) continue; // see thread.js
       if (step === orb && ink.under(orb)) continue; // the ink has hold of it
       const top = step.y - step.r;
       if (this.x < step.x + step.r && this.x + this.w > step.x - step.r &&

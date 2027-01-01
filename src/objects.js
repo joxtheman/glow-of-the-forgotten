@@ -391,14 +391,16 @@ const objects = {
       const held = !b.iron && resting && vault.has('shield') && Math.hypot(orb.x - b.bx, orb.y - b.by) < BLADE_R + orb.r;
       if (held && !b.held) this.stops++;
       b.held = held;
-      if (!held) {
+      // (One caught on something else is only a weight too: see inkwells.js.)
+      const still = held || b.snagged;
+      if (!still) {
         b.t += STEP;
         this.placeBlade(b);
       }
       const nx = Math.max(player.x, Math.min(b.bx, player.x + player.w));
       const ny = Math.max(player.y - BLADE_HOOD, Math.min(b.by, player.y + player.h));
       // A held blade is only a weight: it takes a swing to cut.
-      if (!held && !player.dead && Math.hypot(b.bx - nx, b.by - ny) < BLADE_R - 2) player.hurt();
+      if (!still && !player.dead && Math.hypot(b.bx - nx, b.by - ny) < BLADE_R - 2) player.hurt();
     }
   },
 
@@ -749,6 +751,7 @@ const objects = {
   // Where a fragment is now. One a magpie holds hangs from its beak, wherever
   // it flies, until it has been made to drop it; only then can it be taken.
   fragmentAt(i) {
+    if (maps.shut(i)) return { x: level.fragments.spots[i][0], y: level.fragments.spots[i][1], free: false };
     if (orb.cargo === i) return { x: orb.x, y: orb.y, free: true };
     const [x, y] = level.fragments.spots[i];
     const held = level.fragments.held;
@@ -912,13 +915,16 @@ const objects = {
 
   update() {
     this.switches.forEach((s, i) => {
-      const weighed = heavy.state === 'resting' && touches(heavy, ...s.rect);
-      s.pressed = level.lampSeals.includes(i) // a reading lamp stays lit
+      const weighed = heavy.state === 'resting' && !maps.rides(heavy) && touches(heavy, ...s.rect);
+      const mapped = maps.press(i, s.rect, weighed);
+      s.pressed = mapped !== undefined && !level.lampSeals.includes(i) ? mapped
+        : level.catches[i] !== undefined ? !!this.blades[level.catches[i]]?.held
+        : level.lampSeals.includes(i) // a reading lamp stays lit
         ? library.lampLit(i, orb.state === 'resting' && touches(orb, ...s.rect))
         : s.still
         ? enemies.mites.some((m) => m.dazed > 0 && rectsOverlap([m.x, m.y, MITE_W, MITE_H], s.rect))
         : level.heavyPlates.includes(i) ? weighed
-        : weighed || playerOverlaps(s.rect) || (orb.state === 'resting' && touches(orb, ...s.rect));
+        : weighed || playerOverlaps(s.rect) || (orb.state === 'resting' && touches(orb, ...s.rect)) || waking.weighs(i);
     });
     for (const door of this.doors) this.moveDoor(door);
     this.updateTraps();

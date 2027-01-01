@@ -719,7 +719,7 @@ const waking = (() => {
       // Lines that share a sign are one sentence. They wait while she is there.
       const signs = level.signs.filter((sign) => sign.x === hint);
       // It waits while you stand and listen to her; walk on and it is there.
-      const listening = word && !word.done && player.x + player.w / 2 < 160;
+      const listening = word && !word.done && (player.x + player.w / 2 < 160 || (spot().seat && word.age > 0));
       const seen = hintAlpha * (listening ? 1 - presence() : 1);
       if (signs.length && seen > 0) {
         plate(c, [signs.map((sign) => t((menu.touch && sign.touch) || sign.text)).join(' ')], hint + 90, Math.max(...signs.map((sign) => sign.y)) + 6, seen, false, true);
@@ -1097,6 +1097,12 @@ const waking = (() => {
     9: { x: 862, y: 440, line: 'It\'s only waiting for a lamp.', write: 1.2, stay: 10, near: true, faces: 1 },
     // In the binding room she is at the first press with an armful of pages.
     11: { x: 1722, y: 440, line: 'So it won\'t come apart.', write: 0.4, binds: true },
+    // In the catalogue she weighs the first plate with a book, hides a note in
+    // the drawer that slides out, and takes the book away again.
+    12: { x: 760, y: 440, line: 'Act surprised, Glim.', drawers: true },
+    // At the sluice of the dome she is too light to hold it. She sets her stool
+    // down by the way in and asks him to keep it for her.
+    13: { x: 3405, y: 440, line: 'Save my seat, Glim.', seat: true },
   };
   // Where her feet are, this long after she appears: up and over toward the
   // chime, down, and up again.
@@ -1152,11 +1158,13 @@ const waking = (() => {
     if (!word || word.done || titleTime !== null) return;
     const her = spot(), waits = her?.counts && word.age > 0; // she outstays the door
     if (!owed() && !waits) { word.done = true; return; }
-    if ((her.presses || her.counts || her.near || her.binds) && word.age === 0 && Math.abs(player.x - her.x) > (her.binds ? 420 : 260)) return;
+    if ((her.presses || her.counts || her.near || her.binds || her.seat) && word.age === 0 && Math.abs(player.x - her.x) > (her.binds ? 420 : her.seat ? 330 : 260)) return;
     if (word.age === 0) sound.bell(0);
     word.age += STEP;
     if (her.burns) burn();
     if (her.binds) { atPress(); return; }
+    if (her.drawers) { atDrawer(); return; }
+    if (her.seat) { atSluice(); return; }
     if (her.rings && !word.rung && word.age >= her.rings) {
       word.rung = true;
       const chime = objects.chimes[0];
@@ -1221,6 +1229,8 @@ const waking = (() => {
       girl(c, her.x, her.y + 16, seen, time, 1);
       c.restore();
     } else if (her.binds) herAtPress(c, her, seen, time);
+    else if (her.drawers) herAtDrawer(c, her, seen, time);
+    else if (her.seat) herAtSluice(c, her, seen, time);
     else if (her.presses) {
       girl(c, her.x, her.y, seen, time, 1);
       c.save(); // her arm, up to the ice
@@ -1236,7 +1246,8 @@ const waking = (() => {
     }
     if (her.counts) counted(c, her, seen);
     const text = t(her.line);
-    const from = her.burns ? (word.burnt ? word.burnt + 0.35 : Infinity) : her.write;
+    const from = her.burns ? (word.burnt ? word.burnt + 0.35 : Infinity)
+      : her.drawers || her.seat ? (word.stage === 'say' ? word.since + 0.2 : Infinity) : her.write;
     const written = ease((word.age - from) / 1.1);
     if (written <= 0) return;
     c.save();
@@ -1245,7 +1256,7 @@ const waking = (() => {
     c.textAlign = 'left';
     c.textBaseline = 'alphabetic';
     // On the stair the words stand to her other side, clear of the chime.
-    const wide = c.measureText(text).width, x = her.x - wide / 2 + (her.rides ? 140 : her.binds ? -64 : 6), y = her.y - (her.rides ? 62 : her.presses ? 150 : her.binds ? 98 : 92);
+    const wide = c.measureText(text).width, x = her.x - wide / 2 + (her.rides ? 140 : her.binds ? -64 : 6), y = her.y - (her.rides ? 62 : her.presses || her.drawers || her.seat ? 150 : her.binds ? 98 : 92);
     c.beginPath();
     c.rect(x - 8, y - 40, (wide + 18) * written, 58);
     c.clip();
@@ -1256,9 +1267,9 @@ const waking = (() => {
     c.restore();
   }
 
-  // Her handwriting. Segoe Script draws ć and č wrongly, so words that have
+  // Her handwriting. Segoe Script draws ć, č and đ wrongly, so words that have
   // one are written in Segoe Print.
-  const handwriting = (text, size) => (/[čćČĆ]/.test(text)
+  const handwriting = (text, size) => (/[čćđČĆĐ]/.test(text)
     ? `italic ${size - 2}px "Segoe Print", "Bradley Hand", cursive`
     : `italic ${size}px "Segoe Script", "Bradley Hand", "Snell Roundhand", cursive`);
 
@@ -2286,6 +2297,183 @@ const waking = (() => {
     });
   }
 
+  // ---------- Level 13: the card catalogue ----------
+  const hall = () => !!level.catalogue && !level.relic && !level.testRoom;
+  const cataloguing = () => hall() && !read && gate.state === 'open' && !gate.quiet;
+  const HURRY = 540; // come this close and she snatches her book back
+  const PLATE_BOOK = { x: 624, y: 434 }, IN_ARMS = { x: 710, y: 425 }; // under her chin
+
+  // Book to the plate, up to the drawer with her note, down, and the book away.
+  // Then her words, and she stays until they have been seen.
+  function atDrawer() {
+    if (word.leaving !== null) {
+      if ((word.leaving += STEP) > 1.4) word.done = true;
+      return;
+    }
+    const her = spot(), held = word.age - (word.since ?? 0);
+    const close = !player.dead && player.x + player.w / 2 > HURRY;
+    const to = (stage) => { word.stage = stage; word.since = word.age; };
+    if (!word.stage) to(close ? 'say' : 'carry');
+    else if (word.stage === 'carry') {
+      if (close) to('say');
+      else if (held > 0.8) to('tuck');
+    } else if (word.stage === 'tuck' || word.stage === 'back') {
+      if (close) { // snapped shut before it can be used
+        const d = deep.drawers[0];
+        Object.assign(d, { k: 0, unfold: 0 });
+        d.rect[0] = d.x + d.w;
+        d.rect[2] = 0;
+        setSolid(d.rect, false);
+        sound.play('rattle');
+        to('take');
+      } else if (word.stage === 'tuck' && held > 1.9) to('back');
+      else if (word.stage === 'back' && held > 0.5) to('take');
+    } else if (word.stage === 'take') {
+      if (held > 0.4) to('say');
+    } else {
+      word.tucked = true;
+      const inView = !player.dead && cameraX() < her.x - 200 && cameraX() + view.width > her.x + 70;
+      if (inView && held > 1.3) word.seen = (word.seen ?? 0) + STEP; // written out by then
+      if (word.seen > 3.5) word.leaving = 0;
+    }
+  }
+
+  function herAtDrawer(c, her, seen, time) {
+    const held = word.age - (word.since ?? 0), stage = word.stage;
+    let x = her.x, y = her.y, faces = -1, book = IN_ARMS, note = null;
+    if (stage === 'carry') {
+      const k = ease((held - 0.15) / 0.6);
+      x = 712;
+      book = { x: mix(664, PLATE_BOOK.x, k), y: mix(IN_ARMS.y, PLATE_BOOK.y, k) };
+    } else if (stage === 'tuck') {
+      const up = ease((held - 0.3) / 0.5), into = ease((held - 1.1) / 0.6);
+      x = mix(712, 752, up);
+      y = mix(440, 374, up);
+      faces = 1;
+      book = PLATE_BOOK;
+      if (into < 1) note = { x: mix(x + 20, 806, into), y: mix(y - 42, 334, into) };
+    } else if (stage === 'back') {
+      const down = ease(held / 0.5);
+      x = mix(752, her.x, down);
+      y = mix(374, her.y, down);
+      book = PLATE_BOOK;
+    } else if (stage === 'take') {
+      const k = ease(held / 0.35);
+      book = { x: mix(PLATE_BOOK.x, IN_ARMS.x, k), y: mix(PLATE_BOOK.y, IN_ARMS.y, k) };
+    }
+    girl(c, x, y, seen, time, faces);
+    c.save();
+    c.globalAlpha = seen;
+    const hand = note || (book !== PLATE_BOOK ? { x: book.x + 40, y: book.y - 8 } : null);
+    if (hand) {
+      path(c, `M ${x + faces * 4} ${y - 38} Q ${(x + hand.x) / 2} ${y - 34} ${hand.x} ${hand.y}`, null, '#e6f3fd', 3);
+      disc(c, hand.x, hand.y, 2.4, '#e6f3fd');
+    }
+    catalogue.book(c, book.x, book.y);
+    if (note) path(c, `M ${note.x - 8} ${note.y - 6} L ${note.x + 8} ${note.y - 6} L ${note.x + 8} ${note.y + 6} L ${note.x - 8} ${note.y + 6} Z M ${note.x - 8} ${note.y - 6} L ${note.x} ${note.y + 1} L ${note.x + 8} ${note.y - 6}`, '#f1e6c6', '#7a6844', 1);
+    c.restore();
+  }
+
+  // The wall answers the light; at the door it opens.
+  function browse() {
+    if (!hall()) return;
+    catalogue.update();
+    if (!cataloguing()) return;
+    for (const [at, name] of [[0.4, 'rattle'], [0.9, 'page'], [1.7, 'page'], [2.5, 'page'], [7.4, 'rattle']]) {
+      if (gate.openFor >= at && gate.openFor - STEP < at) sound.play(name);
+    }
+  }
+
+  // ---------- Level 14: the reading dome ----------
+  const filling = () => dome.here() && !read && gate.state === 'open' && !gate.quiet;
+  const ASIDE = 3448, BY_THE_WAY = 3478; // off the plate, and by her stool
+  const GONE_BY = 3452; // past here, she has no time to show him
+
+  // She jumps on the sluice and it does not move, looks from his ember to the
+  // plate, carries her stool to the way in and sets it down. Then her words, and
+  // she stays until they have been seen.
+  function atSluice() {
+    if (word.leaving !== null) {
+      if ((word.leaving += STEP) > 1.4) word.done = true;
+      return;
+    }
+    const her = spot(), held = word.age - (word.since ?? 0);
+    const past = !player.dead && player.x + player.w / 2 > GONE_BY;
+    const weighed = !!objects.switches[0]?.pressed;
+    const to = (stage) => { word.stage = stage; word.since = word.age; word.looked ||= stage === 'look'; };
+    const hurry = () => { dome.place(); to('say'); };
+    if (!word.stage) { if (past) hurry(); else to('jump'); }
+    else if (word.stage === 'jump' || word.stage === 'look') {
+      if (past) hurry();
+      else if (word.stage === 'jump' && held > 1.8) to(weighed ? 'walk' : 'look');
+      else if (word.stage === 'look' && (held > 2.6 || weighed)) to('walk');
+    } else if (word.stage === 'walk') {
+      if (past) hurry();
+      else if (held > 0.9) { dome.place(); to('set'); }
+    } else if (word.stage === 'set') {
+      if (held > 0.4) to('say');
+    } else {
+      const inView = !player.dead && cameraX() < her.x - 140 && cameraX() + view.width > her.x + 100;
+      if (inView && held > 1.3) word.seen = (word.seen ?? 0) + STEP; // written out by then
+      if (word.seen > 3.5 || (!inView && held > 2.5)) word.leaving = 0;
+    }
+  }
+
+  function herAtSluice(c, her, seen, time) {
+    const held = word.age - (word.since ?? 0), stage = word.stage;
+    const toHim = (x) => (player.x + player.w / 2 < x ? -1 : 1);
+    let x = BY_THE_WAY, y = her.y, faces = toHim(x);
+    if (stage === 'jump') {
+      x = her.x;
+      y = her.y - Math.abs(Math.sin((held * Math.PI) / 0.6)) * 34;
+      faces = -1;
+    } else if (stage === 'look') {
+      x = mix(her.x, ASIDE, ease(held / 0.4));
+      faces = toHim(x);
+    } else if (stage === 'walk') {
+      x = mix(word.looked ? ASIDE : her.x, BY_THE_WAY, ease(held / 0.9));
+      faces = 1;
+    } else if (stage === 'set') faces = 1;
+    girl(c, x, y, seen, time, faces);
+    c.save();
+    c.globalAlpha = seen;
+    if (stage === 'jump') {
+      // Each landing: a puff, and a plate that has not given at all.
+      const land = (held % 0.6) / 0.6;
+      if (held > 0.6 && land < 0.4) {
+        for (const side of [-1, 1]) path(c, `M ${x + side * (20 + land * 20)} 436 L ${x + side * (30 + land * 26)} 430`, null, `rgba(216, 241, 255, ${1 - land / 0.4})`, 2);
+      }
+    } else if (stage === 'look') {
+      // From her eyes to his ember, and from the ember to where it should go.
+      const ember = heavy.state === 'held' ? orb.hand() : { x: heavy.x, y: heavy.y };
+      c.setLineDash([3, 7]);
+      c.globalAlpha = seen * clamp((held - 0.4) / 0.4);
+      path(c, `M ${x + faces * 8} ${y - 44} L ${ember.x} ${ember.y}`, null, 'rgba(216, 241, 255, 0.9)', 2);
+      c.setLineDash([]);
+      glow(c, ember.x, ember.y, 30, '255, 170, 90', 0.55 * seen * clamp((held - 0.7) / 0.4));
+      const shown = clamp((held - 1.1) / 0.8);
+      for (let i = 1; i <= 9; i++) {
+        const k = i / 10;
+        if (k > shown) break;
+        c.globalAlpha = seen * (0.9 - 0.3 * Math.sin(time * 6 - i));
+        disc(c, mix(ember.x, her.x, k), mix(ember.y, her.y - 8, k) - Math.sin(k * Math.PI) * 62, 2.8, '#ffb36b');
+      }
+    } else if (stage === 'walk') {
+      path(c, `M ${x + faces * 4} ${y - 38} Q ${x + 12} ${y - 30} ${x + 18} ${y - 26}`, null, '#e6f3fd', 3);
+      c.translate(x + 22, y - 12);
+      c.scale(0.9, 0.9);
+      dome.stool(c, 0, 0);
+    }
+    c.restore();
+  }
+
+  // At the door the seats fill: a page turns, and a bell as they look up.
+  function gathering() {
+    if (!filling()) return;
+    if (gate.openFor >= 0.4 && gate.openFor - STEP < 0.4) sound.play('page');
+    if (gate.openFor >= 2.6 && gate.openFor - STEP < 2.6) sound.bell(2);
+  }
+
   // ---------- Level 12: the binding room ----------
   // She slips her loose pages under a press and pulls them out neat, so that
   // they will not come apart. Four sewing frames wait for light, the last of
@@ -2644,6 +2832,9 @@ const waking = (() => {
     // How brightly the thread round his wrist is answering her spool.
     thread: () => (binding() ? spool.lit : 0),
 
+    // The lamps along the harbour that have caught.
+    street: () => (!harbor() ? [] : LAMPS.map(([x, y], i) => ({ x: x + 14, y: y - 72, lit: ease(lamps[i] ?? 0) })).filter((l) => l.lit > 0.05)),
+
     // The mine's lamps that are burning, and whether any is.
     lamps: () => (!mine() ? [] : MINERS.map(([x, y, face], i) => ({ x: x + face * 13, y: y - 65, lit: burning(i) })).filter((m) => m.lit)),
     lamplit: () => mine() && lampsFor() > 0.3,
@@ -2660,10 +2851,13 @@ const waking = (() => {
 
     // Behind the stone itself: what is cast on the far wall, or stands there.
     beyond(c, camera, up, time) {
-      if (!collapse() && !clocktower()) return;
+      if (!collapse() && !clocktower() && !hall() && !dome.here() && !archive.here()) return;
       c.save();
       c.translate(-camera, up);
-      if (clocktower()) tower(c, time);
+      if (archive.here()) archive.wall(c, camera);
+      else if (dome.here()) dome.wall(c, camera, up, filling() ? gate.openFor : null);
+      else if (hall()) catalogue.wall(c, camera, up, cataloguing() ? gate.openFor : null);
+      else if (clocktower()) tower(c, time);
       else {
         street(c, time);
         if (pair.alpha > 0) shadows(c);
@@ -2680,7 +2874,7 @@ const waking = (() => {
     load() {
       active = here();
       word = WORDS[level.index] ? { age: 0, leaving: null, rung: false, done: false } : null;
-      read = level.index >= 1 && level.index <= 11 && objects.doorOpened(level.index);
+      read = level.index >= 1 && level.index <= 15 && objects.doorOpened(level.index);
       boats = BOATS.map(() => (read ? 9 : null));
       lamps = LAMPS.map(() => (read ? 1 : 0));
       herBoat = read ? 9 : 0;
@@ -2697,6 +2891,9 @@ const waking = (() => {
       shelved = SHELVES.map(() => (read ? 1 : 0));
       spool = { spin: 0, lit: 0, turned: false };
       tugged = false;
+      catalogue.reset();
+      dome.reset(read);
+      archive.reset(read);
       lids = EYES.map(() => 0);
       pair = { at: -1, shown: 0, alpha: 0, step: 0, x: 0 };
       pipes = PIPES.map(() => (read ? 0.6 : 0));
@@ -2736,11 +2933,16 @@ const waking = (() => {
 
     // How long after its door opens the road takes to finish waking. The way
     // out stays shut until then; it cannot be hurried.
-    get lasts() { return opened() ? END : relighting() || ringingBack() || windowing() || firing() ? WAKES : kindling() || stitching() ? 9 : 0; },
+    get lasts() { return opened() ? END : relighting() || ringingBack() || windowing() || firing() ? WAKES : kindling() || stitching() || cataloguing() || filling() ? 9 : inkwells.lasts || maps.lasts || archive.lasts; },
+
+    // Her book, lying on the catalogue's first plate.
+    weighs: (i) => i === 0 && hall() && !!word && !word.done && (word.stage === 'tuck' || word.stage === 'back'),
+    // The first drawer holds no note until she has put one there.
+    noteHidden: (d) => d.plate === 0 && hall() && !!word && !word.done && !word.tucked,
 
     // Where the view goes during the glide; null leaves it with the hero.
     camera(mine) {
-      if (!touring()) return null;
+      if (!touring()) return maps.camera(mine) ?? inkwells.camera(mine) ?? archive.camera(mine);
       const t = gate.openFor, far = level.width - view.width;
       const ahead = Math.max(0, Math.min(far, origin().x - radius() - view.width * 0.3));
       if (t < SET_OUT) return mine;
@@ -2766,6 +2968,9 @@ const waking = (() => {
       delve();
       study();
       bind();
+      browse();
+      gathering();
+      archive.update(STEP);
       if (level.index && !level.relic && !level.testRoom && !player.dead) steer();
       if (reading() && !player.dead) listen();
       if (!active || player.dead) return;
@@ -2839,6 +3044,8 @@ const waking = (() => {
       if (harbor()) afloat(c, time);
       if (stacks()) { inkStirs(c); herBook(c, time); whyBackwards(c, time); }
       if (binding()) bindingOver(c, time);
+      archive.over(c, time);
+      if (cataloguing()) catalogue.cards(c, gate.openFor, time);
       if (!level.dark) firstWord(c, time); // in the dark she is drawn above it
       if (level.index && !level.testRoom) hints(c);
       if (reading()) {

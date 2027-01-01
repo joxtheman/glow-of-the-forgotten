@@ -12,6 +12,8 @@ const SHRINES = [
     story: '“Throw it farther,” said the small voice. “Some words are lying just out of your reach.”' },
   { level: 13, x: 4580, y: -540, power: 'weight', title: 'Meteor',
     story: 'Grief is heavy, and so is love. Let it fall, and nothing that shuts you out will hold.' },
+  { level: 15, x: 4230, y: 100, power: 'shield', title: 'Shield Light',
+    story: 'You held your lamp between the little ones and anything sharp.' },
 ];
 const SHRINE_BOWL = 118;  // how high over its foot the orb hangs
 const SHRINE_DRAW = 1.5;  // seconds it takes to take the orb up
