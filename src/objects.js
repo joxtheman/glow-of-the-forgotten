@@ -250,9 +250,15 @@ const objects = {
       }
     }
     if (this.wall) {
-      if (this.wall.wait > 0) this.wall.wait -= STEP;
-      else this.wall.x = Math.min(level.chase.stop, this.wall.x + level.chase.speed * STEP);
-      if (!player.dead && player.x < this.wall.x) player.hurt();
+      // An open door ends the collapse: opened here and now, the stone falls to
+      // dust and stays down; in a level already cleared it never starts.
+      if (gate.state === 'open') {
+        this.wall.fell = this.wall.wait > 0 ? 1 : Math.min(1, (this.wall.fell || 0) + STEP / 1.4);
+      } else {
+        if (this.wall.wait > 0) this.wall.wait -= STEP;
+        else this.wall.x = Math.min(level.chase.stop, this.wall.x + level.chase.speed * STEP);
+        if (!player.dead && player.x < this.wall.x) player.hurt();
+      }
     }
   },
 

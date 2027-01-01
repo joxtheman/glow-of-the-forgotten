@@ -1747,8 +1747,102 @@ const waking = (() => {
     });
   }
 
+  // ---------- Level 8: the collapse ----------
+  // Nobody can stop here, so nothing waits to be lit and nobody speaks. On
+  // three quiet stretches of floor the hero's shadow falls on the wall with a
+  // smaller one holding its hand. At the door the fallen street stands again.
+  const STRETCHES = [[300, 940], [1950, 2380], [5930, 6340]]; // no pit, spring or ram
+  const HIS = new Path2D('M -6 -96 Q 26 -96 28 -68 Q 30 -50 16 -44 L 22 -20 L 16 -18 L 14 0 L 5 0 L 2 -16 L -4 -16 L -7 0 L -16 0 L -16 -18 L -30 -16 Q -20 -30 -20 -44 Q -32 -56 -26 -72 L -44 -84 Q -22 -96 -6 -96 Z');
+  const STAFF = new Path2D('M -18 -46 L -34 -104 Q -36 -116 -48 -112 L -48 -104');
+  const LAMP = new Path2D('M -56 -104 L -40 -104 L -42 -86 L -54 -86 Z');
+  const HERS = new Path2D('M 0 -62 a 10 10 0 1 1 0.1 0 Z M -9 -58 Q -20 -44 -18 -30 L -9 -40 L -16 -6 L -6 -8 L -8 0 L -2 0 L 0 -8 L 2 0 L 8 0 L 6 -8 L 15 -6 L 7 -44 L 5 -53 Z');
+  let told = [], pair = { at: -1, shown: 0, alpha: 0, step: 0, x: 0 }, rose = [];
+
+  const collapse = () => level.index === 7 && !level.relic && !level.testRoom;
+  // How far each house has risen, the one by the door first.
+  const risen = (n) => (read || (gate.state === 'open' && gate.quiet) ? 1
+    : gate.state === 'open' ? clamp((gate.openFor - 0.3 - n * 0.4) / 1.1) : 0);
+
+  function flee() {
+    if (!collapse()) return;
+    for (let n = 0; n < 9; n++) {
+      if (risen(n) > 0 && !rose[n] && !read && !gate.quiet) sound.bell(n);
+      rose[n] = risen(n) > 0;
+    }
+    const mid = player.x + player.w / 2, moved = Math.abs(player.x - pair.x) > 0.3;
+    pair.x = player.x;
+    if (moved) pair.step += STEP * 11;
+    const here = STRETCHES.findIndex(([a, b]) => mid > a && mid < b);
+    const may = !read && !objects.revisit && gate.state !== 'open' && !player.dead;
+    if (may && moved && here >= 0 && pair.at < 0 && !told[here]) { pair.at = here; pair.shown = 0; }
+    if (pair.at >= 0) pair.shown += STEP;
+    const on = may && pair.at >= 0 && here === pair.at && pair.shown < 3.2;
+    pair.alpha = clamp(pair.alpha + (on ? STEP * 2.5 : -STEP * 1.4));
+    if (pair.at >= 0 && !on && pair.alpha === 0) { told[pair.at] = true; pair.at = -1; }
+  }
+
+  function shadows(c) {
+    const { alpha, step } = pair;
+    const x = player.x + player.w / 2 - 128, floor = player.y + player.h;
+    c.save();
+    glow(c, x + 14, floor - 62, 150, '255, 170, 90', 0.42 * alpha); // light on the wall to cast them on
+    c.globalAlpha = 0.62 * alpha;
+    c.fillStyle = c.strokeStyle = '#170a0e';
+    c.save();
+    c.translate(x, floor - Math.abs(Math.sin(step)) * 3);
+    c.fill(HIS);
+    c.fill(LAMP);
+    c.lineWidth = 5;
+    c.lineCap = 'round';
+    c.stroke(STAFF);
+    c.restore();
+    c.translate(x + 60, floor - Math.abs(Math.sin(step + 1.4)) * 5);
+    c.fill(HERS);
+    c.lineWidth = 4;
+    c.beginPath(); // the held hands
+    c.moveTo(-40, -36);
+    c.quadraticCurveTo(-22, -20, -7, -38);
+    c.stroke();
+    c.restore();
+  }
+
+  // The street standing up again, from the door back, its windows lighting.
+  function street(c, time) {
+    for (let n = 0; n < 9; n++) {
+      const k = risen(n);
+      if (k <= 0) continue;
+      const x = gate.x - 130 - n * 150, up = 1 - Math.pow(1 - k, 3);
+      const w = 104 + noise(n) * 30, top = 540 - (210 + noise(n + 3) * 100) * up;
+      c.save();
+      path(c, `M ${x - w / 2} 540 L ${x - w / 2} ${top} L ${x} ${top - 46} L ${x + w / 2} ${top} L ${x + w / 2} 540`, '#6b3f36', '#2a1618', 2);
+      for (let row = 0; row < 3; row++) {
+        for (const side of [-1, 1]) {
+          const wx = x + side * w * 0.22, wy = top + 26 + row * 52, lit = clamp((k - 0.6 - row * 0.1) / 0.2);
+          if (lit > 0) glow(c, wx, wy + 12, 30, '255, 196, 110', 0.5 * lit);
+          path(c, `M ${wx - 9} ${wy + 26} L ${wx - 9} ${wy + 8} Q ${wx - 9} ${wy - 1} ${wx} ${wy - 1} Q ${wx + 9} ${wy - 1} ${wx + 9} ${wy + 8} L ${wx + 9} ${wy + 26} Z`,
+            lit > 0.4 ? '#ffd489' : '#2e1a1e', null);
+        }
+      }
+      if (k < 1) for (let i = 0; i < 8; i++) { // dust where it rises
+        const p = (time * 1.4 + noise(i + n)) % 1;
+        disc(c, x - w / 2 + noise(i * 7 + n) * w, top + 10 - p * 30, 3 + p * 5, `rgba(230, 190, 150, ${(1 - p) * (1 - k)})`);
+      }
+      c.restore();
+    }
+  }
+
   return {
     girl, // the chapter openings remember her too
+
+    // Behind the stone itself: what is cast on the far wall, or stands there.
+    beyond(c, camera, up, time) {
+      if (!collapse()) return;
+      c.save();
+      c.translate(-camera, up);
+      street(c, time);
+      if (pair.alpha > 0) shadows(c);
+      c.restore();
+    },
     // Bare signs keep quiet while she is there: one voice at a time.
     signsShown: () => 1 - presence(),
     get orbless() { return orbless; },
@@ -1759,12 +1853,15 @@ const waking = (() => {
     load() {
       active = here();
       word = WORDS[level.index] ? { age: 0, leaving: null, rung: false, done: false } : null;
-      read = level.index >= 1 && level.index <= 6 && objects.doorOpened(level.index);
+      read = level.index >= 1 && level.index <= 7 && objects.doorOpened(level.index);
       boats = BOATS.map(() => (read ? 9 : null));
       lamps = LAMPS.map(() => (read ? 1 : 0));
       herBoat = read ? 9 : 0;
       carved = CARVINGS.map(() => (read ? 9 : null));
       summer = handprint = read ? 1 : 0;
+      told = [];
+      rose = [];
+      pair = { at: -1, shown: 0, alpha: 0, step: 0, x: 0 };
       pipes = PIPES.map(() => (read ? 0.6 : 0));
       drawn = [];
       sung = [];
@@ -1827,6 +1924,7 @@ const waking = (() => {
       forge();
       sail();
       carve();
+      flee();
       if (level.index && !level.relic && !level.testRoom && !player.dead) steer();
       if (reading() && !player.dead) listen();
       if (!active || player.dead) return;

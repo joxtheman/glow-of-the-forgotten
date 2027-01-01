@@ -327,12 +327,16 @@ function drawDark(camera, up, time) {
 // The falling city behind the hero: a wall of dust and tumbling blocks.
 function drawCollapse(camera, up, time) {
   const edge = objects.wall.x - camera;
-  if (edge < -60) { // still out of sight: a warning at the edge of the screen
+  const fell = objects.wall.fell || 0;
+  if (fell >= 1) return;
+  if (edge < -60) {
+    if (fell) return; // still out of sight: a warning at the edge of the screen
     ctx.fillStyle = 'rgba(255, 110, 70, ' + (0.12 + 0.08 * Math.sin(time * 8)) + ')';
     ctx.fillRect(0, view.top, 14, view.height);
     return;
   }
   ctx.save();
+  ctx.globalAlpha = 1 - fell;
   const dust = ctx.createLinearGradient(edge - 120, 0, edge + 36, 0);
   dust.addColorStop(0, 'rgba(24, 12, 12, 0.97)');
   dust.addColorStop(0.75, 'rgba(70, 36, 28, 0.9)');
@@ -343,7 +347,7 @@ function drawCollapse(camera, up, time) {
     const y = view.top + ((time * (160 + (i % 5) * 45) + i * 97) % (view.height + 60)) - 30;
     const x = edge - 8 - (i * 41) % 110 + Math.sin(time * 3 + i) * 6, size = 9 + (i % 4) * 6;
     ctx.save();
-    ctx.translate(x, y);
+    ctx.translate(x, y + fell * fell * 320); // the blocks drop as it settles
     ctx.rotate(time * (i % 2 ? 2 : -2) + i);
     ctx.fillStyle = i % 3 ? '#4a302c' : '#7a5042';
     ctx.strokeStyle = '#111a2e';

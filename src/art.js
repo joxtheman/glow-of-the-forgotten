@@ -1078,6 +1078,7 @@ const art = (() => {
       }
       ctx.fillStyle = 'rgba(13, 18, 38, 0.38)'; // haze pushes the scenery back
       ctx.fillRect(0, view.top, view.width, view.height);
+      waking.beyond(ctx, camera, up, time);
       const depth = ctx.createLinearGradient(0, 415 + up, 0, H + up);
       depth.addColorStop(0, 'rgba(4, 6, 14, 0)');
       depth.addColorStop(1, 'rgba(4, 6, 14, 0.92)');
