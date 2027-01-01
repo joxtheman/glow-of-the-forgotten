@@ -746,12 +746,12 @@ const LEVEL_9 = {
   signs: [
     { x: 40, y: 300, text: 'The old clockwork still turns.' },
     { x: 40, y: 325, text: 'Step on, and ride.' },
-    { x: 1190, y: 250, text: 'A blade breaks your orb. Throw between swings.' },
+    { x: 1190, y: 250, text: 'A blade breaks your orb. One day your light will hold it. Until then, throw between swings.' },
     { x: 1860, y: 150, text: 'Something waits above.' },
     { x: 3540, y: 200, text: 'The light holds the door. The rest is up to you.' },
     { x: 3960, y: 220, text: 'The lift waits for no one.' },
     { x: 5060, y: 220, text: 'One light, two needs.' },
-    { x: 5060, y: 245, text: 'This blade heeds no light, and breaks your orb.' },
+    { x: 5060, y: 245, text: 'Red iron breaks your orb. No light will ever stop it.' },
     { x: 5770, y: 190, text: 'A high road, for a light that lingers.' },
   ],
 };

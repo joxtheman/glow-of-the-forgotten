@@ -1089,6 +1089,9 @@ const waking = (() => {
     // In the gallery she is far down the road, her hand to a pane of ice, and
     // waits until the hero gets there.
     6: { x: 6818, y: 440, line: 'Don\'t melt it yet.', write: 2.2, stay: 10, presses: true },
+    // By the clocktower door she counts the bells on her fingers, and stays to
+    // see whether the open door brings seven.
+    8: { x: 8110, y: 300, line: 'Is it seven yet?', write: 3.9, counts: true },
   };
   // Where her feet are, this long after she appears: up and over toward the
   // chime, down, and up again.
@@ -1142,9 +1145,9 @@ const waking = (() => {
   function meet() {
     holdBridge();
     if (!word || word.done || titleTime !== null) return;
-    if (!owed()) { word.done = true; return; }
-    const her = spot();
-    if (her.presses && word.age === 0 && Math.abs(player.x - her.x) > 260) return;
+    const her = spot(), waits = her?.counts && word.age > 0; // she outstays the door
+    if (!owed() && !waits) { word.done = true; return; }
+    if ((her.presses || her.counts) && word.age === 0 && Math.abs(player.x - her.x) > 260) return;
     if (word.age === 0) sound.bell(0);
     word.age += STEP;
     if (her.burns) burn();
@@ -1164,7 +1167,7 @@ const waking = (() => {
     const near = Math.abs(player.x + player.w / 2 - her.x) < 70;
     const touched = orb.state !== 'held' && Math.hypot(orb.x - her.x, orb.y - (her.y - 35)) < 45;
     // In the foundry she stays for her tune: nothing sends her off before it.
-    const done = her.burns ? word.burnt && word.age > word.burnt + 4.4 : word.age > her.stay || (word.age > (her.presses ? 6 : her.sits ? 4.5 : 2.8) && (near || touched));
+    const done = her.counts ? gate.state === 'open' && gate.openFor > 4.5 : her.burns ? word.burnt && word.age > word.burnt + 4.4 : word.age > her.stay || (word.age > (her.presses ? 6 : her.sits ? 4.5 : 2.8) && (near || touched));
     if (done) word.leaving = 0;
   }
 
@@ -1224,12 +1227,13 @@ const waking = (() => {
       glow(c, sx, sy, 16, '190, 230, 255', 0.9);
       disc(c, sx, sy, 2.6, '#f4fbff');
     }
+    if (her.counts) counted(c, her, seen);
     const text = t(her.line);
     const written = ease((word.age - (her.burns ? (word.burnt ? word.burnt + 0.35 : Infinity) : her.write)) / 1.1);
     if (written <= 0) return;
     c.save();
     c.globalAlpha = seen;
-    c.font = 'italic 27px "Segoe Script", "Bradley Hand", "Snell Roundhand", cursive';
+    c.font = handwriting(text, 27);
     c.textAlign = 'left';
     c.textBaseline = 'alphabetic';
     // On the stair the words stand to her other side, clear of the chime.
@@ -1241,6 +1245,26 @@ const waking = (() => {
     c.shadowBlur = 10 * view.scale;
     c.fillStyle = '#d8f1ff';
     c.fillText(text, x, y);
+    c.restore();
+  }
+
+  // Her handwriting. Segoe Script draws ć and č wrongly, so words that have
+  // one are written in Segoe Print.
+  const handwriting = (text, size) => (/[čćČĆ]/.test(text)
+    ? `italic ${size - 2}px "Segoe Print", "Bradley Hand", cursive`
+    : `italic ${size}px "Segoe Script", "Bradley Hand", "Snell Roundhand", cursive`);
+
+  function counted(c, her, seen) {
+    c.save();
+    c.font = handwriting(['four', 'five', 'six'].map(t).join(), 20);
+    c.textAlign = 'center';
+    c.fillStyle = '#d8f1ff';
+    c.shadowColor = 'rgba(120, 205, 255, 0.95)';
+    c.shadowBlur = 10 * view.scale;
+    ['four', 'five', 'six'].forEach((number, i) => {
+      c.globalAlpha = seen * clamp((word.age - 0.6 - i * 0.9) / 0.4) * (1 - clamp((word.age - 3.6) / 0.5));
+      c.fillText(t(number), her.x - 52 + i * 52, her.y - 88 - i * 12);
+    });
     c.restore();
   }
 
@@ -1831,16 +1855,124 @@ const waking = (() => {
     }
   }
 
+  // ---------- Level 9: the clocktower ----------
+  // Every clock stopped one minute before seven. A light rested under one winds
+  // it: the gears turn and the thin hand climbs toward twelve, shakes there and
+  // falls back. At the door every gear in the tower turns, and no bell rings.
+  const CLOCKS = [[440, 270], [5680, 240], [8150, 102]];
+  // The gears of the door: how far back from it, how high, how large.
+  const GEARS = [[150, 190, 74], [290, 300, 46], [420, 130, 58], [610, 270, 92], [830, 170, 50], [990, 330, 66], [1150, 200, 84]];
+  const FACE = 62;
+  let clocks = [];
+
+  const clocktower = () => level.index === 8 && !level.relic && !level.testRoom;
+  const turned = () => read || (gate.state === 'open' && gate.quiet);
+
+  function wind() {
+    if (!clocktower()) return;
+    CLOCKS.forEach(([x, y], i) => {
+      const k = clocks[i];
+      const beside = orb.state === 'resting' && Math.abs(orb.x - x) < 130 && orb.y > y - 120 && orb.y < y + 210;
+      const lit = beside || gate.state === 'open' || read;
+      if (lit) {
+        k.on = true;
+        k.run += STEP;
+      }
+      if (turned()) k.warm = 1;
+      else if (k.on) k.warm = clamp(k.warm + STEP * 1.6);
+    });
+  }
+
+  function gear(c, x, y, r, angle, colour) {
+    const teeth = Math.max(8, Math.round(r / 4));
+    c.save();
+    c.translate(x, y);
+    c.rotate(angle);
+    c.beginPath();
+    for (let i = 0; i < teeth * 4; i++) {
+      const a = (i / (teeth * 4)) * Math.PI * 2, d = i % 4 < 2 ? r : r - Math.min(9, r * 0.2);
+      c.lineTo(Math.cos(a) * d, Math.sin(a) * d);
+    }
+    c.closePath();
+    c.fillStyle = colour;
+    c.fill();
+    c.strokeStyle = '#17121c';
+    c.lineWidth = 2;
+    c.stroke();
+    disc(c, 0, 0, r * 0.52, '#2a2436');
+    c.fillStyle = colour;
+    for (let i = 0; i < 3; i++) {
+      c.rotate(Math.PI / 3);
+      c.fillRect(-r * 0.55, -2.5, r * 1.1, 5);
+    }
+    disc(c, 0, 0, r * 0.16, colour);
+    c.restore();
+  }
+
+  // turns: how far round the dial, from twelve.
+  function clockHand(c, turns, length, width, colour) {
+    const a = turns * Math.PI * 2 - Math.PI / 2;
+    path(c, `M ${-Math.cos(a) * length * 0.18} ${-Math.sin(a) * length * 0.18} L ${Math.cos(a) * length} ${Math.sin(a) * length}`, null, colour, width);
+  }
+
+  function clockFace(c, [x, y], k, time) {
+    c.save();
+    c.translate(x, y);
+    if (!k.on) glow(c, 0, 0, FACE * 2.1, '255, 178, 100', 0.5 * (Math.max(0, Math.sin(time * 4.2)) ** 3 + 0.25));
+    if (k.warm) glow(c, 0, 0, FACE * 2.4, '255, 206, 120', 0.45 * k.warm);
+    const awake = k.warm > 0.5, metal = awake ? '#c99a4c' : '#5f536a';
+    gear(c, -FACE * 0.94, FACE * 0.6, FACE * 0.5, k.run * 1.4, metal);
+    gear(c, FACE * 0.98, -FACE * 0.44, FACE * 0.38, -k.run * 1.9, metal);
+    disc(c, 0, 0, FACE + 7, '#6e5a3c');
+    disc(c, 0, 0, FACE, awake ? '#f6e4bd' : '#9b93a8');
+    for (let i = 0; i < 12; i++) {
+      c.save();
+      c.rotate((i / 12) * Math.PI * 2);
+      c.fillStyle = '#2a2232';
+      c.fillRect(-1.5, -FACE + 5, 3, i === 7 ? 15 : 9);
+      c.restore();
+    }
+    clockHand(c, (6 + 59 / 60) / 12, FACE * 0.52, 6, '#1c1626');
+    clockHand(c, 59 / 60, FACE * 0.8, 4, '#1c1626');
+    if (k.warm) { // climbing, shaking at the top, falling back
+      const p = (k.run * 0.36) % 1;
+      const at = p < 0.75 ? 0.8 + 0.188 * (p / 0.75) : p < 0.9 ? 0.988 + Math.sin(time * 40) * 0.006 : 0.988 - 0.188 * ((p - 0.9) / 0.1);
+      clockHand(c, at, FACE * 0.84, 2, '#c0392b');
+    }
+    disc(c, 0, 0, 5, '#6e5a3c');
+    c.restore();
+  }
+
+  function tower(c, time) {
+    GEARS.forEach(([back, y, r], i) => {
+      const k = turned() ? 1 : gate.state === 'open' ? clamp((gate.openFor - 0.3 - i * 0.35) / 0.8) : 0;
+      if (!k) return;
+      c.save();
+      c.globalAlpha = k;
+      glow(c, gate.x - back, y, r * 1.9, '255, 200, 110', 0.28);
+      gear(c, gate.x - back, y, r, (i % 2 ? -1 : 1) * Math.floor(time * 2) * (6 / r), '#a67e42');
+      c.restore();
+    });
+    const l = carried();
+    CLOCKS.forEach((at, i) => {
+      clockFace(c, at, clocks[i], time);
+      if (l && !clocks[i].on) heartbeat(c, at[0], at[1], l, 1, time);
+    });
+  }
+
   return {
     girl, // the chapter openings remember her too
 
     // Behind the stone itself: what is cast on the far wall, or stands there.
     beyond(c, camera, up, time) {
-      if (!collapse()) return;
+      if (!collapse() && !clocktower()) return;
       c.save();
       c.translate(-camera, up);
-      street(c, time);
-      if (pair.alpha > 0) shadows(c);
+      if (clocktower()) tower(c, time);
+      else {
+        street(c, time);
+        if (pair.alpha > 0) shadows(c);
+      }
       c.restore();
     },
     // Bare signs keep quiet while she is there: one voice at a time.
@@ -1853,7 +1985,7 @@ const waking = (() => {
     load() {
       active = here();
       word = WORDS[level.index] ? { age: 0, leaving: null, rung: false, done: false } : null;
-      read = level.index >= 1 && level.index <= 7 && objects.doorOpened(level.index);
+      read = level.index >= 1 && level.index <= 8 && objects.doorOpened(level.index);
       boats = BOATS.map(() => (read ? 9 : null));
       lamps = LAMPS.map(() => (read ? 1 : 0));
       herBoat = read ? 9 : 0;
@@ -1861,6 +1993,7 @@ const waking = (() => {
       summer = handprint = read ? 1 : 0;
       told = [];
       rose = [];
+      clocks = CLOCKS.map(() => ({ run: 0, warm: 0, on: false }));
       pair = { at: -1, shown: 0, alpha: 0, step: 0, x: 0 };
       pipes = PIPES.map(() => (read ? 0.6 : 0));
       drawn = [];
@@ -1925,6 +2058,7 @@ const waking = (() => {
       sail();
       carve();
       flee();
+      wind();
       if (level.index && !level.relic && !level.testRoom && !player.dead) steer();
       if (reading() && !player.dead) listen();
       if (!active || player.dead) return;
