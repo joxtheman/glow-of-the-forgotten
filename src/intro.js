@@ -409,6 +409,29 @@ const intro = (() => {
       stars(c, 60, time, 0.6);
       moon(c, 812, 88, 32);
       hills(c, 372, '#232c5c', 2);
+      // The sea, far off, climbing behind the farthest roofs once the ground shakes.
+      {
+        const rise = ease((since - 1.4) / 4.6), level = mix(360, 258, rise);
+        const edge = (x) => level + Math.sin(x * 0.018 + time * 1.1) * 2.5 + Math.sin(x * 0.047 - time * 1.7) * 1.5;
+        const line = () => { c.beginPath(); c.moveTo(0, edge(0)); for (let x = 16; x <= W + 16; x += 16) c.lineTo(x, edge(x)); };
+        line();
+        c.lineTo(W, 440);
+        c.lineTo(0, 440);
+        const water = c.createLinearGradient(0, level, 0, level + 110);
+        water.addColorStop(0, '#1e3562');
+        water.addColorStop(1, '#0c1634');
+        c.fillStyle = water;
+        c.fill();
+        line();
+        c.strokeStyle = 'rgba(170, 205, 255, 0.24)';
+        c.lineWidth = 1.2;
+        c.stroke();
+        for (let i = 0; i < 34; i++) { // the moon on it
+          const x = 812 + (rnd(i + 70) - 0.5) * (30 + i * 5), y = level + 5 + i * 2.4;
+          c.fillStyle = `rgba(200, 222, 255, ${0.22 * Math.max(0, Math.sin(time * 2 + i * 2.3)) * rise})`;
+          c.fillRect(x, y, 5 + rnd(i) * 9, 1.4);
+        }
+      }
       const warm = (x) => clamp((front + 15 - x) / 200);
       farCity(c, 372, '#1c2450', 5, (x) => warm(x) * 0.55);
       houses(c, 390, 118, '#222a58', 3, warm, 74);
