@@ -1531,13 +1531,19 @@ const waking = (() => {
   const harbor = () => level.index === 5 && !level.relic && !level.testRoom;
   const landing = () => harbor() && !read && gate.state === 'open' && !gate.quiet;
 
+  // How long after the door opens a lamp catches: the one by the door first.
+  const catches = (i) => 0.4 + (LAMPS.length - 1 - i) * 0.35;
+
   function sail() {
     if (!harbor()) return;
     const whole = read || (gate.state === 'open' && gate.quiet);
     // Hers stays on the water once set down, long after she has gone.
     if (herBoat > 0 || (word && !word.done && word.age > 1.2)) herBoat += STEP;
     BOATS.forEach(([x, y], i) => {
+      // One left dark takes light with the lamp nearest it, and sails.
+      const near = LAMPS.reduce((best, [lx], n) => (Math.abs(lx - x) < Math.abs(LAMPS[best][0] - x) ? n : best), 0);
       if (boats[i] !== null) boats[i] += STEP;
+      else if (whole || (landing() && gate.openFor > catches(near))) boats[i] = whole ? 9 : 0;
       else if (orb.state === 'resting' && Math.hypot(orb.x - x, orb.y - (y - 10)) < lightRadius()) {
         boats[i] = 0;
         sound.play('kindle');
@@ -1545,7 +1551,7 @@ const waking = (() => {
     });
     LAMPS.forEach((_, i) => {
       const rank = LAMPS.length - 1 - i; // the one by the door comes first
-      const lit = whole || (landing() && gate.openFor > 0.4 + rank * 0.35);
+      const lit = whole || (landing() && gate.openFor > catches(i));
       if (lit && !whole && !lamps[i]) sound.bell(rank);
       lamps[i] = clamp((lamps[i] ?? 0) + (lit ? STEP * 2 : -STEP * 2));
     });
