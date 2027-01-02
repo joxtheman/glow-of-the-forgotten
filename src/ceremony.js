@@ -2,7 +2,8 @@
 // own home, which they no longer know. The ten runes light its ten lamps, and
 // what the lamps forge on the workbench flies into the second seat of the relic
 // circle. That happens once. After it the house stays, to be walked into:
-// Level 10 lies to its left, Level 11 to its right.
+// Level 10 lies to its left, Level 11 to its right. Leaving Level 20 it is
+// entered again, and the second chapter's runes forge the Memory Orb.
 
 // The second relic: a living coal. Molten at the heart, crusted over with black
 // rock that cracks to show it, wrapped in flame and throwing sparks.
@@ -119,6 +120,50 @@ function drawEmberOrb(c, x, y, r, time, even = false, quiet = false) {
   c.restore();
 }
 
+// The third relic: violet glass with old moments drifting in it, and rings going
+// out from it the way a sound comes back.
+function drawMemoryOrb(c, x, y, r, time) {
+  const disc = (px, py, radius, fill) => {
+    c.fillStyle = fill;
+    c.beginPath();
+    c.arc(px, py, radius, 0, Math.PI * 2);
+    c.fill();
+  };
+  c.save();
+  const halo = c.createRadialGradient(x, y, 0, x, y, r * 3.1);
+  halo.addColorStop(0, 'rgba(184, 140, 255, 0.6)');
+  halo.addColorStop(0.45, 'rgba(130, 90, 230, 0.2)');
+  halo.addColorStop(1, 'rgba(90, 60, 180, 0)');
+  disc(x, y, r * 3.1, halo);
+  for (let i = 0; i < 2; i++) {
+    const p = (time * 0.4 + i / 2) % 1;
+    c.strokeStyle = `rgba(205, 175, 255, ${0.5 * (1 - p)})`;
+    c.lineWidth = Math.max(0.6, r * 0.06);
+    c.beginPath();
+    c.arc(x, y, r * (1.05 + p * 1.2), 0, Math.PI * 2);
+    c.stroke();
+  }
+  const glass = c.createRadialGradient(x - r * 0.35, y - r * 0.4, 0, x, y, r);
+  for (const [at, colour] of [[0, '#ffffff'], [0.22, '#e2d0ff'], [0.55, '#9a6ce8'], [0.85, '#4d2a96'], [1, '#24124e']]) {
+    glass.addColorStop(at, colour);
+  }
+  disc(x, y, r, glass);
+  c.strokeStyle = 'rgba(245, 238, 255, 0.75)'; // what turns inside it
+  c.lineWidth = Math.max(0.6, r * 0.09);
+  c.lineCap = 'round';
+  for (let i = 0; i < 3; i++) {
+    const a = time * 0.9 + i * 2.1;
+    c.beginPath();
+    c.arc(x + Math.cos(a) * r * 0.22, y + Math.sin(a) * r * 0.22, r * (0.28 + i * 0.16), a, a + 2.6);
+    c.stroke();
+  }
+  for (let i = 0; i < 5; i++) {
+    const a = i * 1.7 - time * (0.5 + i * 0.07);
+    disc(x + Math.cos(a) * r * 0.62, y + Math.sin(a * 1.3) * r * 0.55, Math.max(0.5, r * 0.06), 'rgba(255, 246, 220, 0.9)');
+  }
+  c.restore();
+}
+
 // The hero exactly as in the levels, for the scenes told outside them: feet at
 // (x, feet), an orb in the hand. The player is lent out for one drawing.
 function drawFigure(c, x, feet, { time = 0, scale = 1, turn = 0, facing = 1, vx = 0, vy = 0, grounded = true, held = 'heavy', drop = 0, fine = 0 } = {}) {
@@ -156,8 +201,14 @@ const ceremony = (() => {
   const HEAVY_STORY = '“Some memories are heavy,” said the voice. “Carry this one gently.”';
   const $ = (id) => document.getElementById(id);
 
-  let had = false;
-  try { had = !!JSON.parse(localStorage.getItem(SAVE))?.two; } catch {}
+  const MEMORY_STORY = '“Some memories only wake when someone asks,” said the voice.';
+  let had = false, had3 = false; // the Ember Orb, and the Memory Orb
+  try {
+    const saved = JSON.parse(localStorage.getItem(SAVE));
+    had = !!saved?.two;
+    had3 = !!saved?.three;
+  } catch {}
+  let chapter = 0; // which set of lamps hangs: 0 for the first chapter, 1 for the second
 
   let keeping = false; // whether this visit earns the relic
   let phase = null, since = 0, time = 0, last = 0, done = null, heard = 0;
@@ -239,12 +290,54 @@ const ceremony = (() => {
     },
   ];
 
+  // The second chapter's ten, from the drowned library.
+  const LIBRARY = [
+    (c) => draw(c, 'M -14 17 L -14 -17 L 14 -17 L 14 17 Z M -14 -5 L 14 -5 M -14 6 L 14 6 M -8 -17 L -8 -5 M -2 -15 L -2 -5 M 5 -5 L 7 6 M -6 6 L -6 17', '#8a5c40', ink),
+    (c) => {
+      draw(c, 'M -13 -15 L 13 -15 L 13 16 L -13 16 Z', '#7a3440', ink);
+      draw(c, 'M -8 -15 L -8 16 M -13 -8 L -8 -4 M -13 2 L -8 6 M -13 11 L -8 15', null, '#f3e6c4', 1.5);
+    },
+    (c) => {
+      draw(c, 'M -17 2 L 17 2 L 17 16 L -17 16 Z M -4 9 L 4 9', '#8a6a3c', ink);
+      draw(c, 'M -11 2 L -11 -14 L 11 -14 L 11 2 Z M -6 -8 L 6 -8 M -6 -3 L 3 -3', '#f6efda', ink, 1.5);
+    },
+    (c) => {
+      draw(c, 'M -16 6 Q -16 -17 0 -17 Q 16 -17 16 6 Z M 0 -17 L 0 -22', '#9fc4d8', ink);
+      draw(c, 'M -18 10 q 6 -5 12 0 t 12 0 t 12 0 M -18 16 q 6 -5 12 0 t 12 0 t 12 0', null, '#3a6ab0', 2.4);
+    },
+    (c) => {
+      draw(c, 'M -10 -2 L -10 -10 Q -10 -19 0 -19 Q 10 -19 10 -10 L 10 -2', null, ink, 4);
+      draw(c, 'M -13 -3 L 13 -3 L 13 16 L -13 16 Z', '#c99a4c', ink);
+      draw(c, 'M 0 3 L 0 10', null, ink, 3);
+    },
+    (c) => {
+      draw(c, 'M -11 -4 L -13 16 L 13 16 L 11 -4 L 5 -9 L 5 -14 L -5 -14 L -5 -9 Z', '#2a2050', ink);
+      draw(c, 'M -8 3 L 8 3 L 9 12 L -9 12 Z', '#58c88a', null);
+    },
+    (c) => {
+      draw(c, 'M -17 -13 L -6 -17 L 6 -12 L 17 -16 L 17 12 L 6 16 L -6 11 L -17 15 Z', '#e8d8a8', ink);
+      draw(c, 'M -6 -17 L -6 11 M 6 -12 L 6 16', null, 'rgba(90, 70, 40, 0.5)', 1.2);
+      draw(c, 'M -12 6 Q -2 -8 4 2 T 13 -6', null, '#b8463a', 2);
+    },
+    (c) => {
+      draw(c, 'M -13 -13 L 13 -13 L 13 14 L -13 14 Z', '#dcc794', ink);
+      draw(c, 'M -5 8 L -5 -7 L 2 -7 Q 8 -7 8 -3 Q 8 1 2 1 L -5 1 M 2 1 L 7 8', null, ink, 3);
+    },
+    (c) => draw(c, 'M 0 -18 L 5 -6 L 17 -5 L 8 4 L 11 16 L 0 9 L -11 16 L -8 4 L -17 -5 L -5 -6 Z', '#ffe2a0', ink),
+    (c) => {
+      draw(c, 'M -8 13 Q -16 2 -10 -9 L -6 -13 L 6 -13 L 10 -9 Q 16 2 8 13 Z', 'rgba(255, 214, 140, 0.85)', ink);
+      draw(c, 'M -10 13 L 10 13 L 10 18 L -10 18 Z M -6 -18 L 6 -18 L 6 -13 L -6 -13 Z', '#8a6a3c', ink);
+      draw(c, 'M 0 8 Q -6 2 0 -7 Q 6 2 0 8 Z', '#ff9a3c', null);
+    },
+  ];
+
   // There is one house, and its ten lamps show the chapter behind the hero: a
-  // set of pictures for each chapter that has its ceremony (so far only the
-  // first), with that chapter's runes. Each set also leaves its light in one of
-  // the glasses on the shelf, which stays when the lamps change.
-  const SETS = [PICTURES];
-  const chapter = 0; // the set that hangs; it moves on with the next ceremony
+  // set of pictures for each chapter that has its ceremony, with that chapter's
+  // runes. Each set also leaves its light in one of the glasses on the shelf,
+  // which stays when the lamps change.
+  const SETS = [PICTURES, LIBRARY];
+  // What the lamps forge, in whichever chapter it is.
+  const made = (c, x, y, r) => (chapter ? drawMemoryOrb(c, x, y, r, time) : drawEmberOrb(c, x, y, r, time));
 
   // Where lamp i hangs: ten in an arc over the room, swaying a little.
   function lampAt(i) {
@@ -497,7 +590,8 @@ const ceremony = (() => {
     const shake = at('forge') ? ease((since - 2.5) / 2.5) * 3 : at('birth') ? 4 * clamp(1 - since) : 0;
     c.translate(Math.sin(time * 61) * shake, Math.cos(time * 47) * shake);
     walls(c);
-    belongings(c, (n) => (n < chapter ? 1 : n === chapter && at('birth') ? ease((since - 2.6) / 0.7) : 0));
+    // (The first chapter goes straight on to the seats; the second stays on here.)
+    belongings(c, (n) => (n < chapter || (n === chapter && at('ask')) ? 1 : n === chapter && at('birth') ? ease((since - 2.6) / 0.7) : 0));
 
     // Each lamp waits in the dark for its rune.
     const leaves = (i) => i * 0.38;
@@ -533,7 +627,7 @@ const ceremony = (() => {
         }
       }
       const heat = ease((since - 1.8) / 3.2);
-      if (heat > 0) drawEmberOrb(c, MID, BENCH_ORB, mix(8, 32, heat), time);
+      if (heat > 0) made(c, MID, BENCH_ORB, mix(8, 32, heat));
       lightOrb(c, ...between(hand, cradle, ease(since / 0.9)), 1 - ease((since - 2.2) / 2));
     }
 
@@ -542,11 +636,11 @@ const ceremony = (() => {
       const y = mix(BENCH_ORB, 265, rise) + Math.sin(time * 1.6) * 5;
       for (let i = 0; i < 14; i++) { // rays from the newborn thing
         const a = (i / 14) * Math.PI * 2 + time * 0.2;
-        c.fillStyle = `rgba(255, 190, 110, ${0.08 * rise})`;
+        c.fillStyle = chapter ? `rgba(190, 160, 255, ${0.08 * rise})` : `rgba(255, 190, 110, ${0.08 * rise})`;
         path(c, [[MID, y], [MID + Math.cos(a - 0.05) * 330, y + Math.sin(a - 0.05) * 330], [MID + Math.cos(a + 0.05) * 330, y + Math.sin(a + 0.05) * 330]]);
         c.fill();
       }
-      drawEmberOrb(c, MID, y, mix(32, 36, rise), time);
+      made(c, MID, y, mix(32, 36, rise));
       if (since > 0.4 && since < 1.5) lightOrb(c, ...between(cradle, hand, ease((since - 0.4) / 1.1)));
       // And a little of the chapter's light goes to keep on the shelf.
       const u = ease((since - 1.6) / 1.2);
@@ -560,21 +654,67 @@ const ceremony = (() => {
       }
     }
 
+    if (at('ask')) asking(c, x, hand);
+
     dust(c);
     corners(c, left, right);
     c.restore();
 
-    if (at('enter')) words(c, t('Ten memories have found their way home.'), 500, 24, '#ffe3a3', Math.min((since - 0.8) * 1.5, (4.4 - since) * 2), true);
-    if (at('wait')) words(c, t('The old house remembers them.'), 505, 22, '#ffe3c0', since * 1.5, true);
+    if (at('ask')) words(c, t('The thread on his wrist lights, and ties the two orbs, once.'), 505, 20, '#cfe8ff', Math.min((since - 0.4) * 1.4, (3.9 - since) * 2), true);
+    if (at('enter')) words(c, t(chapter ? 'Ten more memories have found their way home.' : 'Ten memories have found their way home.'), 500, 24, '#ffe3a3', Math.min((since - 0.8) * 1.5, (4.4 - since) * 2), true);
+    if (at('wait')) words(c, t(chapter ? 'The old house remembers them too.' : 'The old house remembers them.'), 505, 22, '#ffe3c0', since * 1.5, true);
     if (at('birth')) {
-      words(c, t('The Ember Orb'), 478, 34, '#ffc98a', (since - 1.4) * 1.5);
-      words(c, t(HEAVY_STORY), 515, 19, '#f4ead2', (since - 2.4) * 1.2, true);
+      words(c, t(chapter ? 'The Memory Orb' : 'The Ember Orb'), 478, 34, chapter ? '#d5bcff' : '#ffc98a', (since - 1.4) * 1.5);
+      words(c, t(chapter ? MEMORY_STORY : HEAVY_STORY), 515, 19, '#f4ead2', (since - 2.4) * 1.2, true);
     }
     const flash = at('forge') ? clamp((since - 5.3) * 2) : at('birth') ? clamp(1 - since / 0.9) : 0;
     if (flash > 0) box(c, -700, -500, W + 1400, H + 1000, `rgba(255, 236, 205, ${flash})`);
   }
 
-  // The relic circle: the new orb flies to its seat beside the first.
+  // Chapter two's own moment: the blue thread lights and ties the two orbs,
+  // once, and Iri writes him the first question of all.
+  function asking(c, x, hand) {
+    const y = 265 + Math.sin(time * 1.6) * 5;
+    made(c, MID, y, 36);
+    const ember = [x + 92, FLOOR - 92 + Math.sin(time * 2.1) * 4];
+    drawEmberOrb(c, ...ember, 9, time, true, true);
+    const drawn = ease((since - 0.5) / 1.6), fade = 1 - ease((since - 3.6) / 1.2);
+    if (drawn > 0 && fade > 0) {
+      // From his wrist to the light in his hand, and on round the ember.
+      const wrist = [hand[0] - 9, hand[1] + 2];
+      const way = [[wrist, [wrist[0] - 4, wrist[1] - 34], hand], [hand, [hand[0] + 40, hand[1] - 70], ember], [ember, [hand[0] + 30, hand[1] + 44], wrist]];
+      c.save();
+      c.globalAlpha = fade;
+      c.lineCap = 'round';
+      c.shadowColor = 'rgba(90, 180, 255, 0.95)';
+      c.shadowBlur = 14;
+      c.strokeStyle = '#a9dcff';
+      c.lineWidth = 2.2;
+      way.forEach(([a, bend, b], i) => {
+        const k = clamp(drawn * 3 - i);
+        if (k <= 0) return;
+        const q = (v) => [0, 1].map((n) => mix(mix(a[n], bend[n], v), mix(bend[n], b[n], v), v));
+        c.beginPath();
+        c.moveTo(...a);
+        for (let s = 1; s <= 16; s++) c.lineTo(...q((k * s) / 16));
+        c.stroke();
+      });
+      c.restore();
+    }
+    // Then her, by the little bed, writing it.
+    const shown = ease((since - 3.6) / 0.8);
+    if (shown > 0) {
+      c.save();
+      c.translate(652, FLOOR);
+      c.scale(1.3, 1.3);
+      waking.girl(c, 0, 0, shown, time, -1);
+      c.restore();
+      glow(c, MID, 376, 220, '12, 10, 30', 0.75 * shown);
+      inkwells.write(c, t('Do you remember what I like?'), MID, 386, ease((since - 4.3) / 1.8), '#e4f5ff', 'rgba(120, 205, 255, 0.95)');
+    }
+  }
+
+  // The relic circle: the new orb flies to its seat beside the others.
   function seating(c) {
     const night = c.createRadialGradient(MID, 270, 40, MID, 270, 560);
     night.addColorStop(0, '#182447');
@@ -603,7 +743,8 @@ const ceremony = (() => {
     for (let i = 0; i < ORB_SLOTS; i++) {
       const [x, y] = seat(i);
       disc(c, x, y, 30, 'rgba(14, 18, 36, 0.96)');
-      c.strokeStyle = i === 0 ? orbColour('body') : i === 1 && landed ? '#ff9a50' : 'rgba(130, 160, 205, 0.55)';
+      c.strokeStyle = i === 0 ? orbColour('body') : i === 1 && (landed || chapter) ? '#ff9a50'
+        : i === 2 && chapter && landed ? '#b88cff' : 'rgba(130, 160, 205, 0.55)';
       c.lineWidth = 2.5;
       c.beginPath();
       c.arc(x, y, 30, 0, Math.PI * 2);
@@ -615,22 +756,24 @@ const ceremony = (() => {
     disc(c, ax, ay, 15, orbColour('body'));
     disc(c, ax - 4, ay - 4, 6, orbColour('shine'));
 
-    const [bx, by] = seat(1);
+    if (chapter) drawEmberOrb(c, ...seat(1), 16, time); // it is there already
+    const [bx, by] = seat(1 + chapter);
     const flown = ease((since - 0.9) / 1.7);
     const where = (k) => [mix(MID, bx, k) - Math.sin(k * Math.PI) * 170, mix(cy - 130, by, k) + Math.sin(k * Math.PI) * 40];
     if (!landed) {
       for (let i = 10; i > 0 && flown > 0; i--) { // its tail of fire
         const [px, py] = where(clamp(flown - i * 0.022));
-        disc(c, px, py, 16 - i, `rgba(255, ${120 + i * 6}, 50, ${0.45 - i * 0.04})`);
+        disc(c, px, py, 16 - i, chapter ? `rgba(${150 + i * 6}, 110, 255, ${0.45 - i * 0.04})`
+          : `rgba(255, ${120 + i * 6}, 50, ${0.45 - i * 0.04})`);
       }
       const [px, py] = where(flown);
-      drawEmberOrb(c, px, py, mix(30, 16, flown), time);
+      made(c, px, py, mix(30, 16, flown));
     } else {
       const after = since - 2.6;
       for (const [delay, reach] of [[0, 130], [0.18, 90]]) {
         const k = clamp((after - delay) / 0.8);
         if (k > 0 && k < 1) {
-          c.strokeStyle = `rgba(255, 190, 120, ${1 - k})`;
+          c.strokeStyle = chapter ? `rgba(200, 165, 255, ${1 - k})` : `rgba(255, 190, 120, ${1 - k})`;
           c.lineWidth = 4 * (1 - k) + 1;
           c.beginPath();
           c.arc(bx, by, 30 + reach * k, 0, Math.PI * 2);
@@ -639,11 +782,11 @@ const ceremony = (() => {
       }
       for (let i = 0; i < 24; i++) {
         const k = clamp(after / 1.1), a = i * 2.4;
-        if (k < 1) disc(c, bx + Math.cos(a) * k * (50 + (i % 5) * 18), by + Math.sin(a) * k * (50 + (i % 5) * 18), 2.5 * (1 - k), '#ffce90');
+        if (k < 1) disc(c, bx + Math.cos(a) * k * (50 + (i % 5) * 18), by + Math.sin(a) * k * (50 + (i % 5) * 18), 2.5 * (1 - k), chapter ? '#d5bcff' : '#ffce90');
       }
-      drawEmberOrb(c, bx, by, 16 + 7 * clamp(1 - after * 2), time);
-      words(c, t('The Ember Orb'), 488, 28, '#ffc98a', after * 2);
-      words(c, t('It takes its place beside your orb.'), 517, 18, '#cfe0ff', after * 1.5 - 0.4, true);
+      made(c, bx, by, 16 + 7 * clamp(1 - after * 2));
+      words(c, t(chapter ? 'The Memory Orb' : 'The Ember Orb'), 488, 28, chapter ? '#d5bcff' : '#ffc98a', after * 2);
+      words(c, t(chapter ? 'It takes its place beside the others, and waits.' : 'It takes its place beside your orb.'), 517, 18, '#cfe0ff', after * 1.5 - 0.4, true);
     }
   }
 
@@ -654,11 +797,12 @@ const ceremony = (() => {
   // is on screen.
   function backdrop(c, seconds, left, right, top) {
     time = seconds;
+    chapter = had3 ? 1 : 0;
     walls(c);
     belongings(c, (n) => (n <= chapter ? 1 : 0));
     lamps(c, () => 1);
     for (let i = 0; i < 10; i++) setRune(c, i);
-    drawEmberOrb(c, MID, BENCH_ORB + Math.sin(time * 1.6) * 3, 32, time);
+    made(c, MID, BENCH_ORB + Math.sin(time * 1.6) * 3, 32);
     dust(c);
     corners(c, left, right);
     // On a phone the lamps sit close under the top: the name goes aside.
@@ -677,12 +821,13 @@ const ceremony = (() => {
     const button = $('ceremony-go');
     button.hidden = true;
     button.textContent = t(name === 'ready' ? 'Enter the room' : name === 'wait' ? 'Set down your light' : 'Continue');
-    button.className = ['wait', 'birth', 'seat'].includes(name) ? 'low' : ''; // clear of the words
+    button.className = ['wait', 'birth', 'ask', 'seat'].includes(name) ? 'low' : ''; // clear of the words
     $('ceremony-skip').textContent = t('Skip');
     $('ceremony-skip').hidden = true; // no skipping, for now
     if (name === 'enter') sound.play('hall');
     if (name === 'forge') sound.play('forge');
     if (name === 'birth') sound.play('birth');
+    if (name === 'ask') sound.play('shimmer');
   }
 
   // Each phase moves on by itself, or waits for the player.
@@ -692,12 +837,16 @@ const ceremony = (() => {
       while (heard < 10 && since > heard * 0.38 + 0.8) sound.play('rune' + heard++);
       if (since > 5.5) enter('wait');
     } else if (phase === 'forge' && since > 5.8) enter('birth');
+    else if (phase === 'ask' && since > 4.3 && !heard) {
+      heard = 1;
+      sound.play('page');
+    }
     else if (phase === 'seat' && since > 2.6 && !heard) {
       heard = 1;
       sound.play('seated');
     }
     const ready = phase === 'ready' || (phase === 'wait' && since > 0.4) ||
-      (phase === 'birth' && since > 3.6) || (phase === 'seat' && since > 3.6);
+      (phase === 'birth' && since > 3.6) || (phase === 'ask' && since > 6.4) || (phase === 'seat' && since > 3.6);
     if ($('ceremony-go').hidden && ready) $('ceremony-go').hidden = false;
   }
 
@@ -708,7 +857,8 @@ const ceremony = (() => {
       if (keeping) earn(); // the offering is made
       enter('forge');
     }
-    else if (phase === 'birth') enter('seat');
+    else if (phase === 'birth') enter(chapter ? 'ask' : 'seat');
+    else if (phase === 'ask') enter('seat');
     else if (phase === 'seat') close();
   }
 
@@ -743,14 +893,20 @@ const ceremony = (() => {
     then?.();
   }
 
+  function save() {
+    try { localStorage.setItem(SAVE, JSON.stringify({ two: had, three: had3 })); } catch {}
+  }
   function earn() {
     had = true;
-    try { localStorage.setItem(SAVE, JSON.stringify({ two: true })); } catch {}
+    if (chapter) had3 = true;
+    save();
   }
 
   // `keep` lets the offering earn the relic; without it the room is only being looked at.
-  function open({ then, keep = false, ready = false } = {}) {
+  // `second` is the second chapter's, which forges the Memory Orb.
+  function open({ then, keep = false, ready = false, second = false } = {}) {
     keeping = keep;
+    chapter = second ? 1 : 0;
     done = then ?? null;
     const running = !!phase;
     $('ceremony').hidden = false;
@@ -768,17 +924,28 @@ const ceremony = (() => {
     next();
   });
   // A look at the room without playing up to it: add ?ceremony to the address.
-  if (new URLSearchParams(location.search).has('ceremony')) window.addEventListener('load', () => open({ ready: true }));
+  const look = new URLSearchParams(location.search).get('ceremony'); // ?ceremony, or ?ceremony=2
+  if (look !== null) window.addEventListener('load', () => open({ ready: true, second: look === '2' }));
 
   return {
     open,
     backdrop,
     get active() { return !!phase; },
     earned: () => had,
-    unlock: earn, // for testing: the Ember Orb without the offering
+    remembers: () => had3,
+    // For testing: the orbs without their offerings.
+    unlock(second = false) {
+      had = true;
+      had3 ||= second;
+      save();
+    },
     forget() {
-      had = false;
+      had = had3 = false;
       try { localStorage.removeItem(SAVE); } catch {}
+    },
+    forgetMemory() {
+      had3 = false;
+      save();
     },
   };
 })();

@@ -36,6 +36,9 @@ const player = {
     objects.resetChimes();
     inkwells.reset();
     maps.reset();
+    printing.reset();
+    nursery.reset();
+    lamp.reset();
   },
 
   // Start the current level from its beginning.
@@ -63,7 +66,9 @@ const player = {
       sound.play('orbBreak');
     }
     const start = { x: level.spawn.x, y: level.spawn.y + 40 };
-    const distance = (c) => Math.abs(c.x - this.x);
+    // In a tower the floor he fell from counts before how far along it is.
+    const from = this.footing?.feet ?? this.y + this.h;
+    const distance = (c) => Math.abs(c.x - this.x) + (level.storeys ? 100000 * Math.abs(storeyOf(c.y) - storeyOf(from)) : 0);
     this.checkpoint = [start, ...this.lit.keys()]
       .reduce((best, c) => (distance(c) < distance(best) ? c : best));
   },
@@ -124,7 +129,9 @@ const player = {
 
     this.move(this.vx * dt, 0);
     this.grounded = false;
+    const feetBefore = this.y + this.h;
     this.move(0, this.vy * dt);
+    nursery.stand(this.vy * dt, feetBefore);
 
     if (this.grounded) this.land();
     else this.peak = Math.min(this.peak, this.y + this.h);
@@ -137,7 +144,10 @@ const player = {
     // walking or jumping, makes that shrine your return point, once.
     for (const c of level.checkpoints) {
       const line = c.x + 12; // the middle of the shrine
-      if (this.x > line || this.x + this.w < line) continue;
+      // In a tower he may come down beside one: standing near, on its own floor, lights it.
+      if (level.storeys) {
+        if (!this.grounded || Math.abs(this.y + this.h - c.y) > 2 || Math.abs(this.x + this.w / 2 - line) > 110) continue;
+      } else if (this.x > line || this.x + this.w < line) continue;
       if (this.lit.has(c)) continue;
       this.checkpoint = c;
       this.lit.set(c, clock);
@@ -175,6 +185,8 @@ const player = {
       const overlaps = this.x < sx + sw && this.x + this.w > sx &&
                        this.y < sy + sh && this.y + this.h > sy;
       if (!overlaps) continue;
+      // Coming off a child\u2019s way, a ledge just above the feet is stepped up onto.
+      if (dx && this.walking && this.y + this.h - sy <= 14) { this.y = sy - this.h; continue; }
       if (dx > 0) { this.x = sx - this.w; this.vx = 0; }
       if (dx < 0) { this.x = sx + sw; this.vx = 0; }
       if (dy > 0) { this.y = sy - this.h; this.vy = 0; this.grounded = true; }
@@ -204,6 +216,13 @@ const player = {
     }
   },
 };
+
+// Which floor of a tower a height belongs to, counted from the ground.
+function storeyOf(y) {
+  let n = 0;
+  while (n < level.storeys.length - 1 && y <= level.storeys[n + 1] + 1) n++;
+  return n;
+}
 
 function approach(value, target, step) {
   return value < target ? Math.min(value + step, target) : Math.max(value - step, target);

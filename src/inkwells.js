@@ -16,14 +16,14 @@ const inkwells = (() => {
   const ease = (v) => { const k = clamp01(v); return k * k * (3 - 2 * k); };
   const span = (t, from, to) => ease((t - from) / (to - from));
   // The Glutton drifts in the map room too, and its two buttons serve there.
-  const here = () => (!!level.inkwells || !!level.gluttons?.length || !!level.maps) && !level.relic;
+  const here = () => (!!level.inkwells || !!level.gluttons?.length || !!level.maps || !!level.printing || !!level.nursery) && !level.relic;
 
   let lids = [], gluttons = [], prints = [];
   let shown = null;   // her, pushing the first lid
   let fitting = null; // her, in her own footprint
   let read = false;   // whether the level has been passed before
   let bridge = null;  // the two leaves of the broken road: how far out, and their rects
-  let room = -1, inRoom = 0, asked = null; // for her help
+  let room = -1, inRoom = 0, asked = null, waited = []; // for her help
   let demo = null, demoed = false; // the road showing what closes it, once
   let warned = 0;                  // how solid the words at the gap are
 
@@ -290,9 +290,10 @@ const inkwells = (() => {
   const ROAD = 2;
   function stuck(dt) {
     const now = ROOMS.findIndex((r) => player.x > r.from && player.x < r.to);
-    if (now !== room) { room = now; inRoom = 0; asked = null; }
-    else if (room >= 0) inRoom += dt;
-    if (asked && (asked.t += dt) > 8) { asked = null; inRoom = 0; }
+    if (now !== room) { room = now; asked = null; }
+    else if (room >= 0) waited[room] = (waited[room] ?? 0) + dt;
+    inRoom = room >= 0 ? waited[room] ?? 0 : 0;
+    if (asked && (asked.t += dt) > 8) { asked = null; inRoom = waited[room] = 0; }
   }
   function ask() { if (room >= 0) asked = { t: 0 }; }
 
@@ -311,28 +312,12 @@ const inkwells = (() => {
   }
   function chrome() {
     const on = here() && !menu.paused && !dome.looking && gate.state !== 'open';
-    // Its own buttons: the test room has one of the same look (thread.js).
-    const again_ = button('wells-again', 'left:50%;top:8px', again);
-    const help = button('wells-ask', 'left:50%;top:52px', () => (level.maps ? maps.ask() : ask()));
-    again_.style.display = on ? 'block' : 'none';
-    help.style.display = on && (level.maps ? maps.wantsHelp : room >= 0 && inRoom > STUCK && !asked) ? 'block' : 'none';
+    // Its own button: the test room has its own of the same look (thread.js).
+    const help = button('wells-ask', 'left:50%;top:8px', () => (level.lamp ? lamp.ask() : level.nursery ? nursery.ask() : level.printing ? printing.ask() : level.maps ? maps.ask() : ask()));
+    help.style.display = on && (level.lamp ? lamp.wantsHelp : level.nursery ? nursery.wantsHelp : level.printing ? printing.wantsHelp : level.maps ? maps.wantsHelp : room >= 0 && inRoom > STUCK && !asked) ? 'block' : 'none';
     if (!on) return;
-    again_.textContent = '↻ ' + t('Room again') + (menu.touch ? '' : ' (R)');
     help.textContent = t('Ask her');
   }
-
-  // Back to the last lamp behind him, with everything in the room as it was.
-  function again() {
-    if (!here() || menu.paused || player.dead) return;
-    const lamp = [...player.lit.keys()].filter((c) => c.x <= player.x + 200).sort((a, b) => b.x - a.x)[0];
-    player.checkpoint = lamp ?? { x: level.spawn.x, y: level.spawn.y + 40 };
-    player.respawn();
-    sound.play('recall');
-  }
-
-  window.addEventListener('keydown', (e) => {
-    if (e.code === 'KeyR' && !e.repeat && !e.ctrlKey && !e.metaKey) again();
-  });
 
   // ---------- The door ----------
   const scene = () => (gate.state !== 'open' ? null : read || gate.quiet ? 99 : gate.openFor);
@@ -626,7 +611,6 @@ const inkwells = (() => {
     drip,
     camera,
     ask,
-    again,
     chrome,
     // Wells and creatures are made when the level is: after its ground is painted.
     load() {
@@ -637,6 +621,7 @@ const inkwells = (() => {
       shown = fitting = asked = null;
       room = -1;
       inRoom = 0;
+      waited = [];
       if (!here()) return;
       read = objects.doorOpened(level.index);
       prints = (level.footprints ?? []).map(([x, y]) => ({ x, y, at: null, fits: x === 7420 }));
@@ -648,7 +633,7 @@ const inkwells = (() => {
       demoed = false;
       warned = 0;
     },
-    // At the start and after a death, or when a room is begun again.
+    // At the start and after a death.
     reset() {
       if (!here()) return;
       makeLids();
@@ -661,7 +646,11 @@ const inkwells = (() => {
     // Before the hero moves, so that what he stands on has already gone where it goes.
     update(dt) {
       if (!here()) return;
-      if (!level.inkwells) { // only the Gluttons, away from the wells
+      if (!level.inkwells) { // Gluttons or a pair of wells, away from their own level
+        if (lids.length) {
+          moveLids(dt);
+          if (orb.state === 'resting') for (const lid of lids) if (touches(orb, ...lid.rect) && orb.y + orb.r > lid.rect[1] + 4) pushOut(orb);
+        }
         for (const g of gluttons) swim(g, dt);
         return;
       }
@@ -683,7 +672,12 @@ const inkwells = (() => {
 
     // The glass, the pipes and what hangs in the hall, behind the hero.
     fixtures(c, time) {
-      if (!level.inkwells || level.relic) return;
+      if (level.relic) return;
+      if (!level.inkwells) {
+        if (lids.length) pipes(c);
+        for (const lid of lids) well(c, lid, time);
+        return;
+      }
       hall(c);
       pipes(c);
       for (const lid of lids) well(c, lid, time);

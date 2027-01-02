@@ -166,7 +166,7 @@ const menu = (() => {
     all.addEventListener('click', () => {
       objects.unlockAll();
       vault.unlock();
-      ceremony.unlock();
+      ceremony.unlock(LEVELS.length >= 20);
       intro.unlock();
       opening.unlock();
       unlocked = objects.furthest();

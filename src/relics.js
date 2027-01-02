@@ -18,7 +18,7 @@ const relics = (() => {
     turnBy = ((seatAngle(i) - from) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
     turnFrom = from;
     turnedAt = performance.now() / 1000;
-    sound.play(i === 0 ? 'pickOrb' : i === 1 && ceremony.earned() ? 'pickHeavy' : 'pickSealed');
+    sound.play(i === 0 || (i === 2 && ceremony.remembers()) ? 'pickOrb' : i === 1 && ceremony.earned() ? 'pickHeavy' : 'pickSealed');
     chosen = i;
     tell();
   }
@@ -141,7 +141,8 @@ const relics = (() => {
   function tell() {
     const heavyHere = ceremony.earned();
     seats.forEach((button, i) => {
-      button.setAttribute('aria-label', i === 0 ? t('The Light Orb') : i === 1 && heavyHere ? t('The Ember Orb') : t('Sealed'));
+      button.setAttribute('aria-label', i === 0 ? t('The Light Orb') : i === 1 && heavyHere ? t('The Ember Orb')
+        : i === 2 && ceremony.remembers() ? t('The Memory Orb') : t('Sealed'));
       button.setAttribute('aria-pressed', i === chosen);
     });
     // The same card for each orb: its name, what it is, and what its shrines
@@ -170,6 +171,14 @@ const relics = (() => {
     // height of the taller and never jumps from seat to seat.
     const pages = [orb, sealed];
     let shown = chosen ? 1 : 0;
+    const third = ceremony.remembers(); // forged, and not yet woken
+    if (third) {
+      const card = make('div', '', 'upgrade');
+      card.append(make('strong', t('The Memory Orb')), make('p', t('It brings back what the world forgot. It has not woken yet.')));
+      pages.push([card]);
+      shows.push(null);
+      if (chosen === 2) shown = pages.length - 1;
+    }
     if (heavyHere) {
       const card = make('div', '', 'upgrade ember');
       card.append(make('strong', t('The Ember Orb')), make('p', t('It breaks what light cannot.')), ...powerRows('heavy'));
@@ -184,7 +193,7 @@ const relics = (() => {
       pages.push([card, ...(vault.heavyOpened() ? [] : [make('small', '◇ ' + t('Upgrade waiting'), 'waiting')]),
         ...emberShow.parts]);
       shows.push(emberShow.show);
-      if (chosen === 1) shown = 2;
+      if (chosen === 1) shown = pages.length - 1;
     }
     showing = shows[shown];
     $('relic-info').replaceChildren(...pages.map((words, i) => {
@@ -227,6 +236,7 @@ const relics = (() => {
   function beam(c, time) {
     const colour = (alpha) => chosen === 0 ? orbColour('halo', alpha)
       : chosen === 1 && ceremony.earned() ? `rgba(255, 140, 60, ${alpha})`
+      : chosen === 2 && ceremony.remembers() ? `rgba(184, 140, 255, ${alpha})`
       : `rgba(160, 195, 255, ${alpha})`;
     const from = 58, to = RING - SEAT - 9;
     const moving = 1 - swung();
@@ -352,6 +362,9 @@ const relics = (() => {
       } else if (i === 1 && ceremony.earned()) {
         circle(c, x, y, SEAT, 'rgba(10, 13, 30, 0.9)', '#ff9a50', 3);
         drawEmberOrb(c, x, y, 15, time, true);
+      } else if (i === 2 && ceremony.remembers()) {
+        circle(c, x, y, SEAT, 'rgba(10, 13, 30, 0.9)', '#b88cff', 3);
+        drawMemoryOrb(c, x, y, 15, time);
       } else { // sealed: dark stone with a sign barely alight
         circle(c, x, y, SEAT, 'rgba(14, 18, 36, 0.96)', 'rgba(130, 160, 205, 0.6)', 2);
         circle(c, x, y, SEAT - 6, null, 'rgba(130, 160, 205, 0.22)', 1);

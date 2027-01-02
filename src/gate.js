@@ -38,8 +38,9 @@ const gate = {
     const [, y, , h] = level.memory.rect;
     this.x = level.width - GATE_SHOWN;
     this.floor = y + h + 8;
-    this.height = Math.min(236, this.floor - 14);
-    this.block = [this.x + 46, -600, 30, this.floor + 600]; // the hero stands clear of the lantern
+    this.height = level.storeys ? 236 : Math.min(236, this.floor - 14);
+    const top = Math.min(-600, this.floor - 800); // at the head of a tower it starts higher
+    this.block = [this.x + 46, top, 30, this.floor - top]; // the hero stands clear of the lantern
     level.solids.push(this.block);
     Object.assign(this, { state: 'shut', t: 0, openFor: 0, quiet: false, toldAt: -Infinity, told: '', flights: [], threw: null, spoken: false, greeted: false, thrownFrom: 0, warning: 0 });
     // A door once opened stays open. Its memory has been read, so not again.

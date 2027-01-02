@@ -716,6 +716,7 @@ const objects = {
   // once more, so start empty too) or, with no index, in all.
   resetFragments(from = 0) {
     if (from < 10) ceremony.forget(), opening.forget(); // the relic of a chapter being redone
+    else if (from < 20) ceremony.forgetMemory();
     if (from === 0) waking.forget(), intro.forget(); // the orb waits to be found again
     vault.forget(); // its shrines stand in levels that are being shut or redone
     this.flights = [];
@@ -751,7 +752,7 @@ const objects = {
   // Where a fragment is now. One a magpie holds hangs from its beak, wherever
   // it flies, until it has been made to drop it; only then can it be taken.
   fragmentAt(i) {
-    if (maps.shut(i)) return { x: level.fragments.spots[i][0], y: level.fragments.spots[i][1], free: false };
+    if (maps.shut(i) || printing.shut(i)) return { x: level.fragments.spots[i][0], y: level.fragments.spots[i][1], free: false };
     if (orb.cargo === i) return { x: orb.x, y: orb.y, free: true };
     const [x, y] = level.fragments.spots[i];
     const held = level.fragments.held;
@@ -916,7 +917,7 @@ const objects = {
   update() {
     this.switches.forEach((s, i) => {
       const weighed = heavy.state === 'resting' && !maps.rides(heavy) && touches(heavy, ...s.rect);
-      const mapped = maps.press(i, s.rect, weighed);
+      const mapped = maps.press(i, s.rect, weighed) ?? printing.press(i, s.rect, weighed);
       s.pressed = mapped !== undefined && !level.lampSeals.includes(i) ? mapped
         : level.catches[i] !== undefined ? !!this.blades[level.catches[i]]?.held
         : level.lampSeals.includes(i) // a reading lamp stays lit

@@ -711,7 +711,7 @@ const waking = (() => {
 
   // The one hint, its lines together on one stone.
   function hints(c) {
-    if (touring() || voice.alpha > 0.05) return; // one voice at a time
+    if (touring() || voice.alpha > 0.05 || maps.watching || printing.watching || nursery.watching) return; // one voice at a time
     // A level once passed has nothing left to teach.
     if (level.index ? objects.doorOpened(level.index) : woken) return;
     if (hint === null || hintAlpha <= 0) return;
@@ -2933,7 +2933,7 @@ const waking = (() => {
 
     // How long after its door opens the road takes to finish waking. The way
     // out stays shut until then; it cannot be hurried.
-    get lasts() { return opened() ? END : relighting() || ringingBack() || windowing() || firing() ? WAKES : kindling() || stitching() || cataloguing() || filling() ? 9 : inkwells.lasts || maps.lasts || archive.lasts; },
+    get lasts() { return opened() ? END : relighting() || ringingBack() || windowing() || firing() ? WAKES : kindling() || stitching() || cataloguing() || filling() ? 9 : inkwells.lasts || maps.lasts || printing.lasts || lamp.lasts || archive.lasts; },
 
     // Her book, lying on the catalogue's first plate.
     weighs: (i) => i === 0 && hall() && !!word && !word.done && (word.stage === 'tuck' || word.stage === 'back'),
@@ -2942,7 +2942,7 @@ const waking = (() => {
 
     // Where the view goes during the glide; null leaves it with the hero.
     camera(mine) {
-      if (!touring()) return maps.camera(mine) ?? inkwells.camera(mine) ?? archive.camera(mine);
+      if (!touring()) return maps.camera(mine) ?? printing.camera(mine) ?? nursery.camera(mine) ?? inkwells.camera(mine) ?? archive.camera(mine);
       const t = gate.openFor, far = level.width - view.width;
       const ahead = Math.max(0, Math.min(far, origin().x - radius() - view.width * 0.3));
       if (t < SET_OUT) return mine;

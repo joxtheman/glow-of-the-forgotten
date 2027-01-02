@@ -2,7 +2,7 @@
 // what lies on them to the same distance on the other side. The Dividers walk
 // to a light that hangs in the air. Three rooms end in a door in the back wall.
 // Iri folds a map so that home is near, and at the last door the city's name
-// comes back in faded ink. (The Glutton and the room buttons are inkwells.js.)
+// comes back in faded ink. (The Glutton and her button are inkwells.js.)
 const maps = (() => {
   const TURN = 1.15;        // seconds for a floor to fold over
   const HIGH = 0.5;         // how high its end swings, for each step of its length
@@ -13,6 +13,9 @@ const maps = (() => {
   const OPEN_FOR = 0.8;     // a back-wall door stands open this long before it takes him
   const SCENE = 10;         // how long the last door's scene runs
   const STUCK = 150;        // seconds in one room before she offers her help
+  const LESSON = 6.4;       // how long she shows what the Dividers do
+  const LEFT_ALONE = 7;     // seconds with both lights in his hands before they go home
+  const SWING = 1.6;        // and the one great stride that takes them there
 
   const clamp01 = (v) => Math.max(0, Math.min(1, v));
   const mix = (a, b, k) => a + (b - a) * k;
@@ -29,7 +32,10 @@ const maps = (() => {
   let looked = null;        // the view going over to a far lock, once each
   let sawLock = false, sawLamp = false;
   let pan = 0;              // the view gone after the Ember Orb as it is carried
-  let room = -1, inRoom = 0, asked = null;
+  let lesson = null;        // her showing, once, what the Dividers do
+  let taught = false;
+  let little = 0;           // how far out the small drawer of that showing is
+  let room = -1, inRoom = 0, asked = null, waited = [];
 
   // ---------- The folding floors ----------
   const sideOf = (f) => (f.k === 0 ? f.dir : -f.dir); // which side of the hinge it lies on, when flat
@@ -66,7 +72,7 @@ const maps = (() => {
       if (d !== null) f.riders.push({ body: orb, d });
     }
     for (const walker of dividers) {
-      const d = Math.abs(walker.y - f.y) < 3 ? lies(f, walker.x) : null;
+      const d = !walker.swing && Math.abs(walker.y - f.y) < 3 ? lies(f, walker.x) : null;
       if (d !== null) { walker.ride = true; f.riders.push({ walker, d }); }
     }
   }
@@ -92,7 +98,16 @@ const maps = (() => {
   }
 
   function fold(f, dt) {
-    const want = objects.switches[f.seal]?.pressed ? 1 : 0;
+    if (f.cut) { // left where there is no way on or back: it folds over for him
+      const mid = player.x + player.w / 2;
+      const alone = f.k === 0 && !f.moving && !player.dead && player.grounded &&
+        Math.abs(player.y + player.h - f.y) < 3 && mid >= f.cut[0] && mid <= f.cut[1];
+      f.alone = alone ? (f.alone ?? 0) + dt : 0;
+      if (f.alone > 1) f.fetch = true;
+      // One that stays waits until he is over and off it, then goes home.
+      if (f.fetch && f.stays && mid < f.stays) { f.fetch = false; f.hold = 0.9; }
+    }
+    const want = f.fetch || objects.switches[f.seal]?.pressed ? 1 : 0;
     if (f.k === want && !f.moving) {
       f.wait = 0;
       setSolid(f.rect, f.rect && (!playerOverlaps(f.rect) || level.solids.includes(f.rect)));
@@ -100,7 +115,8 @@ const maps = (() => {
     }
     if (!f.moving) {
       // A moment before it swings back, so that a seal left for a step is not lost.
-      if ((f.wait += dt) < (want ? 0.08 : 0.35)) return;
+      if ((f.wait += dt) < (want ? 0.08 : f.hold ?? 0.35)) return;
+      f.hold = undefined;
       gather(f);
       setSolid(f.rect, false);
       f.moving = true;
@@ -110,6 +126,7 @@ const maps = (() => {
     carry(f);
     if (f.k === want) {
       f.moving = false;
+      if (f.fetch && want && !f.stays) { f.fetch = false; f.hold = 0.9; } // a moment, then back with him
       for (const r of f.riders) if (r.walker) r.walker.ride = false;
       f.riders = [];
       f.rect[0] = spanOf(f);
@@ -123,14 +140,23 @@ const maps = (() => {
 
   // ---------- The Dividers ----------
   const makeDividers = () => {
-    dividers = (level.dividers ?? []).map((d) => ({ ...d, y: d.floor, dazed: 0, walked: 0, ride: false, hitBy: -1, moving: false }));
+    dividers = (level.dividers ?? []).map((d) => ({ ...d, home: d.x, y: d.floor, dazed: 0, walked: 0, ride: false, hitBy: -1, moving: false, idle: 0, swing: null }));
   };
   const bears = (x, y) => level.solids.some(([sx, sy, sw]) => x >= sx && x <= sx + sw && Math.abs(sy - y) < 2);
 
   function stalk(d, dt) {
     d.moving = false;
     d.dazed = Math.max(0, d.dazed - dt);
-    if (!d.ride && !d.dazed && orb.state === 'resting' && orb.y < d.y - HANGS && Math.abs(orb.x - d.x) < SIGHT) {
+    const empty = orb.state === 'held' && heavy.state === 'held';
+    d.idle = empty && !d.ride && !d.swing && Math.abs(d.x - d.home) > 20 ? d.idle + dt : 0;
+    if (d.idle > LEFT_ALONE) { d.swing = { t: 0, from: d.x }; d.idle = 0; sound.play('clack'); }
+    if (d.swing) { // right over whatever lies between, ink and all
+      d.swing.t += dt;
+      const k = clamp01(d.swing.t / SWING);
+      d.x = mix(d.swing.from, d.home, ease(k));
+      d.y = d.floor - Math.sin(k * Math.PI) * 150;
+      if (k === 1) { d.swing = null; sound.play('thud'); }
+    } else if (!d.ride && !d.dazed && orb.state === 'resting' && orb.y < d.y - HANGS && Math.abs(orb.x - d.x) < SIGHT) {
       const want = Math.max(d.range[0], Math.min(d.range[1], orb.x));
       const step = Math.min(STEPPING * dt, Math.abs(want - d.x)), way = Math.sign(want - d.x);
       if (step > 0.2 && bears(d.x + way * (step + 30), d.y)) {
@@ -142,7 +168,7 @@ const maps = (() => {
       }
     }
     // Brass all over: a thrown light breaks on it, and a shielded one glances off.
-    const meets = (body) => body.x > d.x - 30 && body.x < d.x + 30 && body.y > d.y - 218 && body.y < d.y - 10;
+    const meets = (body) => body.x > d.x - 30 && body.x < d.x + 30 && body.y > d.y - 218 + (d.duck ?? 0) && body.y < d.y - 10;
     if (orb.state === 'flying' && meets(orb)) {
       if (vault.has('shield')) { orb.vx = -orb.vx * 0.4; orb.x += Math.sign(orb.vx) * 6; orb.goal = null; }
       else orb.shatter();
@@ -156,7 +182,13 @@ const maps = (() => {
     }
     // And it treads on whatever lies in its way.
     if (d.moving && heavy.state === 'resting' && Math.abs(heavy.x - d.x) < 46 && heavy.y > d.y - 60) heavy.shatter();
-    if (playerOverlaps([d.x - 40, d.y - 205, 80, 205])) player.hurt();
+    // Under a floor of paper it goes bent, and is the shorter for it.
+    const over = leaves.find((f) => !f.moving && f.y < d.y && d.y - f.y < 240 && lies(f, d.x, 40) !== null);
+    // (It unbends no quicker than paper lifts whoever is standing on it.)
+    const bent = over ? Math.max(0, 225 - (d.y - over.y)) : 0, was = d.duck ?? 0;
+    d.duck = was + Math.max(-170 * dt, Math.min(260 * dt, bent - was));
+    const tall = 205 - d.duck;
+    if (playerOverlaps([d.x - 40, d.y - tall, 80, tall])) player.hurt();
   }
 
   const stoodOn = ([x, y, w, h], still) => dividers.some((d) => !d.ride && !(still && d.moving) &&
@@ -173,6 +205,39 @@ const maps = (() => {
 
   // The fragment in the map drawer is not to be had while it is shut.
   const shut = (i) => here() && !!level.drawer && i === level.drawer.fragment && drawer < 0.8;
+
+  // ---------- What they do, shown once ----------
+  // As he first comes in she hangs a little light, and the Dividers walk to it
+  // and stand on a marked plate, whose line opens a little drawer.
+  function teach(dt) {
+    const L = level.lesson;
+    if (!L) return;
+    little = clamp01(little + (stoodOn([L.x - 30, L.floor - 8, 60, 8], true) ? dt : -dt) * 2.5);
+    const d = dividers[0];
+    if (!lesson) {
+      const mid = player.x + player.w / 2;
+      if (taught || busy || player.dead || !player.grounded || mid < L.room[0] || mid > L.room[1]) return;
+      lesson = { t: 0 };
+      taught = true;
+      Object.assign(d, { x: L.from, walked: 0, moving: false });
+      little = 0;
+      sound.play('shimmer');
+      return;
+    }
+    const was = lesson.t;
+    lesson.t += dt;
+    const x = mix(L.from, L.x, clamp01((lesson.t - 1.8) / 2));
+    d.moving = x !== d.x;
+    if (d.moving) {
+      const step = Math.floor(d.walked / 34);
+      d.walked += Math.abs(x - d.x);
+      d.x = x;
+      if (Math.floor(d.walked / 34) !== step) sound.play('clack');
+    }
+    if (was < 1 && lesson.t >= 1) sound.play('kindle');
+    if (was < 3.9 && lesson.t >= 3.9) sound.play('reveal');
+    if (lesson.t >= LESSON) lesson = null;
+  }
 
   // ---------- The doors in the back wall ----------
   // Each has a twin on the far side, never locked, so that nothing left behind
@@ -208,6 +273,7 @@ const maps = (() => {
       Object.assign(player, { x: x - player.w / 2, y: y - player.h, vx: 0, vy: 0, peak: y, grounded: true, footing: null, facing: 1 });
       orb.reset(); // both lights come through with him
       heavy.reset();
+      makeDividers(); // and the Dividers have walked home, ready to be led again
       for (const p of doors) if (inDoor(p)) { p.armed = false; p.still = 0; }
       const lamp = level.checkpoints.find((c) => Math.abs(c.x + 12 - x) < 80 && Math.abs(c.y - y) < 40);
       if (lamp) {
@@ -262,6 +328,11 @@ const maps = (() => {
   function camera(mine) {
     if (!here()) return null;
     const most = level.width - view.width;
+    if (lesson) {
+      const k = span(lesson.t, 0, 0.9) * (1 - span(lesson.t, 5.4, LESSON));
+      const to = Math.max(mine, Math.min(level.lesson.right - view.width, most));
+      return Math.round(mix(mine, to, k));
+    }
     if (pan > 0.01) {
       const to = Math.max(mine, Math.min(heavy.x - view.width + 170, most));
       return Math.round(mix(mine, to, pan));
@@ -280,9 +351,10 @@ const maps = (() => {
   ];
   function stuck(dt) {
     const now = ROOMS.findIndex((r) => player.x > r.from && player.x < r.to);
-    if (now !== room) { room = now; inRoom = 0; asked = null; }
-    else if (room >= 0) inRoom += dt;
-    if (asked && (asked.t += dt) > 8) { asked = null; inRoom = 0; }
+    if (now !== room) { room = now; asked = null; }
+    else if (room >= 0) waited[room] = (waited[room] ?? 0) + dt;
+    inRoom = room >= 0 ? waited[room] ?? 0 : 0;
+    if (asked && (asked.t += dt) > 8) { asked = null; inRoom = waited[room] = 0; }
   }
 
   // ---------- The last door ----------
@@ -389,7 +461,8 @@ const maps = (() => {
     c.ellipse(f.hx, f.y, f.len, f.len * HIGH, 0, Math.PI, Math.PI * 2);
     c.stroke();
     c.restore();
-    if (f.y < 430) line(c, [[f.hx, 540], [f.hx, f.y + 6]], '#7a6236', 6); // its post
+    if (f.post === false) line(c, [[f.hx - 20, f.y + 30], [f.hx, f.y + 8], [f.hx + 20, f.y + 30]], '#7a6236', 5); // a bracket
+    else if (f.y < 430) line(c, [[f.hx, 540], [f.hx, f.y + 6]], '#7a6236', 6); // its post
     c.save();
     c.translate(f.hx, f.y);
     c.rotate(Math.atan2(end.y - f.y, end.x - f.hx));
@@ -455,19 +528,113 @@ const maps = (() => {
     }
   }
 
-  // The map chest, drawn before what lies in it.
+  // A brass line let into the floor, from a plate to what it opens.
+  function channel(c, pts, on) {
+    line(c, pts, '#1c1206', 7);
+    line(c, pts, on ? '#ffe2a0' : '#a8823c', on ? 3.5 : 2.5);
+    if (!on) return;
+    const lengths = pts.slice(1).map(([x, y], i) => Math.hypot(x - pts[i][0], y - pts[i][1]));
+    let at = (clock * 190) % lengths.reduce((a, b) => a + b, 0);
+    let i = 0;
+    while (i < lengths.length - 1 && at > lengths[i]) at -= lengths[i++];
+    const k = clamp01(at / lengths[i]);
+    const x = mix(pts[i][0], pts[i + 1][0], k), y = mix(pts[i][1], pts[i + 1][1], k);
+    glow(c, x, y, 16, '255, 220, 140', 0.9);
+    disc(c, x, y, 3.5, '#fff6d8');
+  }
+
+  // The Dividers' own sign: two legs and a head.
+  function emblem(c, x, y, on) {
+    disc(c, x, y, 10, on ? '#7a5a22' : '#2a1c08', '#c9a25c', 2);
+    line(c, [[x - 5, y + 6], [x, y - 4], [x + 5, y + 6]], '#ffe2a0', 2);
+    disc(c, x, y - 5, 2.4, '#ffe2a0');
+  }
+
+  // A plate they can be led to: a hole for each needle, and their sign under it.
+  function marked(c, cx, floor, on) {
+    for (const way of [-1, 1]) {
+      c.beginPath();
+      c.ellipse(cx + way * 40, floor + 2, 7, 3, 0, 0, Math.PI * 2);
+      c.fillStyle = '#0c0804';
+      c.fill();
+      c.strokeStyle = on ? '#ffe2a0' : '#d6ae57';
+      c.lineWidth = 2;
+      c.stroke();
+    }
+    emblem(c, cx, floor + 19, on);
+  }
+
+  function needlePlates(c) {
+    for (const i of level.compassPlates ?? []) {
+      const s = objects.switches[i];
+      const [x, y, w, h] = s.rect;
+      if (seen(x)) marked(c, x + w / 2, y + h, s.pressed);
+    }
+  }
+
+  // The small drawer and plate she shows it with.
+  function lessonPlate(c) {
+    const L = level.lesson;
+    if (!L || !seen(L.x, 400)) return;
+    const on = little > 0, down = on ? 4 : 0;
+    const [dx, dy] = L.drawer;
+    channel(c, [[L.x, L.floor], [L.x, L.floor + 32], [dx, L.floor + 32], [dx, dy + 18]], on);
+    box(c, dx - 24, dy - 18, 48, 36, '#4a3620', '#1c1206', 2.5);
+    for (const way of [-1, 1]) line(c, [[dx + way * 24, dy - 9], [dx + way * 24, dy - 18], [dx + way * 15, dy - 18]], '#d9ae57', 3);
+    const out = ease(little) * 14;
+    if (out > 1) {
+      box(c, dx - 18, dy - 12, 36, 22, '#150e06');
+      glow(c, dx, dy - 4, 56, '255, 210, 120', 0.9 * little);
+      crayon(c, dx, dy - 2, 0.45, little);
+    }
+    box(c, dx - 18, dy - 10 + out, 36, 20, '#7a5a34', '#1c1206');
+    disc(c, dx, dy + out, 3, '#e6d3a3');
+    box(c, L.x - 36, L.floor - 4, 72, 4, '#3a2026');
+    box(c, L.x - 30, L.floor - 8 + down, 60, 8 - down, on ? '#ffb070' : '#b85a2c');
+    marked(c, L.x, L.floor, on);
+  }
+
+  // The map chest, drawn before what lies in it: three drawers cornered in
+  // brass, and a little glass in the middle one where the gold shows through.
   function chest(c) {
     const d = level.drawer;
     if (!d || !seen(d.x)) return;
     const s = objects.switches[d.seal];
     const [x, y, w, h] = s.rect, cx = x + w / 2;
-    box(c, x, y + (s.pressed ? 3 : 0), w, h - (s.pressed ? 3 : 0), s.pressed ? '#e0b060' : '#8a6236', '#2a1c08', 1.5);
-    line(c, [[cx, y + h], [cx, y + 32], [d.x, y + 32], [d.x, d.y + 46]], s.pressed ? '#ffe2a0' : 'rgba(168, 130, 60, 0.6)', 2);
-    box(c, d.x - 38, d.y - 30, 76, 76, '#4a3620', '#1c1206', 3); // the map chest
-    const out = ease(drawer) * 20;
-    box(c, d.x - 30, d.y - 2 + out, 60, 34, '#7a5a34', '#1c1206');
-    disc(c, d.x, d.y + 16 + out, 4, '#e6d3a3');
-    if (out > 1) box(c, d.x - 27, d.y - 6, 54, out + 4, '#1a1208');
+    const x0 = d.x, top = d.y - 34;
+    const held = !objects.hasFragment(d.fragment);
+    channel(c, [[cx, y + h], [cx, y + h + 32], [x0, y + h + 32], [x0, top + 92]], s.pressed || pulled);
+    box(c, x, y + (s.pressed ? 4 : 0), w, h - (s.pressed ? 4 : 0), s.pressed ? '#e0b060' : '#9a7040', '#2a1c08', 1.5);
+    for (const way of [-1, 1]) {
+      line(c, [[x0 + way * 36, top + 90], [x0 + way * 40, y + h]], '#1c1206', 8);
+      line(c, [[x0 + way * 36, top + 90], [x0 + way * 40, y + h]], '#6b4a28', 4);
+    }
+    box(c, x0 - 46, top, 92, 92, '#5c4022', '#1c1206', 3);
+    box(c, x0 - 51, top - 7, 102, 9, '#8a6840', '#1c1206', 2);
+    box(c, x0 - 38, top + 8, 76, 21, '#7a5a34', '#1c1206');
+    for (const way of [-1, 1]) disc(c, x0 + way * 24, top + 18.5, 3, '#e6d3a3', '#4a3612', 1);
+    emblem(c, x0, top + 18.5, s.pressed || pulled);
+    box(c, x0 - 38, top + 77, 76, 12, '#7a5a34', '#1c1206');
+    line(c, [[x0 - 9, top + 83], [x0 + 9, top + 83]], '#e6d3a3', 3);
+    const out = ease(drawer) * 30;
+    if (out > 1) box(c, x0 - 38, top + 33, 76, 40, '#150e06');
+    box(c, x0 - 38, top + 33 + out, 76, 40, '#8a6840', '#1c1206');
+    const pulse = 0.75 + 0.25 * Math.sin(clock * 3);
+    if (held && drawer < 0.8) {
+      glow(c, x0, top + 53 + out, 52, '255, 200, 100', 0.55 * pulse);
+      disc(c, x0, top + 53 + out, 14, '#2a1c08', '#d9ae57', 3);
+      disc(c, x0, top + 53 + out, 11, `rgba(255, 196, 90, ${0.45 * pulse})`);
+      c.fillStyle = '#fff0c0';
+      c.beginPath();
+      [[0, -9], [6, -1], [1, 9], [-6, 2]].forEach(([px, py], n) => c[n ? 'lineTo' : 'moveTo'](x0 + px, top + 53 + out + py));
+      c.closePath();
+      c.fill();
+      line(c, [[x0 - 36, top + 33 + out], [x0 + 36, top + 33 + out]], `rgba(255, 214, 130, ${0.8 * pulse})`, 2);
+    } else line(c, [[x0 - 9, top + 66 + out], [x0 + 9, top + 66 + out]], '#e6d3a3', 3);
+    for (const [px, py, sx, sy] of [[-46, 0, 1, 1], [46, 0, -1, 1], [-46, 92, 1, -1], [46, 92, -1, -1]]) {
+      line(c, [[x0 + px, top + py + sy * 14], [x0 + px, top + py], [x0 + px + sx * 14, top + py]], '#d9ae57', 4);
+      disc(c, x0 + px + sx * 4, top + py + sy * 4, 1.6, '#fff0c0');
+    }
   }
 
   function door(c, p, time) {
@@ -532,7 +699,7 @@ const maps = (() => {
 
   function walker(c, d, time) {
     if (!seen(d.x)) return;
-    const { x, y } = d, sag = d.dazed ? 26 : 0;
+    const { x, y } = d, sag = Math.max(d.dazed ? 26 : 0, d.duck ?? 0);
     const lift = d.moving ? Math.sin((d.walked / 34) * Math.PI) * 11 : 0;
     const top = y - 190 + sag - Math.abs(lift) * 0.3;
     for (const way of [-1, 1]) {
@@ -597,6 +764,24 @@ const maps = (() => {
     c.save();
     c.globalAlpha = shown;
     inkwells.write(c, t_('Now you\'re not far.'), x + 70, floor - 110, span(t, 3.4, 5), '#d8f1ff', 'rgba(120, 205, 255, 0.95)');
+    c.restore();
+  }
+
+  // She hangs a little light of her own, high over the marked plate.
+  function herLesson(c, time) {
+    const L = level.lesson, t = lesson.t;
+    const shown = span(t, 0.3, 0.9) * (1 - span(t, 5.4, 6.2));
+    if (shown <= 0) return;
+    waking.girl(c, L.girl, L.floor, shown, time, 1);
+    const k = span(t, 1, 1.7);
+    c.save();
+    c.globalAlpha = shown;
+    if (t >= 1) {
+      const x = mix(L.girl + 14, L.x, k), y = mix(L.floor - 46, L.floor - 250, k) - Math.sin(k * Math.PI) * 30;
+      glow(c, x, y, 60, '255, 214, 140', 0.8);
+      disc(c, x, y, 8, '#fff2c8', '#ffb347', 2.5);
+    }
+    inkwells.write(c, t_('Hang a light, and it walks there.'), L.x - 60, L.floor - 292, span(t, 1.8, 3.2), '#d8f1ff', 'rgba(120, 205, 255, 0.95)');
     c.restore();
   }
 
@@ -669,8 +854,15 @@ const maps = (() => {
     rides,
     camera,
     ask() { if (room >= 0) asked = { t: 0 }; },
+    get watching() { return here() && !!lesson; },
+    // A jump or a throw cuts her showing short.
+    hurry() {
+      if (!lesson || lesson.t < 0.9 || lesson.t > 5.4) return;
+      lesson.t = 5.4;
+      Object.assign(dividers[0], { x: level.lesson.x, moving: false });
+    },
     get wantsHelp() { return room >= 0 && inRoom > STUCK && !asked; },
-    get riding() { return here() && carried(); },
+    get riding() { return !level.relic && carried(); },
     get busy() { return here() && !!busy; },
     get lasts() { return playing() ? SCENE : 0; },
 
@@ -680,32 +872,46 @@ const maps = (() => {
       leaves = [];
       dividers = [];
       doors = [];
-      folding = looked = asked = null;
-      sawLock = sawLamp = pulled = false;
-      drawer = pan = inRoom = 0;
+      folding = looked = asked = lesson = null;
+      sawLock = sawLamp = pulled = taught = false;
+      drawer = pan = inRoom = little = 0;
+      waited = [];
       room = -1;
-      if (!level.maps) return;
+      if (!level.maps) {
+        if (level.leaves.length) makeLeaves(); // floors that fold, in another level
+        if (level.dividers.length) makeDividers();
+        return;
+      }
       read = objects.doorOpened(level.index);
+      taught = read; // a level once passed has taught what it had to
       sketches = level.sketches.map(([x, y]) => ({ x, y, at: null }));
       makeLeaves();
       makeDividers();
       makeDoors();
     },
-    // At the start and after a death, or when a room is begun again.
+    // At the start and after a death.
     reset() {
-      if (!here()) return;
+      if (!here()) {
+        if (level.leaves.length) makeLeaves();
+        if (level.dividers.length) makeDividers();
+        return;
+      }
       makeLeaves();
       makeDividers();
       makeDoors();
-      looked = asked = null;
+      looked = asked = lesson = null;
       pulled = false;
-      drawer = pan = 0;
+      drawer = pan = little = 0;
     },
     // Before the hero moves, so that what carries him has already gone.
     update(dt) {
-      if (!here()) return;
-      for (const f of leaves) fold(f, dt);
-      for (const d of dividers) stalk(d, dt);
+      if (!level.relic) for (const f of leaves) fold(f, dt);
+      if (!here()) {
+        if (!level.relic) for (const d of dividers) stalk(d, dt);
+        return;
+      }
+      if (!lesson) for (const d of dividers) stalk(d, dt);
+      teach(dt);
       doorways(dt);
       if (level.drawer && !pulled && objects.switches[level.drawer.seal]?.pressed) {
         pulled = true;
@@ -728,20 +934,27 @@ const maps = (() => {
     },
     // The floors and the doors, behind the hero.
     fixtures(c, time) {
-      if (!here()) return;
+      if (!here()) {
+        for (const f of leaves) if (seen(f.hx, f.len + 60)) leaf(c, f);
+        return;
+      }
       frames(c);
       for (const p of doors) door(c, p, time);
       marks(c);
       seals(c);
       for (const f of leaves) if (seen(f.hx, f.len + 60)) leaf(c, f);
+      lessonPlate(c);
+      needlePlates(c);
       rain(c, time);
     },
 
     // The creature and Iri, before him.
     over(c, time) {
-      if (!here()) return;
+      if (level.relic) return;
       for (const d of dividers) walker(c, d, time);
+      if (!here()) return;
       if (folding) herFold(c, time);
+      if (lesson) herLesson(c, time);
       if (asked) herHelp(c, time);
       const t = scene();
       if (t !== null && t !== 99) {

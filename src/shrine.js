@@ -14,6 +14,8 @@ const SHRINES = [
     story: 'Grief is heavy, and so is love. Let it fall, and nothing that shuts you out will hold.' },
   { level: 15, x: 4230, y: 100, power: 'shield', title: 'Shield Light',
     story: 'You held your lamp between the little ones and anything sharp.' },
+  { level: 18, x: 1040, y: 440, power: 'banish', title: 'Naming Light',
+    story: 'You said each name at the door, every morning.' },
 ];
 const SHRINE_BOWL = 118;  // how high over its foot the orb hangs
 const SHRINE_DRAW = 1.5;  // seconds it takes to take the orb up

@@ -288,7 +288,7 @@ const enemies = {
       x: m.x, y: m.floor - MITE_H, iron: m.iron, min: m.range[0], max: m.range[1], hunt: m.hunt, hunting: false, dir: -1, dazed: 0, away: 0,
     }));
     this.shades = level.shades.map((s) => ({
-      x: s.x, y: s.y, homeX: s.x, homeY: s.y, min: s.range[0], max: s.range[1], lit: false,
+      x: s.x, y: s.y, homeX: s.x, homeY: s.y, min: s.range[0], max: s.range[1], band: s.band, lit: false,
       gone: false, fade: 0, met: false, saw: false, shudder: 0, fury: 0, heading: 0, veer: 0, trail: [],
     }));
     this.spiders = level.spiders.map((s) => ({ ...s, y: s.top, state: 'wait', t: 0, dazed: 0 }));
@@ -392,10 +392,12 @@ const enemies = {
   // shelters nobody.
   updateShade(s, dt) {
     const cx = player.x + player.w / 2, cy = player.y + player.h / 2;
-    const hunting = !player.dead && cx > s.min && cx < s.max;
+    // In a tower its ground has a floor and a ceiling too.
+    const hunting = !player.dead && cx > s.min && cx < s.max && (!s.band || (cy > s.band[0] && cy < s.band[1]));
     const lit = orb.state === 'resting';
     const reach = lightRadius() + SHADE_R;
     const perish = () => { // for good, until the level starts it again
+      if (nursery.name(s)) return; // a child with a bench here walks home instead
       s.gone = true;
       s.fade = SHADE_FADE;
     };
@@ -886,6 +888,7 @@ const enemies = {
     else if (!this.shades.some((s) => s.met && !s.gone)) orb.drain = Math.max(0, orb.drain - dt);
     for (const s of this.shades) {
       if (!s.gone && thrown && vault.has('banish') && Math.hypot(orb.x - s.x, orb.y - s.y) < ORB_FLY_RADIUS + SHADE_R + SHADE_AIM) {
+        if (nursery.name(s)) continue;
         s.gone = true;
         s.fade = SHADE_FADE;
       }

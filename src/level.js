@@ -1415,8 +1415,8 @@ const LEVEL_17 = {
   // hinge it rests on, and the seal that folds it over.
   leaves: [
     { hx: 1400, y: 440, len: 280, dir: -1, seal: 0 },
-    { hx: 3410, y: 440, len: 560, dir: -1, seal: 1 },
-    { hx: 5000, y: 440, len: 280, dir: 1, seal: 3 },
+    { hx: 3410, y: 440, len: 560, dir: -1, seal: 1, cut: [3918, 3982] },
+    { hx: 5000, y: 440, len: 280, dir: 1, seal: 3, cut: [4978, 5600], stays: 4720 },
     { hx: 7450, y: 350, len: 220, dir: -1, seal: 7 },
     { hx: 7740, y: 260, len: 220, dir: 1, seal: 8 },
     { hx: 7300, y: 170, len: 220, dir: -1, seal: 9 },
@@ -1446,6 +1446,8 @@ const LEVEL_17 = {
     { x: 7830, y: 80, seals: [10], to: { x: 8970, y: 440 } },
   ],
   dividers: [{ x: 5380, floor: 440, range: [4380, 5560] }],
+  compassPlates: [4, 5, 6], // the seals the Dividers can be led to
+  lesson: { x: 5380, from: 5520, floor: 440, drawer: [5288, 356], girl: 5180, room: [4150, 4720], right: 5600 },
   gluttons: [{ from: 8150, to: 8750, carry: 80, bell: 18 }],
   blades: [{ x: 6280, y: 224, length: 185, swing: 0.8, period: 2.2 }],
   hazards: [[2160, 428, 48, 12], [6120, 428, 48, 12]],
@@ -1470,9 +1472,336 @@ const LEVEL_17 = {
   signs: [
     { x: 1240, y: 250, text: 'Where ink rains, your light bears no weight.' },
     { x: 2790, y: 260, text: 'This step wants weight, not light.' },
-    { x: 4460, y: 190, text: 'It walks to a light that hangs.' },
+    { x: 4330, y: 190, text: 'Lead it to a marked plate with a light that hangs.' },
   ],
 };
+
+// Level 18: the printing hall (see printing.js). A type bed and a press: the
+// Ember Orb lifts the blocks and pulls the press, and the print comes out on
+// the paper backwards. A first proof, two pulls, the Corrector, the long road
+// with its paper guillotine, the great press, and the lift to the paper loft.
+// Ink drips almost everywhere, so that a hung light is no stair.
+const LEVEL_18 = {
+  name: 'The Printing Hall',
+  theme: {
+    library: true,
+    sky: ['#130f12', '#3f3128', '#181214'], far: '#382c26', window: '#251c18',
+    stone: '#2f2420', line: '#140e0c', mark: '#d9b46a',
+    ground: ['#5a4536', '#271d17'], moss: '#6a5040', mossTop: '#e8d6ae',
+  },
+  heavy: true,
+  width: 8200,
+  height: 540,
+  spawn: { x: 80, y: 400 },
+  solids: [
+    [-40, 0, 40, 540],
+    [0, 440, 3990, 100],       // 1 to 3: the proof, the two pulls, the Corrector
+    [450, 80, 90, 16],         // the drying line
+    [990, 80, 174, 16],        // each room's paper loft, and the wall under it
+    [1164, 80, 40, 460],
+    [2104, 80, 200, 16],
+    [2304, 80, 40, 460],
+    [3518, 80, 200, 16],
+    [3718, 80, 40, 460],
+    [3852, 200, 136, 24],      // the long road: the landing before the guillotine,
+    [4500, 200, 780, 24],      // the high way beyond the paper bridge,
+    [4060, 440, 760, 100],     // and the low one under both
+    [4930, 440, 2670, 100],    // 4: the great press, and the hall after it
+    [5870, 260, 230, 16],      // its upper floor
+    [6528, 80, 130, 16],
+    [6658, 80, 40, 460],
+    [7600, 200, 600, 340],     // the door's ledge, on the paper loft
+    [8200, 0, 40, 540],
+  ],
+  doors: [],
+  ink: [[3990, 515, 70], [4820, 515, 110]],
+  drips: [[60, -4000, 1100, 440], [1380, -4000, 920, 440], [2470, -4000, 1244, 440], [4040, -4000, 1410, 450], [5500, -4000, 1154, 440], [6880, -4000, 716, 440]],
+  printing: {
+    // Each room's type bed: its keys as [x, block], where each block prints,
+    // its press seals, and where the Corrector lives and hunts.
+    rooms: [
+      { keys: [[200, 'c'], [290, 'b'], [380, 'a']], cols: { a: 640, b: 760, c: 880 }, press: [[110, 440]], right: 1204 },
+      { keys: [[1500, 'b'], [1600, 'a']], cols: { a: 1890, b: 2020 }, press: [[1690, 440]], right: 2344 },
+      { keys: [[2550, 'cap'], [2630, 'c'], [2710, 'b'], [2790, 'a'], [2870, 'box']], cols: { a: 3170, b: 3290, c: 3410 },
+        box: 3050, cap: 3480, press: [[2480, 440]], home: 3650, ground: [3500, 3700], right: 3758 },
+      { keys: [[4440, 'q'], [4530, 'p']], cols: { p: 4150, q: 4250 }, press: [[4630, 440]], right: 4420 },
+      { keys: [[5560, 'c'], [5650, 'b'], [5740, 'a'], [5960, 'cap', 260, true]], cols: { a: 6160, b: 6280, c: 6400 },
+        cap: 6470, press: [[5820, 440], [6050, 260]], home: 6600, ground: [6520, 6650], right: 6698 },
+    ],
+    hidden: { room: 2, fragment: 1 }, // behind the black box
+    lesson: { key: 'c', from: 150, to: 700, right: 1204, say: 760 },
+    // A paper lift behind each loft, so that no room is ever closed behind him.
+    lifts: [
+      { x: 1204, w: 80, high: 80 }, { x: 2344, w: 80, high: 80 }, { x: 3758, w: 80, high: 80 },
+      { x: 6698, w: 80, high: 80 }, { x: 7500, w: 100, high: 200, pan: true },
+    ],
+    cutter: { x: 3988, y: 200, to: 4500, top: 60 },
+    sheet: 7160, // the great press's last one
+    hung: [[420, 130], [800, 60], [1420, 110], [1760, 70], [2260, 150], [2900, 60], [3600, 150], [3930, 60],
+      [4700, 260], [5100, 290], [5400, 110], [5830, 60]],
+  },
+  blades: [{ x: 4740, y: 224, length: 185, swing: 0.8, period: 2.4 }, { x: 5180, y: 224, length: 185, swing: 0.8, period: 2.1, offset: 0.9 }],
+  hazards: [[4340, 428, 48, 12], [5020, 428, 48, 12], [4700, 188, 48, 12]],
+  flames: [{ x: 5340, y: 440, h: 130, period: 2.5, on: 1.2 }],
+  inklings: [
+    { x: 5110, floor: 440, range: [5090, 5170], hunt: [5080, 5230] },
+    { x: 4960, floor: 200, range: [4900, 5060], hunt: [4840, 5200] },
+  ],
+  fragments: {
+    spots: [[495, 52], [3050, 150], [4250, 130]],
+    text: 'Her first letter came out backwards, and you kept it all the same.',
+  },
+  memory: {
+    rect: [8080, 168, 20, 24],
+    text: 'You set her name in type and let her ink it.',
+  },
+  signs: [
+    { x: 300, y: 190, text: 'Where ink rains, your light bears no weight.' },
+    { x: 1700, y: 200, text: 'The paper changes only when the press falls.' },
+    { x: 2640, y: 200, text: 'It strikes out whatever was inked last.' },
+    { x: 3830, y: 130, text: 'A light that cannot break could hold the blade.' },
+    { x: 5740, y: 190, text: 'No ember reaches this one. A foot can.' },
+    { x: 7360, y: 300, text: 'Weigh the pan, and the paper goes up.' },
+  ],
+};
+// Every key and press seal is a seal: an Ember Orb thrown near one goes to it.
+LEVEL_18.switches = [];
+for (const room of LEVEL_18.printing.rooms) {
+  const seal = (x, y, w) => LEVEL_18.switches.push([x - w / 2, y - 8, w, 8]) - 1;
+  room.keys = room.keys.map(([x, id, y = 440, tread = false]) => ({ x, y, id, tread, seal: seal(x, y, 44) }));
+  room.press = room.press.map(([x, y]) => ({ x, y, seal: seal(x, y, 48) }));
+}
+LEVEL_18.printing.pan = LEVEL_18.switches.push([7390, 432, 60, 8]) - 1;
+
+// Level 19: the children's wing (see nursery.js). A Shade named here is a child
+// again, walks home to its own bench, and leaves floor where it walked.
+const LEVEL_19 = {
+  name: 'The Children\u2019s Wing',
+  theme: {
+    library: true,
+    sky: ['#14101e', '#3a2c4a', '#1c1424'], far: '#33283e', window: '#241a30',
+    stone: '#332a3a', line: '#171020', mark: '#e8c98a',
+    ground: ['#55435c', '#221a28'], moss: '#6e5a74', mossTop: '#f0d8b0',
+  },
+  heavy: true,
+  width: 10160,
+  height: 540,
+  spawn: { x: 80, y: 400 },
+  solids: [
+    [-40, 0, 40, 540],
+    [0, 440, 1300, 100],       // 1: Shades as they always were, and the shrine
+    [1640, 440, 680, 100],     // where her own walk comes down
+    [2900, 300, 300, 240],     // 2: one child, one gap
+    [3200, 440, 1160, 100],    // toys, and a Jack on the road
+    [4670, 170, 60, 430],      // 3: the post between two ways home
+    [5060, 100, 400, 16],
+    [5440, 440, 560, 100],     // the nap room
+    [6000, 520, 300, 20],      // the hollow under the floor that folds
+    [6300, 440, 20, 100],
+    [6580, 440, 320, 100],
+    [7100, 240, 200, 340],     // up by the wells
+    [7300, 440, 1340, 100],    // the high bench, and 4: the last room
+    [7640, 200, 80, 16],
+    [8560, 220, 80, 320],      // the tower the spring reaches
+    [8940, 300, 60, 300],
+    [9240, 220, 60, 380],
+    [9620, 80, 160, 16],
+    [9080, -600, 40, 825],     // stone hanging in the way of any long walk
+    [9400, -600, 40, 680],
+    [9780, 200, 380, 340],     // the door's ledge
+    [10160, 0, 40, 540],
+  ],
+  ink: [[1300, 515, 340], [2320, 515, 580], [4360, 515, 1080], [6320, 515, 260], [6900, 515, 200], [8640, 515, 1140]],
+  // Falling ink: a light hung in it still names, but is no step to climb by.
+  drips: [[1180, -4000, 520, 450], [1860, -4000, 1340, 445], [4330, -4000, 1130, 445], [6880, -4000, 230, 440], [7440, -4000, 340, 440], [7960, -4000, 1820, 445]],
+  shades: [
+    { x: 460, y: 360, range: [150, 900] },
+    { x: 760, y: 330, range: [150, 900] },
+    { x: 2600, y: 400, range: [1860, 3200] },
+    { x: 4520, y: 300, range: [4080, 5460] },
+    { x: 5000, y: 300, range: [4300, 5460] },
+    { x: 7560, y: 420, range: [7120, 7880] },
+    { x: 8668, y: 300, range: [8900, 9780] },
+    { x: 9200, y: 430, range: [8840, 9780] },
+    { x: 9460, y: 420, range: [9100, 9780] },
+  ],
+  // Each room: where it is, its lamp, the ledge that is its far side, its bell,
+  // and the children with their benches. `say` is where she would name each one.
+  nursery: {
+    rooms: [
+      { from: 1860, to: 3200, start: [1790, 440], goal: [2900, 300, 300], bell: [1830, 330], kids: [
+        { shade: 2, bench: [2904, 300], peg: 'star', say: [2443, 423] }] },
+      { from: 4240, to: 5460, start: [4250, 440], goal: [5060, 100, 400], bell: [4300, 330], kids: [
+        { shade: 3, bench: [4674, 170], peg: 'flower', say: [4192, 440] },
+        { shade: 4, bench: [5064, 100], peg: 'horse', say: [4825, 265] }] },
+      { from: 7310, to: 7900, start: [7320, 440], goal: [7640, 200, 80], bell: [7460, 330], kids: [
+        { shade: 5, bench: [7644, 200], peg: 'moon', say: [7332, 440] }] },
+      { from: 7900, to: 9780, start: [7960, 440], goal: [9620, 80, 160], bell: [8040, 330], kids: [
+        { shade: 6, bench: [8944, 300], peg: 'leaf', say: [8668, 318] },
+        { shade: 7, bench: [9244, 220], peg: 'horse', say: [9040, 345] },
+        { shade: 8, bench: [9624, 80], peg: 'star', say: [9320, 277] }] },
+    ],
+    demo: { x1: 1270, x2: 1670, y: 440, from: 1130 },
+    jacks: [{ x: 3520, y: 440 }, { x: 8160, y: 440 }],
+    springs: [{ x: 8460, y: 440 }],
+    lids: [1, 2], // the seals that are a Jack's lid
+    dark: [9940, 200],
+    toys: [[240, 440, 'blocks'], [640, 440, 'horse'], [2050, 440, 'cot'], [3760, 440, 'blocks'], [4060, 440, 'horse'],
+      [5760, 440, 'cot'], [6080, 520, 'cot'], [6210, 520, 'cot'], [6720, 440, 'blocks'], [7420, 440, 'cot'], [10080, 200, 'cot']],
+  },
+  switches: [
+    [5920, 432, 60, 8],   // 0: the folding floor's
+    [3498, 402, 44, 8],   // 1, 2: on the Jacks' lids
+    [8138, 402, 44, 8],
+  ],
+  heavyPlates: [0],
+  doors: [],
+  leaves: [{ hx: 6320, y: 440, len: 280, dir: -1, seal: 0 }],
+  wells: [{ rest: 440, travel: 100, lids: [[6900, 80], [7000, 80]] }],
+  cellar: { left: 6000, right: 6300, floor: 520, bottom: 600 },
+  inklings: [
+    { x: 3900, floor: 440, range: [3820, 4040], hunt: [3760, 4080] },
+    { x: 5720, floor: 440, range: [5660, 5860] },
+    { x: 6720, floor: 440, range: [6620, 6860] },
+  ],
+  fragments: {
+    spots: [[3640, 420], [7690, 170], [6080, 495]],
+    text: 'Their drawings still hang where you pinned them, too high for the water.',
+  },
+  memory: {
+    rect: [10040, 168, 20, 24],
+    text: 'You knew every child\u2019s name. One will not come to you.',
+  },
+  signs: [
+    { x: 300, y: 190, text: 'Where ink rains, your light bears no weight.' },
+    { x: 2200, y: 180, text: 'Name them where the way home should begin.' },
+    { x: 3360, y: 230, text: 'Weight keeps its lid down.' },
+    { x: 4460, y: 130, text: 'One way home can start on another.' },
+    { x: 8120, y: 150, text: 'No way home goes through stone.' },
+  ],
+};
+
+// Level 20: the Great Lamp (see lamp.js), the first level that goes straight up.
+// Five floors, 380 apart: the wells and a paper floor; type, press and a
+// Glutton; the children and the Jacks; a Divider and a blade; and the lamp.
+const TOWER = [440, 60, -320, -700, -1080];
+const LEVEL_20 = {
+  name: 'The Great Lamp',
+  theme: {
+    library: true,
+    sky: ['#0f1020', '#3a2c3c', '#171022'], far: '#36293a', window: '#221a2c',
+    stone: '#3a2c30', line: '#181014', mark: '#f0cf8a',
+    ground: ['#63503f', '#2a1e1c'], moss: '#7a6244', mossTop: '#f4dca8',
+  },
+  heavy: true,
+  width: 2100,
+  height: 540,
+  spawn: { x: 60, y: 400 },
+  storeys: TOWER,
+  climb: { left: -40, right: 2400, height: 1260 }, // how high its stone is painted
+  deadlyFalls: true,
+  solids: [
+    [-40, -1800, 40, 2340],
+    [2100, -1800, 40, 2340],
+    [160, -1700, 40, 1030], [160, -620, 40, 960], // the tower's left wall, over the way in, with a window
+    // The right wall, with a window out to each fragment. The lowest one is a
+    // plain jump from a raised lid.
+    [1800, 240, 40, 200], [1800, 60, 40, 110],
+    [1800, -310, 40, 370],
+    [1800, -1080, 60, 700],
+    [1800, 240, 140, 16], [1800, -310, 140, 16], [100, -620, 100, 16], // the three windows' balconies
+    // 1: the wells and the paper floor
+    [0, 440, 600, 100], [680, 440, 40, 100], [800, 440, 760, 100], [1640, 440, 60, 100], [1780, 440, 320, 100],
+    [700, 240, 90, 16],
+    // 2: type and press
+    [200, 60, 520, 24], [1340, 60, 460, 24],
+    // 3: children and Jacks
+    [420, -320, 1240, 24],
+    [1000, -540, 60, 220], [1300, -460, 60, 140],
+    [1640, -680, 160, 16],
+    [1500, -676, 40, 14],      // stone hanging under the gallery's end, clear of a good way beneath
+    // 4: the Divider and the blade
+    [200, -700, 1340, 24],
+    [940, -790, 60, 90],
+    [200, -970, 200, 16],
+    // The lamp's own gallery, and the door's above it
+    [470, -1080, 1630, 24],
+    [1440, -1260, 660, 16],
+  ],
+  doors: [],
+  ink: [],
+  // Ink rains all the way up, so that a hung light is no stair past any room.
+  drips: [[200, -1700, 1600, 430]],
+  wells: [
+    { rest: 440, travel: 100, lids: [[600, 80], [720, 80]] },
+    { rest: 440, travel: 100, lids: [[1560, 80], [1700, 80]] },
+  ],
+  gluttons: [{ from: 400, to: 1560, carry: -90, bell: -280 }],
+  // Its fourth block, the diamond, prints far off by the other wall: the step
+  // from the Glutton's light up to the next floor.
+  printing: {
+    rooms: [{ floor: 60, keys: [[1610, 'd', 60], [1660, 'a', 60], [1712, 'b', 60], [1764, 'c', 60]],
+      cols: { a: 1480, b: 1590, c: 1740, d: 280 }, sheets: [[1420, 1800], [220, 340]], press: [[1390, 60]], right: 1800 }],
+    lifts: [],
+    hung: [],
+  },
+  nursery: {
+    rooms: [
+      { from: 420, to: 1860, start: [480, -320], goal: [1640, -680, 160], bell: [470, -430], kids: [
+        // Up here each child knows its way: light it anywhere and it is laid.
+        { shade: 0, bench: [1304, -460], peg: 'star', say: [1128, -442], from: [1128, -442] },
+        { shade: 1, bench: [1662, -680], peg: 'moon', say: [1285, -437], from: [1360, -460], to: [1640, -680] },
+        { shade: 2, bench: [180, -620], peg: 'leaf', say: [872, -560], left: true, from: [872, -542] }] },
+    ],
+    jacks: [{ x: 700, y: -320 }],
+    springs: [{ x: 900, y: -320 }],
+    lids: [3],
+  },
+  shades: [
+    { x: 1128, y: -460, range: [1080, 1860], band: [-700, -300] },
+    { x: 1600, y: -340, range: [1160, 1860], band: [-700, -300] },
+    // The third never stirs from its high perch, well off the road: its way
+    // home leads out through the window in the left wall.
+    { x: 872, y: -560, range: [872, 872] },
+  ],
+  leaves: [
+    { hx: 1120, y: 170, len: 208, dir: -1, seal: 0, post: false },
+    { hx: 700, y: -880, len: 200, dir: 1, seal: 1, post: false },
+  ],
+  dividers: [{ x: 1300, floor: -700, range: [260, 1480] }],
+  blades: [{ x: 370, y: -1056, length: 120, swing: 0.9, period: 2.6 }],
+  switches: [
+    [720, 532, 80, 8],     // 0: under the middle well
+    [1090, -708, 60, 8],   // 1: the fourth floor's plate
+    [800, -1088, 50, 8],   // 2: the shutters of the great lamp
+    [678, -358, 44, 8],    // 3: on the Jack's lid
+  ],
+  heavyPlates: [0, 1, 2],
+  // The wick, and the stair of light it lets down to the door.
+  lamp: { x: 1100, wick: { x: 1100, y: -1230 }, shutters: 2, stairs: [[1240, -1140, 60, 16], [1340, -1200, 60, 16]],
+    sheet: 900, ink: [[1060, -320, 240], [1360, -320, 300]] },
+  fragments: {
+    // The second hangs in open air above the third printed ledge: the hero jumps
+    // to it from there, and Gathering Light fetches it from the second pillar up.
+    spots: [[1862, 96], [1730, -380], [118, -724]],
+    text: 'She kept the last letter back, so that you would have to ask.',
+  },
+  memory: {
+    rect: [2000, -1292, 20, 24],
+    text: 'Iri. You say it, and the whole library hears.',
+  },
+  signs: [
+    { x: 300, y: 190, text: 'Where ink rains, your light bears no weight.' },
+    { x: 1620, y: 300, text: 'A lid bears what is set on it.' },
+    { x: 640, y: -1200, text: 'His own light for the wick. Weight for the shutters.' },
+  ],
+};
+// Its keys and press are seals, as in the Printing Hall.
+for (const room of LEVEL_20.printing.rooms) {
+  const seal = (x, y, w) => LEVEL_20.switches.push([x - w / 2, y - 8, w, 8]) - 1;
+  room.keys = room.keys.map(([x, id, y = 440, tread = false]) => ({ x, y, id, tread, seal: seal(x, y, 44) }));
+  room.press = room.press.map(([x, y]) => ({ x, y, seal: seal(x, y, 48) }));
+}
 
 // Where the lamps stand: about two screens apart, so that one is never in sight
 // of the next, and none by an exit door, which saves by itself. A plain number
@@ -1495,11 +1824,14 @@ const LEVEL_17 = {
   [LEVEL_15, [2260, 3920, 6600]], // the second stands before the flame, not past it
   [LEVEL_16, [2300, 4480, 6900]], // none along the two roads
   [LEVEL_17, [2590, 4152, 5660, 6820, 8905]], // one at each room's door
+  [LEVEL_18, [1340, 2430, 3860, 5480, 6840]], // each room's door, and none along the road
+  [LEVEL_19, [1760, 4240, 5560, 7960]],
+  [LEVEL_20, [[1342, 60], [440, -320], [1470, -700], [520, -1080]]], // one where he comes in to each floor
 ].forEach(([data, lamps]) => {
   data.checkpoints = lamps.map((at) => (Array.isArray(at) ? { x: at[0], y: at[1] } : { x: at, y: 440 }));
 });
 
-const LEVELS = [LEVEL_1, LEVEL_2, LEVEL_3, LEVEL_4, LEVEL_5, LEVEL_6, LEVEL_7, LEVEL_8, LEVEL_9, LEVEL_10, LEVEL_11, LEVEL_12, LEVEL_13, LEVEL_14, LEVEL_15, LEVEL_16, LEVEL_17];
+const LEVELS = [LEVEL_1, LEVEL_2, LEVEL_3, LEVEL_4, LEVEL_5, LEVEL_6, LEVEL_7, LEVEL_8, LEVEL_9, LEVEL_10, LEVEL_11, LEVEL_12, LEVEL_13, LEVEL_14, LEVEL_15, LEVEL_16, LEVEL_17, LEVEL_18, LEVEL_19, LEVEL_20];
 
 // Levels come in chapters of ten, each with a numeral and, once written, a name.
 const NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
@@ -1507,7 +1839,8 @@ const CHAPTER_NAMES = ['The Waking Road', 'The Drowned Library'];
 
 // Checkpoints stand well apart, a screen or so at the least, and are kept in the
 // order they are met: the last one greets a hero who walks back into a level.
-for (const data of LEVELS) data.checkpoints.sort((a, b) => a.x - b.x);
+// A tower's are met from the bottom up, and stay as listed.
+for (const data of LEVELS) if (!data.storeys) data.checkpoints.sort((a, b) => a.x - b.x);
 
 // Room at every far end for the great door (see gate.js): the last ledge runs
 // on and the right wall moves out.
@@ -1525,7 +1858,7 @@ const level = {};
 function loadLevel(index, data = LEVELS[index]) {
   // Emptied first, so nothing of the level played before is ever left lying in this one.
   for (const key in level) delete level[key];
-  Object.assign(level, { theme: {}, hazards: [], mites: [], shades: [], moths: [], chimes: [], vents: [], magpies: [], flames: [], crumbles: [], hoppers: [], movers: [], blades: [], spiders: [], tides: [], floats: [], fish: [], ice: [], icicles: [], rams: [], crystals: [], lurkers: [], springs: [], presses: [], drawers: [], catalogue: null, dome: null, archive: false, thread: false, inkwells: false, wells: [], gluttons: [], catches: {}, bridge: null, drips: [], footprints: [], maps: false, leaves: [], dividers: [], passages: [], weightSeals: [], orbSeals: [], drawer: null, sketches: [], scales: [], flood: null, blanks: [], silverfish: [], dread: [], chase: null, dark: false, hiddenLamps: false, hidden: [], stillSeals: [], heavy: false, heavyPlates: [], weak: [], ink: [], inklings: [], shelves: [], pages: [], lampSeals: [], books: [], lostLight: null, testRoom: false, fragments: null, climb: null, lookout: null, cellar: null, deadlyFalls: false, relic: false }, data,
+  Object.assign(level, { theme: {}, hazards: [], mites: [], shades: [], moths: [], chimes: [], vents: [], magpies: [], flames: [], crumbles: [], hoppers: [], movers: [], blades: [], spiders: [], tides: [], floats: [], fish: [], ice: [], icicles: [], rams: [], crystals: [], lurkers: [], springs: [], presses: [], drawers: [], catalogue: null, dome: null, archive: false, thread: false, inkwells: false, wells: [], gluttons: [], catches: {}, bridge: null, drips: [], footprints: [], maps: false, leaves: [], dividers: [], passages: [], printing: null, nursery: null, weightSeals: [], orbSeals: [], drawer: null, sketches: [], scales: [], flood: null, blanks: [], silverfish: [], dread: [], chase: null, dark: false, hiddenLamps: false, hidden: [], stillSeals: [], heavy: false, heavyPlates: [], weak: [], ink: [], inklings: [], shelves: [], pages: [], lampSeals: [], books: [], lostLight: null, testRoom: false, fragments: null, climb: null, lookout: null, cellar: null, deadlyFalls: false, storeys: null, lamp: null, relic: false }, data,
     { index, solids: [...data.solids] }); // doors add to solids, so copy it
 }
 loadLevel(0);

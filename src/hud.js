@@ -486,13 +486,14 @@ function drawBadge(time) {
     const a = slotAngle(i);
     const x = Math.cos(a) * SLOT_RING, y = Math.sin(a) * SLOT_RING;
     const heavySlot = i === 1 && (level.heavy || ceremony.earned());
-    drawSocket(x, y, i < ORBS_HELD || heavySlot);
+    const memorySlot = i === 2 && ceremony.remembers();
+    drawSocket(x, y, i < ORBS_HELD || heavySlot || memorySlot);
     if (i < ORBS_HELD) {
       drawFirstOrb(x, y, time);
     } else if (i === 1 && level.heavy) {
       hudGlow(x, y, 17, 'rgba(255, 140, 60, 0.6)', 'rgba(255, 140, 60, 0)');
       drawEmberOrb(ctx, x, y, 5.6, time, true);
-    } else if (i === 1 && ceremony.earned()) { // owned, but of no use back here: grey
+    } else if (memorySlot || (i === 1 && ceremony.earned())) { // owned, but of no use here: grey
       // The same orb with its fire out: larger than its socket, pale enough to
       // read against the dark, its glass and glint still on it.
       const haze = ctx.createRadialGradient(x, y, 6, x, y, 17);

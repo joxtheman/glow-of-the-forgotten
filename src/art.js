@@ -1449,6 +1449,8 @@ const art = (() => {
         const [x, y, w, h] = s.rect;
         const i = objects.switches.indexOf(s);
         if (level.lampSeals.includes(i)) continue; // drawn as a lamp (library.js)
+        if (level.nursery?.lids.includes(i)) continue; // a Jack\u2019s lid (nursery.js)
+        if (level.printing) continue; // keys, press seals and the pan (printing.js)
         if (level.catches[i] !== undefined) continue; // and a catch as a fork (inkwells.js)
         if (level.weightSeals.includes(i) || level.orbSeals.includes(i) || level.drawer?.seal === i) continue; // maps.js
         if (level.vents.some((v) => v.plates?.includes(i))) { // wakes a wind, not a door
@@ -1467,7 +1469,7 @@ const art = (() => {
 
       // Memory fragments still to be found: living drops of violet light.
       (level.fragments?.spots ?? []).forEach((spot, i) => {
-        if (objects.hasFragment(i) || orb.cargo === i || maps.shut(i)) return; // a carried one goes with the orb
+        if (objects.hasFragment(i) || orb.cargo === i || maps.shut(i) || printing.shut(i)) return; // a carried one goes with the orb
         const { x, y } = objects.fragmentAt(i);
         const cy = y + Math.sin(time * 2 + i * 2) * 3;
         const stir = objects.glint?.i === i ? (time - objects.glint.at) / STIR_TIME : 1;

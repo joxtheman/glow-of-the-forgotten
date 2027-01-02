@@ -39,7 +39,22 @@ function frame(now) {
       input.clear();
     }
     if (maps.busy) input.clear(); // he is going through a door
+    if (nursery.watching) { // she is walking home, to show him
+      if (input.consumeJump() || input.consumeThrow()) nursery.hurry();
+      input.clear();
+    }
+    if (printing.watching) { // she is showing him what the press does
+      if (input.consumeJump() || input.consumeThrow()) printing.hurry();
+      input.clear();
+    }
+    if (maps.watching) { // she is showing him what the Dividers do
+      if (input.consumeJump() || input.consumeThrow()) maps.hurry();
+      input.clear();
+    }
     maps.update(STEP);
+    printing.update(STEP);
+    nursery.update(STEP);
+    lamp.update(STEP);
     inkwells.update(STEP);
     player.update(STEP);
     sideRoom?.ride(STEP);
@@ -144,9 +159,17 @@ function followUp(dt) {
   if (cellar && middle > cellar.left && middle < cellar.right + 40 && stoodAt > 480) {
     target = -Math.min(cellar.floor - 440, stoodAt - 440);
   }
+  if (level.printing) target = Math.max(target, printing.rise()); // up on the paper loft
+  if (level.nursery) target = Math.max(target, nursery.rise()); // high on a child\u2019s way
   // A stretch of high road with something to see above it.
   const out = level.lookout;
   if (out && middle > out.left && middle < out.right && stoodAt <= out.under) target = Math.max(target, out.rise + Math.max(0, view.top) * 0.8); // (a phone trims the top)
+  // A tower is seen a floor at a time: the floor he last stood on, where the street's would be.
+  if (level.storeys) {
+    target = 440 - level.storeys[storeyOf(stoodAt)];
+    if (player.x > gate.x - 420 && player.y < gate.floor) target = Math.max(target, 320 - gate.floor);
+    target = lamp.lift(target);
+  }
   const falling = !player.dead && player.vy > 300; // keep a falling hero in sight
   rise += (target - rise) * Math.min(1, dt * (falling ? 16 : 5));
   if (cellar && middle > cellar.left && middle < cellar.right && feet > 480) below = true;
@@ -186,6 +209,9 @@ function draw() {
   else {
     waking.under(ctx, camera, up, time);
     maps.under(ctx, time);
+    printing.under(ctx, time);
+    nursery.under(ctx, time);
+    lamp.under(ctx, time);
     art.objects(ctx, time);
     vault.draw(ctx, time);
     gate.draw(ctx, time);
@@ -216,6 +242,9 @@ function draw() {
   deep.draw(ctx, time);
   inkwells.fixtures(ctx, time);
   maps.fixtures(ctx, time);
+  printing.fixtures(ctx, time);
+  nursery.fixtures(ctx, time);
+  lamp.fixtures(ctx, time);
   sideRoom?.draw(ctx, time);
   art.enemies(ctx, time);
   debris.draw(ctx);
@@ -230,6 +259,9 @@ function draw() {
     waking.over(ctx, time);
     inkwells.over(ctx, time);
     maps.over(ctx, time);
+    printing.over(ctx, time);
+    nursery.over(ctx, time);
+    lamp.over(ctx, time);
     const glanced = (clock - orb.glancedAt) / 0.3; // gold struck off armour
     if (glanced >= 0 && glanced < 1) {
       const { x, y } = orb.hitAt;
@@ -258,6 +290,7 @@ function draw() {
   ink.draw(ctx, time); // over the orbs, so what sinks goes under
   deep.front(ctx, time);
   if (!level.relic) gate.front(ctx, time);
+  maps.veil(ctx); // the breath of dark going through a back-wall door
   ctx.restore();
   if (level.dark) drawDark(camera, up, time);
   if (objects.wall) drawCollapse(camera, up, time);
@@ -402,6 +435,10 @@ function messageFade(age) {
 
 function leaveLevel() {
   spot.forget();
+  // The last door of chapter two leads home once more: the Memory Orb is forged.
+  if (level.index === 19 && !level.testRoom && !ceremony.remembers()) {
+    return ceremony.open({ keep: true, second: true, then: () => menu.complete() });
+  }
   if (level.index === LEVELS.length - 1 && !level.testRoom) return menu.complete(); // that's all, so far
   // Leaving chapter one for the first time leads through the ceremony room.
   // Later it is a room passed through on the way (ceremony.js).
@@ -1183,6 +1220,9 @@ function startLevel(index) {
   art.load();
   inkwells.load(); // its glass stands on ground already painted
   maps.load(); // and so do the folding floors
+  printing.load(); // and the press
+  nursery.load(); // and the benches
+  lamp.load(); // and the tower's lamp
   objects.load();
   gate.load();
   vault.load();
